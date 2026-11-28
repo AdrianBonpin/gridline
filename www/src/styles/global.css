@@ -4,6 +4,18 @@
 @import "@fontsource/space-mono/400.css";
 @import "@fontsource/space-mono/700.css";
 
+/*
+ * Site extensions to Tailwind's own scales (DESIGN.md → Typography, Layout).
+ * A scale value Tailwind does not ship is declared here, never written inline:
+ * `max-w-measure`, `leading-display` and `tracking-label` exist because
+ * DESIGN.md declares them, and the design-scale test asserts the two agree.
+ */
+@theme {
+  --container-measure: 50rem;
+  --leading-display: 1.05;
+  --tracking-label: 0.15em;
+}
+
 :root {
   --font-serif: "Literata Variable", Georgia, serif;
   --font-sans: "Outfit Variable", system-ui, sans-serif;
@@ -17,6 +29,7 @@
   --text-muted: rgba(255, 255, 255, 0.55);
   --primary: #3b82f6;
   --primary-hover: #60a5fa;
+  --on-primary: #ffffff;
   --accent: #f59e0b;
 
   /* App-style tokens (mirror the desktop DB viewer) */
@@ -28,6 +41,10 @@
   /* Popover/dropdown surfaces (solid, readable — mirror the desktop app) */
   --popover-bg: #18181b;
   --popover-border: rgba(255, 255, 255, 0.12);
+
+  /* Depth: the one shadow the site uses (DESIGN.md → Elevation and depth).
+     Theme-invariant — it is derived from --primary, so both themes agree. */
+  --shadow-lift: 0 10px 30px -10px color-mix(in srgb, var(--primary) 40%, transparent);
 }
 
 html.light {
@@ -39,6 +56,7 @@ html.light {
   --text-muted: #737373;
   --primary: #2563eb;
   --primary-hover: #1d4ed8;
+  --on-primary: #ffffff;
   --accent: #d97706;
 
   /* App-style tokens (mirror the desktop DB viewer) */
@@ -80,5 +98,5 @@ body {
 }
 
 ::selection {
-  background-color: rgba(59, 130, 246, 0.3);
+  background-color: color-mix(in srgb, var(--primary) 30%, transparent);
 }

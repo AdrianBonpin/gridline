@@ -1,0 +1,392 @@
+# The Gridline website's design authority
+
+**Status: binding.** Every page, layout, component and stylesheet under `www/src` draws its type,
+spacing, radius, colour, elevation and motion values from this document. A value that is not here is
+not permitted, and `www/src/lib/designScale.test.ts` fails the site suite when a page writes one,
+naming the value and its `file:line`. Adding a legitimate new value means editing this file — that is
+the whole point, and it is occasionally irritating.
+
+The check reads the declarations below; it does not keep its own copy of them. Nothing in the test or
+in `designScale.ts` knows what the type scale is.
+
+## Overview
+
+The site is one dark-first theme with a light theme layered over it, built from Tailwind v4 utilities,
+a handful of component classes in `Layout.astro`, and a small set of CSS custom properties in
+`global.css`. It describes a desktop application, so it borrows that application's restraint: a
+neutral surface, one blue accent, one amber highlight, three typefaces, flat depth that lifts only on
+hover.
+
+Four rules follow from that:
+
+1. **Every value comes from this document.** A spacing step, a size, a radius, a colour, a shadow and
+   a duration are all declared here. Utilities that write a scale value (`p-6`, `text-sm`,
+   `rounded-xl`) are as legitimate as the plan CSS (`padding: 1.5rem`) — the check judges the value,
+   not the syntax.
+2. **Colour is a token, never a literal.** The only place a hex value or an `rgba()` appears is the
+   colour declaration below, which the stylesheet copies into `:root` (dark) and `html.light` (light).
+   Everything else writes `var(--token)`. That is what makes switching theme change exactly the values
+   this document declares.
+3. **Nothing is hidden waiting to be revealed.** The base state of every element is its visible state;
+   motion may only transition something already on screen. A visitor whose script fails sees the page.
+4. **The markup names the scale; plan CSS resolves by value.** Utilities write a declared step
+   (`p-6`, `text-sm`, `rounded-xl`), so an arbitrary utility (`p-[18px]`, `text-[13px]`,
+   `rounded-[10px]`) is a defect even when the pixels happen to equal a declared step — restating the
+   scale in brackets is exactly how the same "small label" ended up 11px here and 12px there. CSS
+   declarations have no step names, so `padding: 1.5rem` is judged by value against the spacing grid,
+   and it is legitimate for a component class to write one.
+
+### What this check governs
+
+Site source under `www/`: every page, layout, component, data module and stylesheet in `www/src`, plus
+the first-party script in `www/public`. Third-party vendored bundles in `www/public/vendor/` are not
+site design and are not read.
+
+One path is exempt, and stays exempt only by being declared here — an exemption whose glob matches no
+file fails the suite, so it cannot quietly grow.
+
+```json design-scale
+{
+  "scale": "scope",
+  "exempt": [
+    {
+      "glob": "src/components/hero/**",
+      "reason": "The Demo Replica reproduces the application's own chrome down to its 10px/11px/13px labels and its amber-400 selection state. Its authority is the desktop app — the replica is judged by whether it looks like the software, not by whether it looks like the website. It is not site chrome: the moment a component here becomes page furniture it moves out of this path."
+    }
+  ]
+}
+```
+
+### What this check does not police
+
+The check can only see values it can read: utility classes, `classList` calls, and CSS declarations in
+`global.css` and in `<style>` blocks. It deliberately does not judge:
+
+- **Structure and taste.** Whether the page is good, whether a section earns its space, whether the
+  hierarchy reads. A review does that.
+- **Non-scale vocabulary.** Layout (`flex`, `grid`, `items-center`), breakpoints (`md:`, `lg:`), aspect
+  ratios (`aspect-[16/9]`), grid templates, `z-index`, opacity and font weight are not dimensions of
+  the Declared Scale. They are allowed to be arbitrary where they are arbitrary by nature.
+- **CSS semantics that are not design choices.** Percentages, viewport units, `auto`, `full`,
+  `screen`, `min-content`, `fit-content` and `calc()` are not scale values — and neither are the token
+  references `var(--…)`, which the check verifies name a property this document declares.
+- **Documented copy.** Prose is not read, so the do's and don'ts below are written acceptance items,
+  not machine checks.
+
+## Colour
+
+The palette is deliberately small: one neutral ramp expressed through translucent surfaces, three
+text weights, one blue for interaction, one amber for emphasis. Dark is the primary theme; light is a
+secondary treatment of the same roles, which is why both themes declare exactly the same property
+names — switching theme may change a value, never introduce one.
+
+| Role | Dark | Light | Used for |
+| :--- | :--- | :--- | :--- |
+| `--bg` | `#0a0a0a` | `#fafafa` | The page surface, and the browser chrome colour |
+| `--canvas` | as `--bg` | as `--bg` | The application canvas the replica draws on |
+| `--surface` | white 4% | black 3% | Quiet panels, cards, the scrolled navigation bar |
+| `--surface-elevated` | white 7% | black 6% | Hover state of a surface |
+| `--surface-raised` | white 7% | black 6% | The replica's raised rows and menus |
+| `--border` | white 10% | black 10% | Every hairline |
+| `--text` | white 90% | `#171717` | Body copy and headings |
+| `--text-muted` | white 55% | `#737373` | Secondary copy, labels, captions |
+| `--text-subtle` | white 35% | black 35% | Tertiary detail inside the replica |
+| `--primary` | `#3b82f6` | `#2563eb` | Links, focus, the emphasised action |
+| `--primary-hover` | `#60a5fa` | `#1d4ed8` | Its hover state |
+| `--on-primary` | `#ffffff` | `#ffffff` | Text on a filled primary surface |
+| `--accent` | `#f59e0b` | `#d97706` | Section eyebrows, key words, pending state |
+| `--accent-hover` | `#fbbf24` | `#b45309` | Its hover state |
+| `--popover-bg` | `#18181b` | `#ffffff` | Opaque popover surface |
+| `--popover-border` | white 12% | black 10% | Its hairline |
+
+Two colour words are permitted without a token because CSS gives them meaning rather than a value:
+`transparent` and `currentColor`. Everything else — including `white` — is a token.
+
+Translucent effects (selection, glow) are derived from a token with `color-mix`, so the accent stays
+one value: `::selection` is `color-mix(in srgb, var(--primary) 30%, transparent)`.
+
+```json design-scale
+{
+  "scale": "colour",
+  "keywords": ["transparent", "currentColor", "inherit"],
+  "themes": {
+    "dark": {
+      "--bg": "#0a0a0a",
+      "--canvas": "#0a0a0a",
+      "--surface": "rgba(255, 255, 255, 0.04)",
+      "--surface-elevated": "rgba(255, 255, 255, 0.07)",
+      "--surface-raised": "rgba(255, 255, 255, 0.07)",
+      "--border": "rgba(255, 255, 255, 0.10)",
+      "--text": "rgba(255, 255, 255, 0.90)",
+      "--text-muted": "rgba(255, 255, 255, 0.55)",
+      "--text-subtle": "rgba(255, 255, 255, 0.35)",
+      "--primary": "#3b82f6",
+      "--primary-hover": "#60a5fa",
+      "--on-primary": "#ffffff",
+      "--accent": "#f59e0b",
+      "--accent-hover": "#fbbf24",
+      "--popover-bg": "#18181b",
+      "--popover-border": "rgba(255, 255, 255, 0.12)"
+    },
+    "light": {
+      "--bg": "#fafafa",
+      "--canvas": "#fafafa",
+      "--surface": "rgba(0, 0, 0, 0.03)",
+      "--surface-elevated": "rgba(0, 0, 0, 0.06)",
+      "--surface-raised": "rgba(0, 0, 0, 0.06)",
+      "--border": "rgba(0, 0, 0, 0.10)",
+      "--text": "#171717",
+      "--text-muted": "#737373",
+      "--text-subtle": "rgba(0, 0, 0, 0.35)",
+      "--primary": "#2563eb",
+      "--primary-hover": "#1d4ed8",
+      "--on-primary": "#ffffff",
+      "--accent": "#d97706",
+      "--accent-hover": "#b45309",
+      "--popover-bg": "#ffffff",
+      "--popover-border": "rgba(0, 0, 0, 0.10)"
+    }
+  }
+}
+```
+
+## Typography
+
+Three families, each with one job: **Literata** (serif) for display headings, because a database tool
+that shouts is exhausting; **Outfit** (sans) for everything a reader actually reads; **Space Mono**
+(mono) for labels, version strings, filenames and code. A page uses at most these three — a fourth
+face is a decision that belongs in this document.
+
+The scale is Tailwind's rendering with only these steps permitted. Below `base` is for labels and
+captions; `lg` and `xl` carry body copy in the hero and card headings; `3xl`–`8xl` are display. Sizes
+ship with Tailwind's paired line height, so a step is one decision, not two.
+
+Two steps are not Tailwind's and are declared in the stylesheet's `@theme` block: `leading-display`
+(the 1.05 line a large heading needs) and `tracking-label` (the 0.15em letter spacing a mono eyebrow
+needs to stop reading as a word). Letter spacing is a scale value: `tracking-tight` on a heading,
+`tracking-label` on a label, nothing else.
+
+```json design-scale
+{
+  "scale": "typography",
+  "families": { "sans": "--font-sans", "serif": "--font-serif", "mono": "--font-mono" },
+  "invariant": {
+    "--font-serif": "\"Literata Variable\", Georgia, serif",
+    "--font-sans": "\"Outfit Variable\", system-ui, sans-serif",
+    "--font-mono": "\"Space Mono\", ui-monospace, monospace"
+  },
+  "size": {
+    "xs": "0.75rem",
+    "sm": "0.875rem",
+    "base": "1rem",
+    "lg": "1.125rem",
+    "xl": "1.25rem",
+    "3xl": "1.875rem",
+    "4xl": "2.25rem",
+    "5xl": "3rem",
+    "6xl": "3.75rem",
+    "7xl": "4.5rem",
+    "8xl": "6rem"
+  },
+  "leading": { "display": "1.05", "relaxed": "1.625" },
+  "tracking": { "tight": "-0.025em", "label": "0.15em" }
+}
+```
+
+## Layout
+
+Spacing is a 0.25rem grid, and only these steps exist. They cover the site's whole rhythm: `2`–`5`
+inside a component, `6`–`10` between components, `12`–`20` between blocks, `28`–`44` between sections.
+A section is `py-20 md:py-28`; a page gutter is `px-6`; a card is `p-6`.
+
+Measure is declared separately because a prose column is a decision, not a spacing step: `measure`
+(50rem / 800px) is the reading column used by the FAQ, the open-source block and the changelog, and
+the `container` steps cover everything else. Nothing on the page is wider than `7xl` (80rem).
+
+Breakpoints are Tailwind's (`md` = 48rem, `lg` = 64rem) and are not enumerated here as a scale: they
+are media-query vocabulary, not values a designer picks per component.
+
+```json design-scale
+{
+  "scale": "spacing",
+  "unit": "0.25rem",
+  "steps": {
+    "0": "0rem",
+    "0.5": "0.125rem",
+    "1": "0.25rem",
+    "2": "0.5rem",
+    "2.5": "0.625rem",
+    "3": "0.75rem",
+    "4": "1rem",
+    "5": "1.25rem",
+    "6": "1.5rem",
+    "7": "1.75rem",
+    "8": "2rem",
+    "10": "2.5rem",
+    "12": "3rem",
+    "14": "3.5rem",
+    "16": "4rem",
+    "20": "5rem",
+    "28": "7rem",
+    "32": "8rem",
+    "44": "11rem"
+  }
+}
+```
+
+A negative offset (a hover that moves 2px, an underline that sits 2px below its word) is the negative
+of a declared step, not a new value. A hairline is a stroke width, below, not a spacing step.
+
+```json design-scale
+{
+  "scale": "measure",
+  "steps": {
+    "measure": "50rem",
+    "sm": "24rem",
+    "md": "28rem",
+    "xl": "36rem",
+    "2xl": "42rem",
+    "3xl": "48rem",
+    "4xl": "56rem",
+    "6xl": "72rem",
+    "7xl": "80rem"
+  }
+}
+```
+
+## Elevation and depth
+
+There are two depths on this site and no more. **Flat** is the default: a translucent surface and a
+1px border do the work, which is why the page reads as one plane rather than a pile of cards.
+**Lifted** is a single declared shadow, used only on the primary action's hover — a coloured glow that
+says "this one is the way in".
+
+Glass is not a theme. A blurred, translucent panel is allowed only where something scrolls behind it
+(the navigation bar once the page has moved), never as the default treatment of every block: a page of
+glass cards is unreadable and dates instantly.
+
+A shadow is a token, never a literal: `box-shadow: var(--shadow-lift)`. It is derived from the accent
+with `color-mix`, so a change to the accent changes the glow.
+
+```json design-scale
+{
+  "scale": "elevation",
+  "tokens": {
+    "--shadow-lift": "0 10px 30px -10px color-mix(in srgb, var(--primary) 40%, transparent)"
+  },
+  "keywords": ["none"]
+}
+```
+
+## Motion
+
+Motion is CSS. The site animates opacity, transform, colour and shadow only — never layout, never a
+height that forces a reflow of the page, never anything that gates visibility (see the overview).
+
+Durations come from this set: `quick` for a hover, `base` for a state change, `reveal`–`scene` for an
+entrance, `cinematic` for a scroll-driven sequence. Nothing loops except the decorative Background
+Field, which stops when it is off-screen. Under `prefers-reduced-motion` every duration here collapses
+to `instant`; the reduced-motion path is the base state, not a special case.
+
+```json design-scale
+{
+  "scale": "motion",
+  "durations": {
+    "instant": "0ms",
+    "fast": "150ms",
+    "quick": "200ms",
+    "base": "300ms",
+    "moderate": "400ms",
+    "reveal": "500ms",
+    "scene": "700ms",
+    "cinematic": "1000ms"
+  },
+  "easings": {
+    "standard": "ease",
+    "linear": "linear",
+    "decelerate": "cubic-bezier(0.16, 1, 0.3, 1)"
+  }
+}
+```
+
+## Shapes
+
+Radii are large and few: `xl` for anything that holds content (a card, a FAQ row), `2xl` for a large
+panel, `full` for a pill — buttons and the icon button in the navigation are fully round, and that is
+the only place `full` is used. There is no `rounded-sm` on this site: small radii read as accidental at
+this scale, and a 10px radius is the exact defect this document exists to prevent.
+
+Hairlines are one stroke width. `1px` is the only border the site draws, in the stylesheet and through
+Tailwind's `border` utility alike.
+
+```json design-scale
+{
+  "scale": "radius",
+  "steps": { "xl": "0.75rem", "2xl": "1rem", "full": "9999px" }
+}
+```
+
+```json design-scale
+{
+  "scale": "stroke",
+  "widths": { "hairline": "1px" }
+}
+```
+
+## Components
+
+Components are compositions of the values above, not new values. A component class may set layout,
+colour and its own spacing steps — and nothing that is not declared.
+
+- **Primary action** (`.primary-btn`): a pill, `--primary` fill, `--on-primary` text, `gap` step 2,
+  padding step 3 / step 6, and the lifted shadow on hover. One per screen; the page's way in.
+- **Secondary action** (`.ghost-btn`): the same geometry, a hairline border, `--surface` on hover.
+  Used for the alternative — GitHub, Ko-fi, "Changelog".
+- **Surface** (`.glass-card`, `.feature-card`): `--surface`, hairline, radius `xl`, padding step 6
+  (step 5 for the denser feature card). Hover raises the surface, it does not scale the box.
+- **FAQ row** (`.faq-item`): `--surface`, hairline, radius `xl`; the summary is padding step 4 / step 5,
+  the body step 6. The chevron turns with the `base` duration.
+- **Navigation link** (`.nav-link`): `--text-muted`, `--text` on hover, and a 1px accent underline that
+  grows with `base`. No pill, no background.
+- **Labels**: mono, `xs`, `tracking-label`, `--accent` when it names a section and `--text-muted` when
+  it names a value. A label is not a badge: no border, no background, no radius.
+
+## Do's and don'ts
+
+The following are written acceptance items, not machine checks. They are the findings of the catalog
+of interface anti-patterns this overhaul follows, applied to this site.
+
+**Do**
+
+- Do let one value do one job. If two things look the same, they use the same token; if they look
+  different, the difference is a declared step, not a pixel.
+- Do reach for `var(--token)` before a literal. A colour, shadow or duration that is written by hand
+  is drift waiting to happen.
+- Do keep the page readable with scripts blocked: the base state is the visible state, and animation is
+  applied to content that is already on screen.
+- Do use the mono face for labels and values, and the serif only for display headings.
+- Do declare a new value here when the site genuinely needs it. This file is the cost of drift
+  prevention, and it is cheap.
+
+**Don't**
+
+- **No identical card grids.** A row of six equal cards forces a reader to read all six to find the one
+  they want, and it flattens hierarchy: emphasis is a decision, and a grid of equals refuses to make it.
+  Offer one thing with its alternatives beside it. *(The current landing page still shows this in its
+  download and "why" sections; the page rewrite replaces both.)*
+- **No tiny numbered section labels where the numbering carries no order.** `01 / 02 / 03` above three
+  parallel claims implies a sequence that does not exist. *(Still present on the current page.)*
+- **No glass everywhere.** A translucent blurred surface behind every block destroys contrast and makes
+  the page read as a mockup. Glass is for a bar with content scrolling behind it.
+- **No badge-above-headline plus oversized headline.** A small pill, a label, and a 6xl–8xl headline
+  stacked on top of each other is a template, not a design. The eyebrow earns its place only when it
+  carries the section's name, and only once per section.
+- **No em-dash overuse.** Prose uses one where a sentence genuinely breaks; a paragraph of them reads
+  as machine-written.
+- **No content stuck waiting to appear.** A rule that hides content until a script runs leaves a
+  visitor with a blank page when that script fails.
+- **No ad-hoc values.** `text-[13px]`, `p-[18px]`, `rounded-[10px]` and a hand-written
+  `rgba(…, 0.4)` are all defects: write the declared step, or declare the value here and then write
+  the step.
+- **No colour literal outside the colour block.** Light and dark must resolve from the same token
+  names, or switching theme will skip the values nobody wrote down.

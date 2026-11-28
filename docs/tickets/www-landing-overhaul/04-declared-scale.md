@@ -16,17 +16,17 @@ declaration. Misses taste: whether the declared scale produces a good page.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/165
 **Tracker state:** in_progress
-**Status:** in_progress
+**Status:** done
 
-- [ ] A design authority document exists with the expected sections: overview, colour, typography,
+- [x] A design authority document exists with the expected sections: overview, colour, typography,
       layout, elevation and depth, shapes, components, and do's and don'ts.
-- [ ] It declares a type scale, a spacing scale, a radius set, the colour tokens for both themes and a
+- [x] It declares a type scale, a spacing scale, a radius set, the colour tokens for both themes and a
       motion duration set.
-- [ ] Every value the current page uses resolves to a declared value; no ad-hoc size, spacing or
+- [x] Every value the current page uses resolves to a declared value; no ad-hoc size, spacing or
       radius remains in page markup or stylesheet.
-- [ ] The test fails with the offending value and its location named when a page uses an off-scale
+- [x] The test fails with the offending value and its location named when a page uses an off-scale
       value; verified by introducing one.
-- [ ] Both themes resolve from the declared colour tokens, and switching theme changes no value that
+- [x] Both themes resolve from the declared colour tokens, and switching theme changes no value that
       the document does not declare.
-- [ ] The repository's agent instructions name the design authority document as binding for site
+- [x] The repository's agent instructions name the design authority document as binding for site
       changes.
