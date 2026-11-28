@@ -16,13 +16,13 @@ fidelity to the application's object detail layout.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/175
 **Tracker state:** in_progress
-**Status:** in_progress
+**Status:** done
 
-- [ ] The object-type control switches between the object types the demo covers, and the list and
+- [x] The object-type control switches between the object types the demo covers, and the list and
       detail view follow the selection.
-- [ ] Selecting an object shows its own detail, including source or definition where the type has one.
-- [ ] The tools stop presents backup, restore and database-to-database sync surfaces rather than a
+- [x] Selecting an object shows its own detail, including source or definition where the type has one.
+- [x] The tools stop presents backup, restore and database-to-database sync surfaces rather than a
       "not part of this demo" note.
-- [ ] Panels share the same demo schema and connection identity as the rest of the tour.
-- [ ] Every rendered control in both panels either works or is removed; none is inert.
-- [ ] Both panels are reachable by keyboard and their contents are announced sensibly.
+- [x] Panels share the same demo schema and connection identity as the rest of the tour.
+- [x] Every rendered control in both panels either works or is removed; none is inert.
+- [x] Both panels are reachable by keyboard and their contents are announced sensibly.
