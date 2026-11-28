@@ -1,6 +1,4 @@
 (function () {
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
   // Theme handling
   const html = document.documentElement;
   const stored = localStorage.getItem("gridline-theme");
@@ -100,120 +98,31 @@
   window.addEventListener("scroll", onScroll, { passive: true });
   onScroll();
 
-  // Anime.js animations
-  let anime;
-  try {
-    anime = require ? null : window.anime;
-  } catch {}
+  // Entrance motion is progressive enhancement. The stylesheet's base state is
+  // the visible state, so nothing here can hide the page: this only adds the
+  // `is-revealed` class that plays the CSS entrance animation (global.css), and
+  // `prefers-reduced-motion: reduce` turns that animation off in CSS. Script
+  // blocked, failed, or still loading = a plain, fully readable page.
+  const hero = document.querySelector(".hero-animate");
+  if (hero) hero.classList.add("is-revealed");
 
-  function loadAnime(callback) {
-    if (window.anime) {
-      callback(window.anime);
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = "/vendor/anime.min.js";
-    script.onload = () => callback(window.anime);
-    script.onerror = () => revealAnimatedContent();
-    document.head.appendChild(script);
-  }
+  const heroScreenshot = document.querySelector(".hero-screenshot");
+  if (heroScreenshot) heroScreenshot.classList.add("is-revealed");
 
-  // Revert the entry-animation hiding (html.anime-ready CSS) so content is
-  // always visible even if the animation library never loads.
-  function revealAnimatedContent() {
-    document.documentElement.classList.remove("anime-ready");
-  }
-
-  loadAnime((anime) => {
-    // Hero entrance
-    const hero = document.getElementById("hero");
-    if (hero) {
-      const eyebrow = hero.querySelector(".hero-animate > .font-mono");
-      const h1 = hero.querySelector("h1");
-      const subtitle = hero.querySelector(".hero-animate > p:nth-of-type(2)");
-      const buttons = hero.querySelector(".hero-animate > div");
-      const screenshot = hero.querySelector(".hero-screenshot");
-
-      if (reducedMotion) {
-        // Reduced motion: reveal the hero immediately (CSS hides it at first
-        // paint to avoid flicker, but the timeline below is skipped). Section
-        // reveals below still run through the IntersectionObserver.
-        anime.set([eyebrow, h1, subtitle, buttons, screenshot], { opacity: 1, translateY: 0 });
-      } else {
-        const heroTl = anime.timeline({ easing: "easeOutExpo" });
-
-        anime.set([eyebrow, h1, subtitle, buttons, screenshot], { opacity: 0, translateY: 20 });
-        anime.set(screenshot, { opacity: 0, scale: 0.96, translateY: 0 });
-
-        if (eyebrow) heroTl.add({ targets: eyebrow, opacity: [0, 1], translateY: [15, 0] }, 0);
-        if (h1) heroTl.add({ targets: h1, opacity: [0, 1], translateY: [30, 0], duration: 800 }, 100);
-        if (subtitle) heroTl.add({ targets: subtitle, opacity: [0, 1], translateY: [20, 0] }, 250);
-        if (buttons) heroTl.add({ targets: buttons, opacity: [0, 1], translateY: [20, 0] }, 350);
-        if (screenshot) heroTl.add({ targets: screenshot, opacity: [0, 1], scale: [0.96, 1], duration: 900 }, 450);
-      }
-    }
-
-    // Section scroll reveals
-    const sections = document.querySelectorAll(".section-animate");
+  const sections = document.querySelectorAll(".section-animate");
+  if ("IntersectionObserver" in window) {
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (!entry.isIntersecting) return;
-          const children = entry.target.children;
-          if (reducedMotion) {
-            anime({ targets: children, opacity: [0, 1], duration: 400, easing: "linear" });
-          } else {
-            anime({
-              targets: children,
-              opacity: [0, 1],
-              translateY: [40, 0],
-              duration: 700,
-              delay: anime.stagger(100),
-              easing: "easeOutCubic",
-            });
-          }
+          entry.target.classList.add("is-revealed");
           observer.unobserve(entry.target);
         });
       },
       { threshold: 0.15 }
     );
     sections.forEach((section) => observer.observe(section));
-  });
-
-  // FAQ smooth height animation via native details toggle + anime fallback
-  document.querySelectorAll(".faq-item").forEach((item) => {
-    const summary = item.querySelector(".faq-summary");
-    const body = item.querySelector(".faq-body");
-    if (!summary || !body) return;
-
-    summary.addEventListener("click", (e) => {
-      e.preventDefault();
-      const isOpen = item.hasAttribute("open");
-      if (isOpen) {
-        if (window.anime && !reducedMotion) {
-          window.anime({
-            targets: body,
-            height: [body.scrollHeight, 0],
-            opacity: [1, 0],
-            duration: 250,
-            easing: "easeInQuad",
-            complete: () => item.removeAttribute("open"),
-          });
-        } else {
-          item.removeAttribute("open");
-        }
-      } else {
-        item.setAttribute("open", "");
-        if (window.anime && !reducedMotion) {
-          window.anime({
-            targets: body,
-            height: [0, body.scrollHeight],
-            opacity: [0, 1],
-            duration: 300,
-            easing: "easeOutQuad",
-          });
-        }
-      }
-    });
-  });
+  } else {
+    sections.forEach((section) => section.classList.add("is-revealed"));
+  }
 })();
