@@ -26,7 +26,7 @@ import BuildOfferSection from "../components/sections/BuildOfferSection.astro";
 import FeatureSection from "../components/sections/FeatureSection.astro";
 import OpenSourceSection from "../components/sections/OpenSourceSection.astro";
 import FaqSection from "../components/sections/FaqSection.astro";
-import { faqItems } from "../data/faq";
+import { faqServedItems } from "../data/faq";
 import product from "../data/product.json";
 import {
   buildSoftwareApplicationJsonLd,
@@ -51,7 +51,10 @@ const jsonLd = [
     offersCurrency: "USD",
     downloadUrl: "https://github.com/AdrianBonpin/gridline/releases",
   }),
-  buildFaqJsonLd(faqItems),
+  // `faqServedItems` is the grouped order the FAQ section renders, flattened:
+  // the crawled questions are the served questions by construction, not by
+  // two lists happening to agree.
+  buildFaqJsonLd([...faqServedItems]),
   buildOrganizationJsonLd({
     name: product.name,
     url: `${site}/`,

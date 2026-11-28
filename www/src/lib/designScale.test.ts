@@ -426,6 +426,51 @@ describe("an off-scale value is caught, with its value and its location", () => 
     expect(found.every((problem) => problem.kind === "type-size" || problem.kind === "spacing")).toBe(true);
   });
 
+  it("reads a colour literal in a data module, which is scanned as if it were CSS", () => {
+    // The heuristic declaration scan is the only reason a data module's own
+    // values are checkable at all, so it must keep catching them.
+    const found = findOffScaleValues(
+      scale,
+      collectUsedValues({
+        path: "www/src/data/faq.ts",
+        text: `export const tag = {\n  colour: "#ff0000",\n};`,
+      }),
+    );
+    expect(found.map((problem) => `${problem.kind} ${problem.value}`)).toEqual(["colour #ff0000"]);
+  });
+
+  it("reads a colour word as a colour when it is the value, not when it is prose", () => {
+    // A data module is prose and data at once: `answer` holds a sentence, and a
+    // colour word inside a sentence is vocabulary, not a value — the project's
+    // own "AppImage black-window report" has to be writable (issue #62). A bare
+    // colour word that *is* the value is still undesignated colour and is
+    // reported, so the narrowing cannot hide a real one.
+    const prose = findOffScaleValues(
+      scale,
+      collectUsedValues({
+        path: "www/src/data/faq.ts",
+        text: `export const item = {\n  answer: "the Fedora AppImage black-window report is still open",\n};`,
+      }),
+    );
+    expect(prose).toEqual([]);
+
+    const value = findOffScaleValues(
+      scale,
+      collectUsedValues({ path: "www/src/data/faq.ts", text: `export const tag = {\n  colour: "black",\n};` }),
+    );
+    expect(value.map((problem) => `${problem.kind} ${problem.value}`)).toEqual(["colour black"]);
+  });
+
+  it("reads a colour word anywhere inside a stylesheet value, which is CSS by construction", () => {
+    // The narrowing is about prose in a scanned source, not about stylesheets:
+    // a bare colour word in a shorthand is still an undesignated colour.
+    const found = findOffScaleValues(
+      scale,
+      collectUsedValues({ path: "www/src/styles/global.css", text: `.card {\n  border: 1px solid black;\n}` }),
+    );
+    expect(found.map((problem) => `${problem.kind} ${problem.value}`)).toEqual(["colour black"]);
+  });
+
   it("accepts the declared steps themselves", () => {
     const found = findOffScaleValues(
       scale,

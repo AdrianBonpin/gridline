@@ -629,10 +629,17 @@ function lengthTokens(value: string): string[] {
     .filter(Boolean);
 }
 
-/** A colour written as a literal: a hex value, a colour function, or a bare word. */
-const COLOUR_LITERAL = /(#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\([^)]*\)|\b(?:white|black)\b)/gi;
-/** The same shape without the global flag, for a stateless test. */
+/** The shape of a colour written as a literal: a hex value, a colour function, or a bare word. */
 const COLOUR_LITERAL_SHAPE = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\(|\b(?:white|black)\b/i;
+/**
+ * The unambiguous half of the above: a hex value or a colour function. It cannot
+ * be a word in a sentence, so it is a colour wherever it is written.
+ */
+const COLOUR_LITERAL_VALUE = /(#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\([^)]*\))/gi;
+/** A bare colour word on its own: the whole value is the colour. */
+const COLOUR_WORD_VALUE = /^(?:white|black)$/i;
+/** A bare colour word anywhere in a value. */
+const COLOUR_WORD = /\b(?:white|black)\b/gi;
 const VAR_REFERENCE = /var\(\s*(--[a-z0-9-]+)\s*(?:,[^)]*)?\)/gi;
 
 /** Utility prefixes that carry a spacing step, longest first. */
@@ -1004,14 +1011,44 @@ export function extractCssDeclarations(source: string, options: { markup?: boole
   return declarations;
 }
 
+/**
+ * `bareWords: "anywhere"` — the value is known to be a CSS value.
+ * `bareWords: "whole-value"` — the value is only *scanned* as if it were CSS, so
+ * a bare colour word counts only when it is the whole value: `answer: "… the
+ * black-window report …"` is a sentence that contains a colour word, not a
+ * colour. Hex values and colour functions are unambiguous either way and are
+ * always reported.
+ */
+type BareWordRule = "anywhere" | "whole-value";
+
 /** Literal colours and `var()` references inside one CSS declaration value. */
-function colourUsages(value: string): Array<Omit<ValueUsage, "location" | "literal">> {
+function colourUsages(
+  value: string,
+  bareWords: BareWordRule = "anywhere",
+): Array<Omit<ValueUsage, "location" | "literal">> {
   const usages: Array<Omit<ValueUsage, "location" | "literal">> = [];
   for (const match of value.matchAll(VAR_REFERENCE)) usages.push({ kind: "token", token: match[1] });
-  for (const match of value.matchAll(COLOUR_LITERAL)) {
+  for (const match of value.matchAll(COLOUR_LITERAL_VALUE)) {
     usages.push({ kind: "colour", value: match[0].toLowerCase() });
   }
+  if (bareWords === "anywhere") {
+    for (const match of value.matchAll(COLOUR_WORD)) usages.push({ kind: "colour", value: match[0].toLowerCase() });
+  } else {
+    // A value quoted as a string (`answer: "black"`) is still the colour `black`.
+    const bare = unquoteValue(value);
+    if (COLOUR_WORD_VALUE.test(bare)) usages.push({ kind: "colour", value: bare.toLowerCase() });
+  }
   return usages;
+}
+
+/** A value with a trailing separator, one layer of quotes and the space removed. */
+function unquoteValue(value: string): string {
+  let text = value.trim().replace(/[,;]$/, "").trim();
+  const quote = text[0];
+  if ((quote === '"' || quote === "'" || quote === "`") && text.length > 1 && text.endsWith(quote)) {
+    text = text.slice(1, -1).trim();
+  }
+  return text;
 }
 
 const SPACING_PROPERTIES = new Set([
@@ -1053,7 +1090,11 @@ const SPACING_PROPERTIES = new Set([
 const RADIUS_PROPERTIES = /^border-(?:[a-z]+-)?radius$/;
 const STROKE_PROPERTIES = /^(?:border|border-width|border-(?:top|right|bottom|left|inline|block)(?:-width)?)$/;
 
-function classifyDeclaration(property: string, value: string): Array<Omit<ValueUsage, "location" | "literal">> {
+function classifyDeclaration(
+  property: string,
+  value: string,
+  bareWords: BareWordRule = "anywhere",
+): Array<Omit<ValueUsage, "location" | "literal">> {
   const usages: Array<Omit<ValueUsage, "location" | "literal">> = [];
 
   // A dimension expressed as a declared custom property is a token reference,
@@ -1061,7 +1102,7 @@ function classifyDeclaration(property: string, value: string): Array<Omit<ValueU
   const whole = tokenReference(value);
   if (whole && property !== "box-shadow" && property !== "text-shadow") {
     usages.push({ kind: "token", token: whole });
-    usages.push(...colourUsages(value));
+    usages.push(...colourUsages(value, bareWords));
     return usages;
   }
 
@@ -1109,7 +1150,7 @@ function classifyDeclaration(property: string, value: string): Array<Omit<ValueU
     else usages.push({ kind: "elevation", value: value.toLowerCase() });
   }
 
-  if (!property.startsWith("--")) usages.push(...colourUsages(value));
+  if (!property.startsWith("--")) usages.push(...colourUsages(value, bareWords));
   return usages;
 }
 
@@ -1130,10 +1171,18 @@ export function collectUsedValues(source: { path: string; text: string }): Value
     }
   }
 
+  // A stylesheet is CSS by construction: a `.css` file, or a page's `<style>`
+  // block (the only declarations the markup branch extracts). Everything else —
+  // a data module, a script, an island — is only *scanned* as if it were CSS, so
+  // a declaration-shaped line there may be prose: `answer: "… the black-window
+  // report …"` is a sentence, not a colour. In that case a bare colour word is
+  // judged as a value only when it is the whole value.
   const markup = /\.astro$/.test(source.path);
+  const cssByConstruction = markup || /\.css$/.test(source.path);
+  const bareWords: BareWordRule = cssByConstruction ? "anywhere" : "whole-value";
   for (const declaration of extractCssDeclarations(source.text, { markup })) {
     if (declaration.property.startsWith("--")) continue;
-    for (const usage of classifyDeclaration(declaration.property, declaration.value)) {
+    for (const usage of classifyDeclaration(declaration.property, declaration.value, bareWords)) {
       usages.push({
         ...usage,
         literal: `${declaration.property}: ${declaration.value}`,

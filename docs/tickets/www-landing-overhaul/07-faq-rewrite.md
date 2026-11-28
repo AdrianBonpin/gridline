@@ -18,15 +18,15 @@ the product can answer.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/168
 **Tracker state:** in_progress
-**Status:** in_progress
+**Status:** done
 
-- [ ] The FAQ states that MySQL and MariaDB are fully supported and that Redis browsing is not yet
+- [x] The FAQ states that MySQL and MariaDB are fully supported and that Redis browsing is not yet
       available; no answer contradicts the README.
-- [ ] The set is grouped, covers at least the questions named in the spec, and every item has a
+- [x] The set is grouped, covers at least the questions named in the spec, and every item has a
       question and an answer; the suite enforces the minimum count, uniqueness and non-emptiness.
-- [ ] Structured data is generated from the same list, so a visible question and a crawled question
+- [x] Structured data is generated from the same list, so a visible question and a crawled question
       cannot disagree.
-- [ ] Every factual claim is traceable to a documented surface, and the ticket's outcome names where
+- [x] Every factual claim is traceable to a documented surface, and the ticket's outcome names where
       each one came from.
-- [ ] Items open and close by keyboard and still work with scripts disabled.
-- [ ] The structured-data check that already exists still passes against the new set.
+- [x] Items open and close by keyboard and still work with scripts disabled.
+- [x] The structured-data check that already exists still passes against the new set.
