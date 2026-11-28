@@ -71,23 +71,23 @@ Connection + test only today — browsing stays gated behind a clean "unsupporte
 
 ### Additional Database Types
 
-MariaDB and TimescaleDB moved to [0.8.0](#-next-up-080). Remaining candidates: CockroachDB, DuckDB, SQL Server, MongoDB (drivers are heavier lifts — revisit with demand).
+MariaDB and TimescaleDB moved to [0.8.0](#-shipped-080). Remaining candidates: CockroachDB, DuckDB, SQL Server, MongoDB (drivers are heavier lifts — revisit with demand).
 
 ### Managed Database Support (beyond Supabase / Neon)
 
-Supabase and NeonDB presets shipped in v0.7.0; PlanetScale moved to [0.8.0](#-next-up-080). Remaining:
+Supabase and NeonDB presets shipped in v0.7.0; PlanetScale moved to [0.8.0](#-shipped-080). Remaining:
 
 - **Turso** (libSQL — not SQLite over the wire; needs a `libsql` driver path in the Rust backend, not just a connection preset)
 
 ### Query Workbench Upgrades
 
-Multiple result sets and result streaming to file moved to [0.8.0](#-next-up-080). Remaining:
+Multiple result sets and result streaming to file moved to [0.8.0](#-shipped-080). Remaining:
 
 - **Visual query builder** — drag-and-drop tables/joins/filters that generate SQL (TablePlus has one; DB Pro plans one)
 
 ### Schema & Data Tooling
 
-Schema diff / compare moved to [0.8.0](#-next-up-080). Remaining:
+Schema diff / compare moved to [0.8.0](#-shipped-080). Remaining:
 
 - **MySQL Objects view + schema visualizer** — functions/triggers/sequences/enums/extensions browsing and ER diagram for MySQL *(PostgreSQL-only today)*
 - **More export formats** — JSONL, Parquet alongside CSV/JSON/SQL/Markdown/Excel
@@ -106,7 +106,7 @@ Bring-your-own-key — no bundled model, no paywall, key stored in the OS keycha
 
 ### Website & Docs
 
-The marketing site (`www/`, Astro) is live: landing page with screenshots, FAQ, and a changelog feed. Remaining:
+The marketing site (`www/`, Astro) is live: landing page with screenshots, FAQ, a changelog feed, and a roadmap page rendered from this file at build time (`www/src/lib/roadmap.ts` parses it; no copy of it lives in the site). Remaining:
 
 - User documentation (connection setup, SSH/TLS, backup/sync, changes queue)
 
@@ -138,7 +138,7 @@ Still deferred from 0.7.0, slated for this bucket:
 
 - **Insert Row** — adds an editable pending row at the top of the data grid (visible accent outline); committing inserts only the filled columns so serial/identity/generated defaults apply
 - **Smart cell editors** — date/time/datetime pickers, a boolean select, and number inputs for the matching column types (enums and FKs already had dropdowns), applied to both new rows and inline editing
-- **Landing page support channel** — coffee via Ko-fi (ko-fi.com/adrianbonpin), always optional, never gates a feature
+- **Landing page support channel** — tea via Ko-fi (ko-fi.com/adrianbonpin), always optional, never gates a feature
 - **Landing page copy refresh** — em dashes dropped, OSS section simplified, FAQ added for how the project is funded
 - **Version bump** 0.7.14 → **0.7.15**.
 
