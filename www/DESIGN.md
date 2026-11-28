@@ -268,6 +268,25 @@ glass cards is unreadable and dates instantly.
 A shadow is a token, never a literal: `box-shadow: var(--shadow-lift)`. It is derived from the accent
 with `color-mix`, so a change to the accent changes the glow.
 
+Behind everything sits the **Background Field**: a decorative canvas of drifting nodes with occasional
+connecting lines. It carries no information and is not elevation, so it has no token — but it has
+rules, because decoration that competes with text is a contrast defect with a pleasant name.
+
+- It is mounted at `z-index: -1` in the root stacking context, so it lives *under* the content plane
+  and can never be painted over a glyph.
+- It draws `--text-muted` — never a colour literal, never `--primary` or `--accent` — at a peak alpha
+  of at most `0.3`. In the dark theme that token is already translucent, so the brightest patch behind
+  body copy is under a fifth of opaque white over the page background, and body copy still clears
+  10:1, where AA asks for 4.5:1. A shadow may glow; a word's background may not.
+- **Light is a lighter, sparser field, not the same field.** A dark mark on `#fafafa` costs more
+  contrast than a light mark on `#0a0a0a`, so the light theme seeds 40 nodes instead of 48, links them
+  over a shorter distance and draws dots and lines at a lower peak alpha — about 13:1 under body copy
+  at worst. The other option on the table was no field at all in light mode, and it was rejected: half
+  the visitors would get a dead surface to avoid a contrast risk that the lower alpha already removes.
+- It is the only thing on the site that loops, and it invents no durations: `cinematic` is how long one
+  drift step takes and `base` is how fast pointer influence decays. It stops when it is off screen or
+  the tab is hidden, and under `prefers-reduced-motion` it is one static frame with no loop at all.
+
 ```json design-scale
 {
   "scale": "elevation",
@@ -367,6 +386,8 @@ of interface anti-patterns this overhaul follows, applied to this site.
 - Do keep the page readable with scripts blocked: the base state is the visible state, and animation is
   applied to content that is already on screen.
 - Do use the mono face for labels and values, and the serif only for display headings.
+- Do keep decoration under the content plane. The Background Field is behind the page, drawn in
+  `--text-muted` at a low peak alpha, and stops when nobody is looking at it.
 - Do declare a new value here when the site genuinely needs it. This file is the cost of drift
   prevention, and it is cheap.
 
@@ -380,6 +401,8 @@ of interface anti-patterns this overhaul follows, applied to this site.
   parallel claims implies a sequence that does not exist. *(Still present on the current page.)*
 - **No glass everywhere.** A translucent blurred surface behind every block destroys contrast and makes
   the page read as a mockup. Glass is for a bar with content scrolling behind it.
+- **No ambient effect that competes with the words.** The Background Field may move; it may not
+  brighten the surface under a paragraph, and no other element may borrow its motion.
 - **No badge-above-headline plus oversized headline.** A small pill, a label, and a 6xl–8xl headline
   stacked on top of each other is a template, not a design. The eyebrow earns its place only when it
   carries the section's name, and only once per section.
