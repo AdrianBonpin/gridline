@@ -17,7 +17,7 @@ the page elsewhere, and a pinned section that traps keyboard users. Misses wheth
 compellingly.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/176
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] The no-paywall, no-limits argument is stated once, and the anchor feature is presented as its

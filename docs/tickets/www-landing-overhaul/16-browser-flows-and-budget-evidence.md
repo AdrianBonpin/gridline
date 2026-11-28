@@ -16,8 +16,8 @@ the pinned section, and a budget overrun. Misses engines the run did not exercis
 requiring a real database.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/177
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** in_progress
+**Status:** in_progress
 
 - [ ] All five flows pass against a preview build: full content with scripts disabled, every tour stop
       rendering, the emphasised build changing with an emulated platform including the Intel switch,
