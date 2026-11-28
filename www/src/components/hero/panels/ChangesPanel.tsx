@@ -1,29 +1,56 @@
+import { useEffect, useRef } from "react";
 import { Check, ListChecks } from "lucide-react";
+import TabBar from "../parts/TabBar";
 import type { PanelProps } from "../../tour/types";
 
 /**
- * Changes: the queue an edit waits in, and the one control that writes it.
+ * Changes: the queue an edit waits in, and the one control that applies it.
  *
  * This is the panel that makes the "nothing is written by accident" claim
- * visible, so it has to be the real thing even before ticket 11 refines the
- * editors around it: an edit staged in the Explorer appears here with its old
- * and new value, can be reverted individually, and is only written when the
- * visitor applies the queue. Applying reports what it did.
+ * visible, so every part of it has to be the real thing: an edit staged in the
+ * Explorer appears here with its previous and new value labelled, can be
+ * reverted individually, and is only applied when the visitor applies the queue.
+ * Applying reports what it did, and the report names the replica rather than a
+ * database — the demo has none, and saying otherwise is the one lie this panel
+ * exists to prevent.
  *
- * Ticket 11 adds the rest of the application's semantics — the Visual/SQL
- * toggle, per-change validation, and the commit rules for schema changes.
+ * The queue is the workspace's, so the tab bar sits above it exactly as it does
+ * in the application (where the queue is a popover anchored to that bar). That
+ * is what lets the same control close what it opened: this panel renders the bar
+ * with `changesOpen`, and its toggle sends the visitor back to the Explorer.
+ * Opening the queue moves focus into `#changes-queue`, so a keyboard user is not
+ * dropped back at the top of the document.
  */
 
 export default function ChangesPanel({ workspace, onSelectStop }: PanelProps) {
   const { changes, lastCommit } = workspace;
   const noun = changes.length === 1 ? "change" : "changes";
+  const queue = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    queue.current?.focus();
+  }, []);
 
   return (
     <section
+      ref={queue}
+      id="changes-queue"
+      tabIndex={-1}
       role="region"
       aria-label="Changes panel"
-      className="flex min-h-0 flex-1 flex-col overflow-hidden"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden outline-none"
     >
+      <TabBar
+        tabs={workspace.tabs}
+        activeTabId={workspace.activeTabId}
+        changes={changes.length}
+        changesOpen
+        onSelect={workspace.selectTab}
+        onClose={workspace.closeTab}
+        onNewQuery={workspace.openQuery}
+        onOpenChanges={() => onSelectStop("explorer")}
+      />
+
       <div className="flex shrink-0 items-center justify-between border-b border-[var(--border)] px-3 py-2">
         <span className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
           <ListChecks size={11} />
@@ -42,10 +69,13 @@ export default function ChangesPanel({ workspace, onSelectStop }: PanelProps) {
             nothing is written until you apply it.
           </p>
           {lastCommit && (
-            <p className="flex items-center gap-1 text-[10px] text-[var(--accent)]">
-              <Check size={10} />
+            <p
+              role="status"
+              className="flex max-w-64 items-start gap-1 text-[10px] leading-relaxed text-[var(--accent)]"
+            >
+              <Check size={10} className="mt-0.5 shrink-0" />
               Applied {lastCommit.applied} {lastCommit.applied === 1 ? "change" : "changes"} to the
-              demo database.
+              demo rows. Nothing was sent to a database — the replica has none.
             </p>
           )}
           <button
@@ -77,17 +107,29 @@ export default function ChangesPanel({ workspace, onSelectStop }: PanelProps) {
                     Revert
                   </button>
                 </div>
-                <div className="mt-0.5 flex items-center gap-1.5 text-[10px]">
+                {/* Labelled, not just coloured: the stored and the pending value
+                    have to be distinguishable without seeing the strikethrough. */}
+                <p className="mt-0.5 flex items-baseline gap-1.5 text-[10px]">
+                  <span className="w-6 shrink-0 text-[9px] uppercase text-[var(--text-subtle)]">
+                    was
+                  </span>
                   <span className="truncate text-[var(--text-subtle)] line-through">
                     {String(change.previous)}
                   </span>
-                  <span className="text-[var(--text-subtle)]">→</span>
+                </p>
+                <p className="flex items-baseline gap-1.5 text-[10px]">
+                  <span className="w-6 shrink-0 text-[9px] uppercase text-[var(--text-subtle)]">
+                    now
+                  </span>
                   <span className="truncate text-[var(--text)]">{change.next}</span>
-                </div>
+                </p>
               </li>
             ))}
           </ul>
-          <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[var(--border)] px-3 py-2">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[var(--border)] px-3 py-2">
+            <span className="truncate text-[9px] text-[var(--text-subtle)]">
+              Staged only · no database is contacted
+            </span>
             <button
               type="button"
               onClick={workspace.applyChanges}
