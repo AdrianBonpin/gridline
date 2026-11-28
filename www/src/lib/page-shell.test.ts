@@ -10,8 +10,9 @@ import { fileURLToPath } from "node:url";
  * Four properties this file owns, none of which a visual pass can prove:
  *
  * 1. **One heading outline per page.** Exactly one `<h1>`, sections beneath it,
- *    no level skipped — on `/`, `/changelog` and `/404`, because the footer is
- *    shared chrome and a skipped level there is a skipped level everywhere.
+ *    no level skipped — on `/`, `/changelog`, `/roadmap` and `/404`, because the
+ *    footer is shared chrome and a skipped level there is a skipped level
+ *    everywhere.
  * 2. **The approved section order, each section once, with the anchors that
  *    other pages and the marketing copy link to still resolving with scripts
  *    blocked** (`#features`, `#download`, `#faq`).
@@ -47,6 +48,7 @@ const BUILD_HINT =
 const PAGES = [
   { route: "/", file: "index.html" },
   { route: "/changelog", file: "changelog/index.html" },
+  { route: "/roadmap", file: "roadmap/index.html" },
   { route: "/404", file: "404.html" },
 ] as const;
 
