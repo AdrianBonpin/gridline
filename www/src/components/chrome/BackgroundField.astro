@@ -1,0 +1,63 @@
+---
+/**
+ * The Background Field — one decorative canvas behind the page (spec →
+ * Implementation Decisions → Background Field; ticket 15).
+ *
+ * It is mounted once, from `Layout.astro`, because it is chrome rather than
+ * content: the page surface is the layout's, every page draws it the same way,
+ * and no page has to opt in. That also keeps it independent of the hero, which
+ * ticket 09 rewrites into the Guided Tour — nothing here reads a section.
+ *
+ * Three properties are structural rather than stylistic:
+ *
+ * 1. **It is decoration.** The container is `aria-hidden`, the canvas carries no
+ *    text and nothing inside is focusable, so the field is absent from the
+ *    reading order and from the accessibility tree.
+ * 2. **It cannot move the page.** It is positioned absolutely against the first
+ *    viewport (never in flow), so the canvas has no layout box to grow and no
+ *    reserved space if the script never runs: CLS stays 0 either way.
+ * 3. **It sits behind everything.** `z-index: -1` inside the root stacking
+ *    context puts it under every in-flow element, so it is never drawn over
+ *    text — a field that could cover a glyph would be a contrast bug waiting to
+ *    happen. Its peak alpha (see `lib/backgroundField.ts`) is then the second
+ *    guarantee that text above it keeps its contrast.
+ *
+ * The colours are read at runtime from `--text-muted` — the field writes no
+ * colour literal — and its two timings are Declared Scale durations. A blocked
+ * or failed script leaves a blank, out-of-flow canvas and a page with nothing
+ * missing.
+ */
+---
+<div class="background-field" aria-hidden="true" data-background-field-host>
+  <canvas class="background-field__canvas" data-background-field></canvas>
+</div>
+
+<script>
+  import { startBackgroundField } from "../../lib/backgroundFieldRuntime";
+
+  // No condition, no fallback, no return value to handle: if the field cannot
+  // start it is simply absent, and the page is exactly what it was.
+  startBackgroundField();
+</script>
+
+<style>
+  .background-field {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    /* The stable viewport height: a mobile URL bar that hides on scroll must not
+       resize the field mid-scroll. The `vh` line is the fallback for a browser
+       without `svh`, which then simply gets a shorter field. */
+    height: 100vh;
+    height: 100svh;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .background-field__canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+</style>

@@ -3,6 +3,7 @@ import "../styles/global.css";
 import Seo from "../components/Seo.astro";
 import SiteNav from "../components/chrome/SiteNav.astro";
 import SiteFooter from "../components/chrome/SiteFooter.astro";
+import BackgroundField from "../components/chrome/BackgroundField.astro";
 import product from "../data/product.json";
 import type { JsonLd } from "../lib/seo";
 
@@ -122,6 +123,10 @@ const isProd = import.meta.env.PROD;
   </head>
   <body>
     <script src="/landing.js" defer></script>
+
+    {/* Decoration, mounted once for every page: out of flow, behind the content,
+        absent from the accessibility tree, and inert if its script never runs. */}
+    <BackgroundField />
 
     <SiteNav />
 

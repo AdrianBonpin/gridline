@@ -15,16 +15,16 @@ contrast. Misses behaviour on specific old GPU and driver combinations, which no
 can cover.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/171
-**Tracker state:** in_progress
-**Status:** in_progress
+**Tracker state:** done
+**Status:** done
 
-- [ ] A decorative field renders behind the page content and is absent from the reading order and the
+- [x] A decorative field renders behind the page content and is absent from the reading order and the
       accessibility tree.
-- [ ] It pauses when off screen and when the tab is hidden, and does not run a loop under reduced
+- [x] It pauses when off screen and when the tab is hidden, and does not run a loop under reduced
       motion — one static frame instead.
-- [ ] It never sits behind body text as a glow and never reduces the contrast of text above it, in
+- [x] It never sits behind body text as a glow and never reduces the contrast of text above it, in
       either theme.
-- [ ] Its cost stays inside the page's JavaScript budget and it does not block first paint or inflate
+- [x] Its cost stays inside the page's JavaScript budget and it does not block first paint or inflate
       layout shift.
-- [ ] If its script fails or is blocked, the page is unaffected.
-- [ ] It respects the declared motion values rather than inventing its own durations.
+- [x] If its script fails or is blocked, the page is unaffected.
+- [x] It respects the declared motion values rather than inventing its own durations.
