@@ -15,7 +15,7 @@ anchor that no longer resolves, a stale tagline surviving in one of the three pl
 and a section that is not independently replaceable. Misses visual quality.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/166
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] Navigation and footer offer only destinations that exist; the roadmap destination is present.
