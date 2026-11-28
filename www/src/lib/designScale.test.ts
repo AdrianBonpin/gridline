@@ -160,6 +160,16 @@ describe("the site uses only declared values", () => {
     }
   });
 
+  it("exempts a declared path at any depth, not only at its first level", () => {
+    // `**` is expanded before `*`, so a matcher that expands them in the wrong
+    // order turns `src/components/hero/**` into one-level-only and a nested
+    // replica module silently stops being exempt (or starts being exempt).
+    expect(matchesGlob("src/components/hero/HomePanel.tsx", "src/components/hero/**")).toBe(true);
+    expect(matchesGlob("src/components/hero/panels/HomePanel.tsx", "src/components/hero/**")).toBe(true);
+    expect(matchesGlob("src/components/tour/TourIsland.tsx", "src/components/hero/**")).toBe(false);
+    expect(matchesGlob("src/components/hero/panels/HomePanel.tsx", "src/components/**/HomePanel.tsx")).toBe(true);
+  });
+
   it("finds values to judge, so a passing run is not a vacuous one", () => {
     expect(usages.length).toBeGreaterThan(100);
   });

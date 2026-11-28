@@ -43,7 +43,10 @@ the first-party script in `www/public`. Third-party vendored bundles in `www/pub
 site design and are not read.
 
 One path is exempt, and stays exempt only by being declared here — an exemption whose glob matches no
-file fails the suite, so it cannot quietly grow.
+file fails the suite, so it cannot quietly grow. It is deliberately narrow: the Demo Replica's own
+chrome belongs to the application, while the Guided Tour's chrome around it — the stop picker, the
+caption, the scripted next step — is page furniture and lives in `src/components/tour/**`, where this
+document governs it.
 
 ```json design-scale
 {
@@ -51,7 +54,7 @@ file fails the suite, so it cannot quietly grow.
   "exempt": [
     {
       "glob": "src/components/hero/**",
-      "reason": "The Demo Replica reproduces the application's own chrome down to its 10px/11px/13px labels and its amber-400 selection state. Its authority is the desktop app — the replica is judged by whether it looks like the software, not by whether it looks like the website. It is not site chrome: the moment a component here becomes page furniture it moves out of this path."
+      "reason": "The Demo Replica — the application window, its panels and the parts they share — reproduces the app's own chrome down to its 9px/10px/11px labels, its row heights and its amber selection state. Its authority is the desktop app: the replica is judged by whether it looks like the software, not by whether it looks like the website. It is not site chrome, and it does not cover the Guided Tour's own chrome: the stop picker, the caption and the scripted next step are page furniture, so they live in src/components/tour/** and this document governs them."
     }
   ]
 }

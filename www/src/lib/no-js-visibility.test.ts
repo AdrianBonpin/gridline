@@ -222,15 +222,19 @@ const REVIEWED_HIDDEN_STATE = [
     property: "display",
     value: "none",
     reason:
-      "the theme toggle's sun/moon glyph pair (one of the two is always the current icon) and " +
-      "the breakpoint swap that shows the demo replica on desktop and its compact form on mobile",
+      "the theme toggle's sun/moon glyph pair — exactly one of the two is the current icon, and " +
+      "the other is the alternative the button offers",
   },
   {
     scope: "media",
     selector: ".md:hidden",
     property: "display",
     value: "none",
-    reason: "the responsive half of that same breakpoint swap, applied inside a media query",
+    reason:
+      "the compact half of the demo replica's navigation rail: each destination carries its " +
+      "label while the rail is a horizontal strip, and the label is dropped once the rail " +
+      "becomes the icon column it is in the application. The replica itself is served to every " +
+      "viewport; nothing is hidden in place of showing it",
   },
   {
     scope: "base",
@@ -240,15 +244,6 @@ const REVIEWED_HIDDEN_STATE = [
     reason:
       "removes the browser's default disclosure triangle — the FAQ's own chevron replaces it; " +
       "the answer body is not hidden by this rule",
-  },
-  {
-    scope: "base",
-    selector: ".opacity-0",
-    property: "opacity",
-    value: "0",
-    reason:
-      "the closed state of the demo replica's search row, which the visitor opens with the " +
-      "replica's own search control",
   },
 ] as const;
 
