@@ -15,7 +15,7 @@ Catches an off-scale font size, radius or spacing step, and a value that arrives
 declaration. Misses taste: whether the declared scale produces a good page.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/165
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] A design authority document exists with the expected sections: overview, colour, typography,

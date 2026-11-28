@@ -14,7 +14,7 @@ content absent or invisible without a script, and a hiding rule reintroduced und
 Misses whether the remaining animation looks good, which the browser flow ticket covers.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/164
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] With all scripts blocked, every section's text, every download offer and every FAQ answer is
