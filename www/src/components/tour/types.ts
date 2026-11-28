@@ -67,11 +67,23 @@ export interface TableTab {
 
 export type QueryOutcome = DemoQueryOutcome;
 
+/**
+ * Where a query tab is in its run: `running` from the moment the visitor runs a
+ * statement until the replica has answered the statement it was given.
+ */
+export type QueryStatus = "idle" | "running";
+
 export interface QueryTab {
   id: string;
   kind: "query";
   title: string;
   sql: string;
+  status: QueryStatus;
+  /**
+   * The statement `outcome` answers, so an edited editor cannot present an old
+   * answer as its own. `null` until the first run finishes.
+   */
+  ranSql: string | null;
   outcome: QueryOutcome | null;
   view: TabView;
 }
@@ -121,6 +133,10 @@ export interface Workspace {
   setSql(id: string, sql: string): void;
   /** Load a statement into the query tab, opening one when none is open. */
   loadQuery(sql: string): void;
+  /**
+   * Run the tab's statement. A tab that is already running is left alone, so a
+   * second press cannot replace or reorder the answer in flight.
+   */
   runQuery(id: string): void;
   selectCell(tabId: string, cell: CellRef): void;
   toggleRow(tabId: string, rowKey: string): void;

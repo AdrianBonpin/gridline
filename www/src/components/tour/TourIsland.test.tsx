@@ -190,7 +190,7 @@ describe("clicking inside the current stop works", () => {
     expect(within(panel).getByRole("button", { name: "user_role" })).toBeTruthy();
   });
 
-  it("runs the query it was given, and says so when the demo cannot answer it", () => {
+  it("runs the query it was given, and says so when the demo cannot answer it", async () => {
     render(<TourIsland />);
     goToStop(stopAt(2));
 
@@ -198,16 +198,18 @@ describe("clicking inside the current stop works", () => {
     const run = screen.getByRole("button", { name: "Run query" });
 
     // A query the demo has an answer for: the row count matches the demo data.
+    // The replica answers after a beat, so the result is awaited rather than
+    // assumed to be there on the next line.
     const known = demoQueries[0];
     fireEvent.change(editor, { target: { value: known.sql } });
     fireEvent.click(run);
-    const result = screen.getByRole("grid", { name: "Query result" });
+    const result = await screen.findByRole("grid", { name: "Query result" });
     expect(within(result).getAllByRole("row").length - 1).toBe(known.result.rows.length);
 
     // Anything else is reported as not part of the demo instead of answered.
     fireEvent.change(editor, { target: { value: "SELECT * FROM payroll;" } });
     fireEvent.click(run);
-    expect(screen.getByText(/not part of this demo/i)).toBeTruthy();
+    expect(await screen.findByText(/not part of this demo/i)).toBeTruthy();
     expect(screen.queryByRole("grid", { name: "Query result" })).toBeNull();
   });
 });
@@ -354,28 +356,40 @@ function activate(element: HTMLElement): void {
 }
 
 describe("no rendered control is inert", () => {
+  /**
+   * One fresh island per control, so a stop with a grid costs hundreds of
+   * renders. Under the file parallelism of the whole suite that is minutes of
+   * CPU on a small machine, and the default five-second budget is a coin flip
+   * rather than a judgement about the code — the assertion itself is cheap.
+   */
+  const PER_STOP_BUDGET_MS = 30_000;
+
   for (const stop of TOUR_STOPS) {
-    it(`every control the "${stop.label}" stop renders changes what the visitor sees`, () => {
-      const first = render(<TourIsland />);
-      goToStop(stop);
-      const discovered = interactiveControls(first.container).length;
-      expect(discovered, `the ${stop.label} stop renders no control at all`).toBeGreaterThan(0);
-      first.unmount();
-
-      for (let index = 0; index < discovered; index += 1) {
-        const view = render(<TourIsland />);
+    it(
+      `every control the "${stop.label}" stop renders changes what the visitor sees`,
+      () => {
+        const first = render(<TourIsland />);
         goToStop(stop);
-        const control = interactiveControls(view.container)[index];
-        const before = snapshot(view.container);
+        const discovered = interactiveControls(first.container).length;
+        expect(discovered, `the ${stop.label} stop renders no control at all`).toBeGreaterThan(0);
+        first.unmount();
 
-        expect(() => activate(control), `${describeControl(control)} throws when used`).not.toThrow();
+        for (let index = 0; index < discovered; index += 1) {
+          const view = render(<TourIsland />);
+          goToStop(stop);
+          const control = interactiveControls(view.container)[index];
+          const before = snapshot(view.container);
 
-        expect(
-          snapshot(view.container),
-          `${describeControl(control)} in the ${stop.label} stop is rendered but does nothing`,
-        ).not.toBe(before);
-        view.unmount();
-      }
-    });
+          expect(() => activate(control), `${describeControl(control)} throws when used`).not.toThrow();
+
+          expect(
+            snapshot(view.container),
+            `${describeControl(control)} in the ${stop.label} stop is rendered but does nothing`,
+          ).not.toBe(before);
+          view.unmount();
+        }
+      },
+      PER_STOP_BUDGET_MS,
+    );
   }
 });

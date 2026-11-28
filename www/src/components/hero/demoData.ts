@@ -162,8 +162,6 @@ export function abbreviateType(type: string): string {
 
 export interface DemoQuery {
   sql: string;
-  /** The latency the replica reports, as the application would. */
-  ms: number;
   favorite?: boolean;
   result: { columns: DemoColumn[]; rows: unknown[][] };
 }
@@ -188,13 +186,11 @@ const auditByDate = [...tableByName("audit_log").rows].sort((left, right) =>
 export const demoQueries: DemoQuery[] = [
   {
     sql: "SELECT * FROM users WHERE role = 'admin';",
-    ms: 12,
     favorite: true,
     result: { columns: USER_COLUMNS, rows: adminUsers },
   },
   {
     sql: "SELECT id, name, price FROM products ORDER BY price DESC;",
-    ms: 8,
     result: {
       columns: [
         { name: "id", data_type: "int4", is_pk: true },
@@ -206,7 +202,6 @@ export const demoQueries: DemoQuery[] = [
   },
   {
     sql: "SELECT status, COUNT(*) FROM orders GROUP BY status;",
-    ms: 15,
     result: {
       columns: [
         { name: "status", data_type: "text" },
@@ -217,7 +212,6 @@ export const demoQueries: DemoQuery[] = [
   },
   {
     sql: "SELECT u.name, o.total FROM users u JOIN orders o ON o.user_id = u.id;",
-    ms: 21,
     result: {
       columns: [
         { name: "name", data_type: "text" },
@@ -228,7 +222,6 @@ export const demoQueries: DemoQuery[] = [
   },
   {
     sql: "SELECT * FROM audit_log ORDER BY created_at DESC LIMIT 10;",
-    ms: 9,
     favorite: true,
     result: { columns: tableByName("audit_log").columns, rows: auditByDate },
   },
@@ -240,26 +233,79 @@ export type DemoQueryOutcome =
   | { kind: "rows"; columns: DemoColumn[]; rows: unknown[][] }
   | { kind: "unsupported"; sql: string; supported: string[] };
 
+/** A statement's text with its comments removed, so a verb behind `--` is still seen. */
+function withoutComments(sql: string): string {
+  return sql.replace(/--[^\n]*/g, " ").replace(/\/\*[\s\S]*?\*\//g, " ");
+}
+
 /** Normalise a statement for comparison: case, comments, whitespace and the trailing `;`. */
 function normaliseSql(sql: string): string {
-  return sql
-    .replace(/--[^\n]*/g, " ")
-    .replace(/\/\*[\s\S]*?\*\//g, " ")
-    .replace(/\s+/g, " ")
-    .replace(/;\s*$/, "")
-    .trim()
-    .toLowerCase();
+  return withoutComments(sql).replace(/\s+/g, " ").replace(/;\s*$/, "").trim().toLowerCase();
+}
+
+/** Verbs that change data or schema, and so can never be answered by the demo. */
+const DESTRUCTIVE_VERBS = new Set([
+  "insert",
+  "update",
+  "delete",
+  "merge",
+  "drop",
+  "alter",
+  "truncate",
+  "create",
+  "replace",
+  "grant",
+  "revoke",
+  "comment",
+  "vacuum",
+  "reindex",
+  "cluster",
+  "refresh",
+  "copy",
+  "call",
+  "do",
+]);
+
+/**
+ * Whether a statement would change the database rather than read it.
+ *
+ * The replica answers nothing destructive, so this decides *how a refusal is
+ * worded*: a visitor who typed `DROP TABLE users;` is told the demo did not
+ * drop anything, rather than being left to infer it from a generic refusal.
+ * Comments and string literals are ignored, so `-- tidy up` before the verb
+ * cannot hide it, and a data-modifying CTE (`WITH … DELETE …`) is caught even
+ * though `WITH` leads the statement.
+ */
+export function isDestructiveStatement(sql: string): boolean {
+  return withoutComments(sql)
+    .split(";")
+    .some((statement) => {
+      const words = statement
+        .toLowerCase()
+        .replace(/'(?:[^']|'')*'/g, "''")
+        .split(/[\s(]+/)
+        .filter(Boolean);
+      const first = words[0];
+      if (first === undefined) return false;
+      if (DESTRUCTIVE_VERBS.has(first)) return true;
+      return first === "with" && words.some((word) => DESTRUCTIVE_VERBS.has(word));
+    });
 }
 
 /**
  * The answer this demo can give for a statement, or an honest refusal.
  *
  * A statement that is not one of the demo's own queries is *not* run against
- * anything: the replica has no SQL engine and will not pretend it has one.
+ * anything: the replica has no SQL engine and will not pretend it has one. A
+ * destructive statement is refused even if some later entry ever matched it, so
+ * "nothing destructive is ever reported as successful" is a property of this
+ * function rather than of today's catalogue.
  */
 export function resolveDemoQuery(sql: string): DemoQueryOutcome {
   const wanted = normaliseSql(sql);
-  const known = demoQueries.find((query) => normaliseSql(query.sql) === wanted);
+  const known = isDestructiveStatement(sql)
+    ? undefined
+    : demoQueries.find((query) => normaliseSql(query.sql) === wanted);
   if (known) return { kind: "rows", columns: known.result.columns, rows: known.result.rows };
   return {
     kind: "unsupported",
