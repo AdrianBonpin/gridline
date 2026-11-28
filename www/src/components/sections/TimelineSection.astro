@@ -1,0 +1,40 @@
+---
+/**
+ * The pinned feature timeline.
+ *
+ * The section is served as a plain ordered list: every step's heading, caption
+ * and panel is in the HTML, and the base stylesheet lays them out as a readable
+ * stack. Pinning is progressive enhancement — `landing.js` sets
+ * `data-timeline-pinned` only while motion is allowed, and the stylesheet's
+ * sticky rules live inside `prefers-reduced-motion: no-preference` and are
+ * scoped to that attribute. A visitor with reduced motion, a blocked script, or
+ * a failed script gets the stack; nothing is hidden in any state.
+ *
+ * The section never captures the page: no document overflow, no fixed overlay,
+ * no scroll listener here or in the stylesheet. Each step is sticky inside its
+ * own list item, so it releases as the next one arrives and keyboard scrolling
+ * continues straight past the section.
+ */
+import { TIMELINE_STEPS } from "../../data/timeline";
+import TimelineStep from "../timeline/TimelineStep.astro";
+---
+
+<section id="timeline" class="section-animate py-20 md:py-28" data-timeline>
+  <div class="mx-auto max-w-7xl px-6">
+    <div class="mx-auto max-w-measure">
+      <p class="mb-3 font-mono text-xs uppercase tracking-label text-[var(--accent)]">Feature timeline</p>
+      <h2 class="font-serif text-3xl leading-display md:text-5xl">Explore, query, and move data.</h2>
+      <p class="mt-6 text-lg leading-relaxed text-[var(--text-muted)]">
+        The same demo replica, one capability at a time. Scroll through the sequence to walk the
+        application from a saved connection to a backup plan; every step is served as text and
+        markup first, so the sequence reads in order with or without motion.
+      </p>
+    </div>
+  </div>
+
+  <ol class="mt-16 list-none space-y-20 p-0">
+    {TIMELINE_STEPS.map((step, index) => (
+      <TimelineStep step={step} index={index} total={TIMELINE_STEPS.length} />
+    ))}
+  </ol>
+</section>

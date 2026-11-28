@@ -268,6 +268,13 @@ Commit both `bun.lock` and `www/bun.lock` together.
 
 **Dependency updates are automated, and both lockfiles are checked.** `.github/dependabot.yml` has one entry per resolved graph — `bun` at `/` (the workspace `bun.lock`, which the website deploy installs), `bun` at `/www` (the standalone lockfile an isolated `www` build uses) and `cargo` at `/desktop/src-tauri` — so a bump arrives as a weekly PR into `prod` and is reviewed like any other change (minor/patch grouped into one PR per graph, majors grouped into one PR per graph — each `update-types` bucket is its own Dependabot group, and `open-pull-requests-limit: 3` leaves room for the grouped PRs plus a security update). Two consequences: a website dependency bump needs **both** lockfiles in the same change (the root lockfile must still satisfy `www/package.json`), and Dependabot cannot update `overrides` (the root `dompurify`/`fflate` security floors) — those stay manual. `scripts/check-lockfiles.sh`, run by the required `checks` job, proves both lockfiles are text `bun.lock` files (the only format Dependabot can update), that each one still describes its manifest(s), and that the three Buns involved agree — `.bun-version` (what every workflow **and the deploy's build step** install), `www/package.json` `packageManager` (what an isolated `www` install uses) and the runner's own `bun` must share a minor version, because a lockfile-format change is a minor-version event; `scripts/check-workflows.sh` asserts the Dependabot entries, both gates, and that every `oven-sh/setup-bun` step pins from `.bun-version`.
 
+**The site demonstrates the product; it carries no screenshots.** The landing page renders the
+Guided Tour's Demo Replica, the feature section's evidence and the pinned feature timeline from
+the same React panel components, server-rendered by `www/src/components/timeline/`. The
+repository-root `screenshots/` directory is README marketing material only; no captured image
+ships with the site, and the retired `www/src/assets/screenshots/` and
+`www/public/screenshots/` assets were deleted rather than kept unused.
+
 ### Website design: `www/DESIGN.md` is binding
 
 **`www/DESIGN.md` is the design authority for the website, and it is binding.** It declares the site's Declared Scale — type, spacing, radius, colour (both themes), elevation and motion values — in eight sections (overview, colour, typography, layout, elevation and depth, shapes, components, do's and don'ts) plus the machine-readable declaration blocks the check reads. A page, layout or stylesheet that writes a value outside it fails `bun run test:www` (`www/src/lib/designScale.test.ts`), with the value and its `file:line` in the message.

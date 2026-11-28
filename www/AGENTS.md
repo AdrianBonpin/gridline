@@ -7,10 +7,16 @@
 - **The landing page is composed, not written in one file.** `src/pages/index.astro`
   holds the release-version statement and the structured data, then renders one
   module per section from `src/components/sections/`, in the approved order:
-  `HeroSection` → `BuildOfferSection` → `FeatureSection` → `OpenSourceSection` →
-  `FaqSection` (the pinned feature timeline slots in before the open-source
-  block). Change a section by editing its own module; a section's markup does not
-  belong in the page, and `src/lib/page-shell.test.ts` asserts that.
+  `HeroSection` → `BuildOfferSection` → `FeatureSection` → `TimelineSection` →
+  `OpenSourceSection` → `FaqSection`. Change a section by editing its own module; a
+  section's markup does not belong in the page, and `src/lib/page-shell.test.ts`
+  asserts that.
+- **The feature timeline reuses the tour's panels, and its steps are data.**
+  `src/data/timeline.ts` names Guided Tour stops rather than panels or captions, so
+  the served steps cannot drift from the tour. `src/components/timeline/` renders
+  those panels once at build time (no browser JavaScript); pinning is progressive
+  enhancement from `public/landing.js`, and reduced motion or a blocked script
+  leaves the ordered stack. `src/lib/feature-timeline.test.ts` asserts both.
 - **Shared chrome lives in `src/components/chrome/`** (`SiteNav`, `SiteFooter`),
   rendered by `src/layouts/Layout.astro` on every page. Nav and footer link only
   to routes the site serves.

@@ -18,18 +18,18 @@ compellingly.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/176
 **Tracker state:** in_progress
-**Status:** in_progress
+**Status:** done
 
-- [ ] The no-paywall, no-limits argument is stated once, and the anchor feature is presented as its
+- [x] The no-paywall, no-limits argument is stated once, and the anchor feature is presented as its
       evidence rather than as one card among equals.
-- [ ] The other capabilities appear as expanded detail under the anchor, not as an identical card grid.
-- [ ] The timeline is a pinned sequence whose every step is present in the served HTML, with a caption
+- [x] The other capabilities appear as expanded detail under the anchor, not as an identical card grid.
+- [x] The timeline is a pinned sequence whose every step is present in the served HTML, with a caption
       per step.
-- [ ] With reduced motion, or with scripts blocked, the timeline is a readable ordered stack and every
+- [x] With reduced motion, or with scripts blocked, the timeline is a readable ordered stack and every
       step's content is present.
-- [ ] The pinned section never traps the visitor: keyboard and page scrolling both continue past it,
+- [x] The pinned section never traps the visitor: keyboard and page scrolling both continue past it,
       and no other section hijacks scroll.
-- [ ] No retired screenshot remains in the site's assets, no page references one, and the unreferenced
+- [x] No retired screenshot remains in the site's assets, no page references one, and the unreferenced
       large image in the public assets is deleted.
-- [ ] The timeline's panels reuse the tour's panels rather than duplicating them.
-- [ ] The repository's agent instructions no longer describe the site as a set of screenshots.
+- [x] The timeline's panels reuse the tour's panels rather than duplicating them.
+- [x] The repository's agent instructions no longer describe the site as a set of screenshots.

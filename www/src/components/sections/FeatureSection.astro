@@ -2,78 +2,212 @@
 /**
  * The feature section: the page's central claim, then what proves it.
  *
- * Ticket 14 owns this section. It promotes the argument below ("everything the
- * paid apps lock behind a subscription") to the section's single statement,
- * makes the query-editor story its evidence, and turns the remaining
- * capabilities into expanded detail plus the pinned timeline — which is why the
- * argument and the four highlights live in one module here: they are one
- * argument, and the approved page shape has no separate "why" section.
+ * Ticket 14 owns this section. It states the argument once — everything the paid
+ * apps lock behind a subscription is in the free app — and makes the query →
+ * edit → stage story its **evidence**, not one card among six. The remaining
+ * capabilities are native `<details>` rows underneath, so a visitor reads the
+ * one they care about instead of scanning a grid of equals.
+ *
+ * The demonstration is the Guided Tour's own panel components, rendered once at
+ * build time (`components/timeline/staticPanels.ts`, `staticWorkspace.ts`) and
+ * marked `inert`: they are illustrations of the real thing, and the interactive
+ * copy is in the hero above. There is no second copy of a panel's markup here.
  *
  * The `#features` anchor is the one the navigation and the footer link to, and
  * it has to keep resolving with scripts blocked.
  */
-import { Image } from "astro:assets";
-import queryEditor from "../../assets/screenshots/query-editor.png";
-import erDiagram from "../../assets/screenshots/er-diagram.png";
-import home from "../../assets/screenshots/home.png";
-import dataGrid from "../../assets/screenshots/data-grid.png";
+import { staticPanelOf } from "../timeline/staticPanels";
+import { staticOnSelectStop, staticWorkspace } from "../timeline/staticWorkspace";
+
+const QueryEvidence = staticPanelOf("query");
+const ChangesEvidence = staticPanelOf("changes");
+const queryScene = staticWorkspace("query");
+const stagedScene = staticWorkspace("staged");
+
+const beats = [
+  {
+    id: "run",
+    title: "Run the statement",
+    body: "Write SQL and run it with ⌘↵. The rows are that statement's own answer; a statement the demo cannot answer says so instead of inventing a result.",
+  },
+  {
+    id: "edit",
+    title: "Edit a cell",
+    body: "Double-click a cell the application would let you write. A primary key or a view refuses the edit, and prints the reason rather than silently accepting it.",
+  },
+  {
+    id: "stage",
+    title: "Watch it wait",
+    body: "The edit enters the changes queue with its previous and new values. Nothing is written to anything until you apply the queue.",
+  },
+] as const;
+
+const capabilities = [
+  {
+    id: "sync",
+    title: "DB-to-DB sync",
+    summary: "pg_dump piped straight into pg_restore, live connection to live connection.",
+    points: [
+      "No dump file to find, move, or clean up between the two databases.",
+      "The target restore runs as one transaction, so a failed sync rolls back instead of leaving half a schema.",
+    ],
+  },
+  {
+    id: "explorer",
+    title: "A deeper PostgreSQL explorer",
+    summary: "The objects the commercial trees stop short of, each with its definition.",
+    points: [
+      "Functions, triggers, sequences, enums and extensions, plus roles and grants.",
+      "Materialized views, indexes, constraints and dependencies, with the DDL ready to copy.",
+    ],
+  },
+  {
+    id: "engines",
+    title: "PostgreSQL, MySQL, SQLite, and Redis",
+    summary: "The databases a project actually has, in one window.",
+    points: [
+      "A full viewer and query editor for PostgreSQL, MySQL and SQLite, including inline cell editing.",
+      "Redis connections are tested and saved; browsing it is the one viewer that is not there yet, and the app says so.",
+    ],
+  },
+  {
+    id: "security",
+    title: "SSH tunnels, TLS, and the OS keychain",
+    summary: "The way into a production database without pasting a password into a file.",
+    points: [
+      "SSH tunnels with password or key auth, and every TLS verification mode PostgreSQL offers.",
+      "Passwords live in the macOS Keychain, Secret Service, or Credential Manager, never in the app's local database.",
+    ],
+  },
+  {
+    id: "data",
+    title: "Backup, restore, import, and export",
+    summary: "The maintenance jobs that usually mean opening a terminal.",
+    points: [
+      "Point-and-click pg_dump, pg_restore, MySQL backup and SQLite dumps, with progress and a clean failure.",
+      "CSV and JSON import into a table, and the visible rows out as JSON, CSV, SQL, Markdown, or Excel.",
+    ],
+  },
+] as const;
 ---
 
 <section id="features" class="section-animate py-20 md:py-28">
-  <div class="max-w-7xl mx-auto px-6">
-    <h2 class="font-serif text-3xl md:text-5xl text-center max-w-2xl mx-auto mb-12">
-      Everything the paid apps lock behind a subscription.
-    </h2>
-    <div class="grid md:grid-cols-3 gap-5">
-      <article class="glass-card">
-        <p class="font-mono text-xs text-[var(--accent)] mb-3">01</p>
-        <h3 class="text-xl font-semibold mb-2">No limits</h3>
-        <p class="text-[var(--text-muted)] text-sm leading-relaxed">
-          Unlimited connections, open tabs, saved queries, and exports. The free plan is the full plan.
-        </p>
-      </article>
-      <article class="glass-card">
-        <p class="font-mono text-xs text-[var(--accent)] mb-3">02</p>
-        <h3 class="text-xl font-semibold mb-2">DB-to-DB sync</h3>
-        <p class="text-[var(--text-muted)] text-sm leading-relaxed">
-          Pipe <code class="font-mono text-xs">pg_dump</code> directly into <code class="font-mono text-xs">pg_restore</code> between two live connections. No file round-trip needed.
-        </p>
-      </article>
-      <article class="glass-card">
-        <p class="font-mono text-xs text-[var(--accent)] mb-3">03</p>
-        <h3 class="text-xl font-semibold mb-2">Deeper PG explorer</h3>
-        <p class="text-[var(--text-muted)] text-sm leading-relaxed">
-          Full detail views for functions, triggers, sequences, enums, extensions, roles, and grants.
-        </p>
-      </article>
+  <div class="mx-auto max-w-7xl px-6">
+    <div class="mx-auto max-w-measure text-center">
+      <p class="mb-3 font-mono text-xs uppercase tracking-label text-[var(--accent)]">Features</p>
+      <h2 class="font-serif text-3xl leading-display md:text-5xl">
+        Everything the paid apps lock behind a subscription.
+      </h2>
+      <p class="mt-6 text-lg leading-relaxed text-[var(--text-muted)]">
+        No paywall, no seat count, no tab limit, no saved-query cap. The free app is the whole app:
+        every connection type, every editor, every export. The rest of this page is the evidence.
+      </p>
     </div>
 
-    <h2 class="font-serif text-3xl md:text-5xl text-center mt-20 md:mt-28 mb-14">Explore, query, and move data.</h2>
-    <div class="grid md:grid-cols-2 gap-5">
-      <article class="feature-card">
-        <p class="font-mono text-xs text-[var(--text-muted)] mb-3">QUERY & EDIT</p>
-        <h3 class="text-xl font-semibold mb-2">SQL editor + virtualized grid</h3>
-        <p class="text-[var(--text-muted)] text-sm mb-4">Run queries with autocomplete, inline edit cells, and browse 100k+ rows without breaking a sweat.</p>
-        <Image src={queryEditor} alt="SQL query editor" widths={[640, 1024]} sizes="(max-width: 1024px) 100vw, 640px" formats={["webp", "avif"]} loading="lazy" class="w-full h-auto" />
-      </article>
-      <article class="feature-card">
-        <p class="font-mono text-xs text-[var(--text-muted)] mb-3">VISUALIZE</p>
-        <h3 class="text-xl font-semibold mb-2">ER diagram</h3>
-        <p class="text-[var(--text-muted)] text-sm mb-4">Auto-layout schema graphs with crow’s foot relationships across schemas, right inside the app.</p>
-        <Image src={erDiagram} alt="ER diagram" widths={[640, 1024]} sizes="(max-width: 1024px) 100vw, 640px" formats={["webp", "avif"]} loading="lazy" class="w-full h-auto" />
-      </article>
-      <article class="feature-card">
-        <p class="font-mono text-xs text-[var(--text-muted)] mb-3">MOVE DATA</p>
-        <h3 class="text-xl font-semibold mb-2">Backup, restore, and sync</h3>
-        <p class="text-[var(--text-muted)] text-sm mb-4">Point-and-click <code class="font-mono text-xs">pg_dump</code>/<code class="font-mono text-xs">pg_restore</code>, SQLite dumps, and live DB-to-DB sync.</p>
-        <Image src={home} alt="Gridline home screen" widths={[640, 1024]} sizes="(max-width: 1024px) 100vw, 640px" formats={["webp", "avif"]} loading="lazy" class="w-full h-auto" />
-      </article>
-      <article class="feature-card">
-        <p class="font-mono text-xs text-[var(--text-muted)] mb-3">MANAGE</p>
-        <h3 class="text-xl font-semibold mb-2">Objects, roles, and grants</h3>
-        <p class="text-[var(--text-muted)] text-sm mb-4">Create and edit tables, foreign keys, indexes, functions, triggers, sequences, roles, and privileges.</p>
-        <Image src={dataGrid} alt="Data grid with foreign key preview" widths={[640, 1024]} sizes="(max-width: 1024px) 100vw, 640px" formats={["webp", "avif"]} loading="lazy" class="w-full h-auto" />
-      </article>
+    <div class="mt-16 grid gap-12 lg:mt-20 lg:grid-cols-12 lg:items-start">
+      <div class="lg:col-span-5">
+        <p class="font-mono text-xs uppercase tracking-label text-[var(--text-muted)]">The evidence</p>
+        <h3 class="mt-3 font-serif text-3xl leading-display md:text-4xl">
+          Run a query. Edit a cell. Watch it wait.
+        </h3>
+        <p class="mt-5 text-base leading-relaxed text-[var(--text-muted)]">
+          One story shows how the whole app behaves: reading is immediate, writing is deliberate,
+          and you can see the difference before anything happens.
+        </p>
+
+        <ol class="mt-8 list-none space-y-6 p-0">
+          {
+            beats.map((beat, index) => (
+              <li class="flex gap-4" data-anchor-beat={index + 1}>
+                <span
+                  aria-hidden="true"
+                  class="mt-1 font-mono text-xs text-[var(--accent)]"
+                >
+                  0{index + 1}
+                </span>
+                <div>
+                  <h4 class="text-base font-semibold">{beat.title}</h4>
+                  <p class="mt-1 text-sm leading-relaxed text-[var(--text-muted)]">{beat.body}</p>
+                </div>
+              </li>
+            ))
+          }
+        </ol>
+      </div>
+
+      <div class="lg:col-span-7">
+        <figure class="m-0">
+          <div
+            class="flex flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--canvas)]"
+            inert
+            aria-hidden="true"
+          >
+            <QueryEvidence
+              workspace={queryScene}
+              onSelectStop={staticOnSelectStop}
+              replicaId="anchor-query"
+            />
+          </div>
+          <div
+            class="mt-5 flex flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--canvas)]"
+            inert
+            aria-hidden="true"
+          >
+            <ChangesEvidence
+              workspace={stagedScene}
+              onSelectStop={staticOnSelectStop}
+              replicaId="anchor-changes"
+            />
+          </div>
+          <figcaption class="mt-4 font-mono text-xs leading-relaxed text-[var(--text-subtle)]">
+            A static copy of the Guided Tour's query editor and changes queue. Walk the live tour
+            above to type, edit, apply, or revert.
+          </figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="mt-20 lg:mt-28">
+      <h3 class="font-serif text-xl leading-display md:text-3xl">The rest of the tool, in detail.</h3>
+      <p class="mt-4 max-w-measure text-base leading-relaxed text-[var(--text-muted)]">
+        Five more capabilities, each one expandable. They are not separate purchases or higher
+        tiers; they are the same free download.
+      </p>
+
+      <div class="mt-8 border-t border-[var(--border)]">
+        {
+          capabilities.map((capability) => (
+            <details
+              class="capability-detail border-b border-[var(--border)]"
+              data-capability={capability.id}
+            >
+              <summary class="faq-summary">
+                <span class="min-w-0">
+                  <span class="block text-base font-medium text-[var(--text)]">
+                    {capability.title}
+                  </span>
+                  <span class="mt-1 block text-sm text-[var(--text-muted)]">
+                    {capability.summary}
+                  </span>
+                </span>
+                <span aria-hidden="true" class="capability-chevron shrink-0 text-[var(--text-muted)]">
+                  ⌄
+                </span>
+              </summary>
+              <ul class="m-0 list-none space-y-3 p-0 pb-5 pl-5 pr-5 md:pl-6 md:pr-6">
+                {capability.points.map((point) => (
+                  <li class="flex gap-3 text-sm leading-relaxed text-[var(--text-muted)]">
+                    <span aria-hidden="true" class="mt-0.5 shrink-0 text-[var(--accent)]">
+                      ·
+                    </span>
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ))
+        }
+      </div>
     </div>
   </div>
 </section>

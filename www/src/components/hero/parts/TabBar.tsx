@@ -21,6 +21,8 @@ interface TabBarProps {
   changes: number;
   /** Whether the changes queue this control toggles is on screen. */
   changesOpen?: boolean;
+  /** The id of the queue region this control reports; the tour's own by default. */
+  changesQueueId?: string;
   onSelect(tabId: string): void;
   onClose(tabId: string): void;
   onNewQuery(): void;
@@ -33,6 +35,7 @@ export default function TabBar({
   activeTabId,
   changes,
   changesOpen = false,
+  changesQueueId = "changes-queue",
   onSelect,
   onClose,
   onNewQuery,
@@ -94,7 +97,7 @@ export default function TabBar({
           type="button"
           aria-label={changesOpen ? "Close the changes queue" : "Open the changes queue"}
           aria-expanded={changesOpen}
-          aria-controls="changes-queue"
+          aria-controls={changesQueueId}
           title="Changes"
           onClick={onOpenChanges}
           className={`flex items-center gap-1 rounded px-1.5 py-1 text-[10px] ${

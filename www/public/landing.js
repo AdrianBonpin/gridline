@@ -163,6 +163,23 @@
   window.addEventListener("scroll", onScroll, { passive: true });
   onScroll();
 
+  // --- Feature timeline -------------------------------------------------------
+  //
+  // The timeline is served as an ordered stack (`TimelineSection.astro`). This
+  // only turns the pinning on: the stylesheet's sticky rules are scoped to the
+  // attribute below *and* to `prefers-reduced-motion: no-preference`, so reduced
+  // motion, a blocked script, or a failed script all leave the stack exactly as
+  // it was served. Nothing is hidden, and no scroll listener is installed.
+  const timeline = document.querySelector("[data-timeline]");
+  if (timeline) {
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const syncTimeline = () => {
+      timeline.toggleAttribute("data-timeline-pinned", !reducedMotion.matches);
+    };
+    syncTimeline();
+    reducedMotion.addEventListener("change", syncTimeline);
+  }
+
   // Entrance motion is progressive enhancement. The stylesheet's base state is
   // the visible state, so nothing here can hide the page: this only adds the
   // `is-revealed` class that plays the CSS entrance animation (global.css), and

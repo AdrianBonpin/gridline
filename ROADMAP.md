@@ -106,7 +106,7 @@ Bring-your-own-key — no bundled model, no paywall, key stored in the OS keycha
 
 ### Website & Docs
 
-The marketing site (`www/`, Astro) is live: landing page with screenshots, FAQ, a changelog feed, and a roadmap page rendered from this file at build time (`www/src/lib/roadmap.ts` parses it; no copy of it lives in the site). Remaining:
+The marketing site (`www/`, Astro) is live: landing page with a guided tour of the live demo replica, a pinned feature timeline, the FAQ, a changelog feed, and a roadmap page rendered from this file at build time (`www/src/lib/roadmap.ts` parses it; no copy of it lives in the site). Remaining:
 
 - User documentation (connection setup, SSH/TLS, backup/sync, changes queue)
 
