@@ -1,72 +1,43 @@
-import { demoTables, type DemoTable } from "../demoData";
+import { Suspense, lazy, useCallback, useMemo, useState } from "react";
+import { DiagramBoundary } from "./visualizer/DiagramBoundary";
+import type { PanelProps } from "../../tour/types";
 
 /**
- * Schema visualizer: the demo schema's tables and foreign keys as a diagram.
+ * Schema visualizer: the demo schema's tables and foreign keys, drawn by the
+ * libraries the application draws with.
  *
- * It is drawn from the same `demoTables` the tree reads, so the two cannot
- * disagree, and the relationship count under the diagram is counted rather than
- * claimed. What it is not yet: the application's own rendering. Ticket 13
- * replaces this layout with `@xyflow/react` plus `dagre` (the libraries the app
- * uses), imported lazily so the hero never waits for them. Until then this is a
- * hand-drawn orthogonal layout and says nothing about React Flow.
+ * This module is the panel's shell and it stays this small on purpose. Everything
+ * the stop costs — `@xyflow/react`, React Flow's stylesheet, the card and
+ * crow's-foot edge components, and even the summary line that counts the
+ * relationships — lives behind the `lazy()` below, so it is fetched the first
+ * time this panel is displayed and never with the hero. The hero's first-party
+ * JavaScript is within a kilobyte of its budget; a static import of the library
+ * would break it, which is why `visualizer/lazy-chunk.test.ts` measures the built
+ * site rather than trusting the intent.
+ *
+ * The rendering is not a picture of the application's diagram: it is React Flow
+ * drawing the demo schema, with the cards where the application's layout library
+ * put them (`visualizer/layout.ts`, computed at build time — ADR 0007). Ticket 16
+ * confirms the pixels in a browser.
+ *
+ * Two failure paths are handled here rather than left to chance:
+ *
+ * - **A slow or failed chunk.** `DiagramBoundary` contains an error thrown while
+ *   loading the library, so a chunk that does not arrive costs the panel a
+ *   sentence and a retry button — not the whole Guided Tour island. The retry
+ *   mounts a fresh `lazy` component, because React caches a rejected one.
+ * - **A missing layout.** `layout.ts` throws if the generated positions do not
+ *   cover the demo schema; the same boundary turns that into a visible message
+ *   instead of a blank panel, and `layout.test.ts` fails CI before it gets that
+ *   far.
  */
 
-const BOX_WIDTH = 190;
-const HEADER_HEIGHT = 24;
-const ROW_HEIGHT = 16;
-const COLUMN_PITCH = 250;
-const ROW_PITCH = 158;
-const COLUMNS = 2;
-const MARGIN = 16;
-
-interface PlacedTable {
-  table: DemoTable;
-  x: number;
-  y: number;
-  height: number;
-}
-
-const columnY = (placed: PlacedTable, index: number) =>
-  placed.y + HEADER_HEIGHT + index * ROW_HEIGHT + ROW_HEIGHT / 2;
-
-function place(tables: DemoTable[]): PlacedTable[] {
-  return tables.map((table, index) => ({
-    table,
-    x: MARGIN + (index % COLUMNS) * COLUMN_PITCH,
-    y: MARGIN + Math.floor(index / COLUMNS) * ROW_PITCH,
-    height: HEADER_HEIGHT + table.columns.length * ROW_HEIGHT,
-  }));
-}
-
-export default function VisualizerPanel() {
-  const placed = place(demoTables);
-  const byName = new Map(placed.map((entry) => [entry.table.name, entry]));
-
-  const relationships = placed.flatMap((child) =>
-    child.table.columns.flatMap((column, columnIndex) => {
-      if (!column.fk_ref) return [];
-      const parent = byName.get(column.fk_ref[0]);
-      if (!parent) return [];
-      const parentColumn = parent.table.columns.findIndex(
-        (candidate) => candidate.name === column.fk_ref?.[1],
-      );
-      const childRight = child.x + BOX_WIDTH;
-      const parentLeft = parent.x;
-      const leftToRight = childRight <= parentLeft;
-      return [
-        {
-          id: `${child.table.name}.${column.name}`,
-          x1: leftToRight ? childRight : child.x,
-          y1: columnY(child, columnIndex),
-          x2: leftToRight ? parentLeft : parentLeft + BOX_WIDTH,
-          y2: columnY(parent, Math.max(parentColumn, 0)),
-        },
-      ];
-    }),
-  );
-
-  const width = COLUMNS * COLUMN_PITCH + MARGIN * 2;
-  const height = Math.ceil(placed.length / COLUMNS) * ROW_PITCH + MARGIN * 2;
+export default function VisualizerPanel(_props: PanelProps) {
+  // A new `lazy` per attempt: React caches a dynamic import's rejection, so a
+  // retry that reused the same component would fail without fetching anything.
+  const [attempt, setAttempt] = useState(0);
+  const Diagram = useMemo(() => lazy(() => import("./visualizer/SchemaDiagram")), [attempt]);
+  const retry = useCallback(() => setAttempt((current) => current + 1), []);
 
   return (
     <section
@@ -74,103 +45,21 @@ export default function VisualizerPanel() {
       aria-label="Schema visualizer panel"
       className="flex min-h-0 flex-1 flex-col overflow-hidden"
     >
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-2">
-        <span className="text-[10px] text-[var(--text-muted)]">
-          public · {demoTables.length} tables, {relationships.length} relationships
-        </span>
-        <span className="flex items-center gap-2 text-[9px] text-[var(--text-subtle)]">
-          <span className="flex items-center gap-1">
-            <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" /> primary key
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="h-1.5 w-1.5 rounded-full border border-[var(--text-subtle)]" /> foreign
-            key
-          </span>
-        </span>
-      </div>
-
-      <div className="min-h-0 flex-1 overflow-auto p-2">
-        <svg
-          viewBox={`0 0 ${width} ${height}`}
-          role="img"
-          aria-label={`Schema diagram: ${demoTables.length} tables, ${relationships.length} relationships`}
-          className="h-auto w-full min-w-120"
+      <DiagramBoundary onRetry={retry}>
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              data-schema-diagram-loading="true"
+              className="flex min-h-56 flex-1 items-center justify-center"
+            >
+              <span className="text-[10px] text-[var(--text-subtle)]">Drawing the schema diagram…</span>
+            </div>
+          }
         >
-          {relationships.map((relationship) => {
-            const midX = (relationship.x1 + relationship.x2) / 2;
-            return (
-              <g key={relationship.id}>
-                <path
-                  d={`M ${relationship.x1} ${relationship.y1} H ${midX} V ${relationship.y2} H ${relationship.x2}`}
-                  fill="none"
-                  stroke="var(--accent)"
-                  strokeWidth={1.5}
-                  strokeDasharray="4 3"
-                />
-                <circle cx={relationship.x1} cy={relationship.y1} r={2.5} fill="var(--accent)" />
-                <circle cx={relationship.x2} cy={relationship.y2} r={2.5} fill="var(--accent)" />
-              </g>
-            );
-          })}
-
-          {placed.map((placedTable) => (
-            <g key={placedTable.table.name}>
-              <rect
-                x={placedTable.x}
-                y={placedTable.y}
-                width={BOX_WIDTH}
-                height={placedTable.height}
-                rx={6}
-                fill="var(--surface)"
-                stroke="var(--border)"
-              />
-              <path
-                d={`M ${placedTable.x} ${placedTable.y + HEADER_HEIGHT} h ${BOX_WIDTH}`}
-                stroke="var(--border)"
-              />
-              <text
-                x={placedTable.x + 8}
-                y={placedTable.y + HEADER_HEIGHT - 8}
-                fontSize={11}
-                fontWeight={600}
-                fill="var(--text)"
-                fontFamily="var(--font-mono)"
-              >
-                {placedTable.table.name}
-              </text>
-              {placedTable.table.columns.map((column, index) => (
-                <g key={column.name}>
-                  <circle
-                    cx={placedTable.x + 12}
-                    cy={columnY(placedTable, index) - 3}
-                    r={2}
-                    fill={column.is_pk || column.is_fk ? "var(--accent)" : "var(--border)"}
-                  />
-                  <text
-                    x={placedTable.x + 20}
-                    y={columnY(placedTable, index)}
-                    fontSize={10}
-                    fill={column.is_pk ? "var(--text)" : "var(--text-muted)"}
-                    fontFamily="var(--font-mono)"
-                  >
-                    {column.name}
-                  </text>
-                  <text
-                    x={placedTable.x + BOX_WIDTH - 8}
-                    y={columnY(placedTable, index)}
-                    fontSize={9}
-                    fill="var(--text-subtle)"
-                    textAnchor="end"
-                    fontFamily="var(--font-mono)"
-                  >
-                    {column.data_type}
-                  </text>
-                </g>
-              ))}
-            </g>
-          ))}
-        </svg>
-      </div>
+          <Diagram />
+        </Suspense>
+      </DiagramBoundary>
     </section>
   );
 }

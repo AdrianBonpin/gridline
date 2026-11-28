@@ -16,6 +16,13 @@ import ToolsPanel from "./ToolsPanel";
  * bar and its navigation never change. The record is total over `PanelId`, so a
  * stop that names a panel nobody wrote fails to compile rather than rendering
  * nothing.
+ *
+ * What this map holds is always a panel's *shell*. A panel whose own weight is
+ * real — the schema visualizer's diagram is the only one today — keeps it behind
+ * a `React.lazy` import inside the panel module, so the shell is in the island's
+ * initial JavaScript (it must be: the registry is synchronous) while the library
+ * is fetched on the panel's first display. `hero/panels/visualizer/
+ * lazy-chunk.test.ts` measures that against the built site.
  */
 export const PANELS: Record<PanelId, ComponentType<PanelProps>> = {
   home: HomePanel,
