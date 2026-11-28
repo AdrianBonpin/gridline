@@ -23,7 +23,9 @@ import HomePanel from "./HomePanel";
  * carries React Flow — keeps that behind a second `React.lazy` inside the panel
  * module, so the panel's chunk stays small and its library is fetched on its
  * first display. The two seams compose: this registry decides whether the panel
- * is fetched at all, the panel decides what it fetches.
+ * is fetched at all, the panel decides what it fetches. So what this map holds is
+ * always a shell, and `hero/panels/visualizer/lazy-chunk.test.ts` measures the
+ * shell-plus-diagram graph against the panel's amended budget.
  */
 export const PANELS: Record<PanelId, PanelSource> = {
   home: { kind: "eager", Component: HomePanel },

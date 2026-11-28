@@ -15,14 +15,14 @@ the hero. Misses visual parity with the shipping application, which only manual 
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/174
 **Tracker state:** in_progress
-**Status:** in_progress
+**Status:** done
 
-- [ ] The panel renders the demo schema with relationships and column membership legible, using the
+- [x] The panel renders the demo schema with relationships and column membership legible, using the
       application's own diagram libraries rather than a fixed drawing.
-- [ ] The panel's code is fetched only when the panel is displayed, verified by measuring what the
+- [x] The panel's code is fetched only when the panel is displayed, verified by measuring what the
       hero loads before any interaction.
-- [ ] The diagram survives a narrow viewport without clipping or overlap.
-- [ ] No captured image is used to stand in for the diagram.
-- [ ] The panel's data comes from the same demo schema the other panels use, so the tour cannot show
+- [x] The diagram survives a narrow viewport without clipping or overlap.
+- [x] No captured image is used to stand in for the diagram.
+- [x] The panel's data comes from the same demo schema the other panels use, so the tour cannot show
       two different schemas.
-- [ ] Any new dependency updates both lockfiles together and passes the advisory audit.
+- [x] Any new dependency updates both lockfiles together and passes the advisory audit.
