@@ -162,6 +162,7 @@ bun run --filter gridline-desktop build            # Desktop production build
 bun run dev:www                                    # Website dev server (Astro)
 bun run build:www                                  # Website static build (www/dist/)
 bun run test                                       # Desktop frontend tests (vitest)
+bun run test:www                                   # Website tests: data invariants, site content, React island component tests
 bun run e2e:desktop:build                          # Build the real desktop binary the E2E harness launches
 bun run e2e:desktop                                # Built-product E2E smoke (Linux/Windows only — see desktop/e2e/README.md)
 cargo build                                        # Rust backend only (from desktop/src-tauri/)
@@ -267,6 +268,7 @@ When the check fails: upgrade to a patched version first (that is the only real 
 
 - **Rust:** Unit tests for database logic, connection pool management, and command handlers. Use `sqlx::test` with a test PostgreSQL instance for integration tests.
 - **Frontend:** Vitest + React Testing Library for component tests. Focus on store logic, command wrappers, and critical UI flows (connection form, query execution).
+- **Website (`www`):** the site has its own Vitest suite — `bun run test:www` from the repository root (or `bun run --filter gridline-www test` in `www/`) — covering site data invariants, assertions about site content (the download offer list, support copy) and component tests for the React island. The default environment is `node`; a component test opts into a DOM with a `// @vitest-environment jsdom` docblock at the top of its file, and `.tsx` test files compile with the automatic JSX runtime (`www/vitest.config.ts`). **This suite runs in the required `checks` job of `ci.yml`**, immediately after the website production build, so a broken site invariant fails a pull request instead of shipping. Site-content assertions belong here rather than in the desktop suite: `desktop/src/lib/version.test.ts` keeps only the release-version extraction from `www/src/pages/index.astro` and `www/public/landing.js`.
 - **E2E:** Targeted built-product flows live in [`desktop/e2e/`](./desktop/e2e/README.md) and drive the real, built (non-AppImage) binary through `tauri-driver` + WebKitWebDriver under Xvfb. The first flow opens the seeded demo SQLite database and asserts demo rows reach the grid. It runs on Linux and Windows; `tauri-driver` has no macOS WKWebView driver, so macOS coverage comes from the packaged-artifact lane instead. CI runs it on pull requests that change `desktop/`, the lockfile, or the root manifest.
 
 ---

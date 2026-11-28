@@ -4,7 +4,6 @@ import { describe, it, expect } from "vitest";
 import agents from "../../../AGENTS.md?raw";
 import readme from "../../../README.md?raw";
 import landing from "../../../www/public/landing.js?raw";
-import landingPage from "../../../www/src/pages/index.astro?raw";
 import roadmap from "../../../ROADMAP.md?raw";
 import security from "../../../SECURITY.md?raw";
 
@@ -125,20 +124,13 @@ describe("Linux support surface and issue #62", () => {
     expect(readme).toContain("the root cause is not identified and no fix has shipped");
     expect(readme).toMatch(/it stays \*\*open\*\*, with no root cause and no shipped fix/i);
   });
-  it("landing.js stops guessing macOS architecture and Linux package from the user agent", () => {
-    // Both are undetectable in a browser, so those visitors get the explicit list.
-    expect(landing).not.toContain("x86_64.rpm");
-    expect(landing).not.toContain("aarch64.dmg");
-    expect(landing).toContain('const choicesUrl = "#download"');
-  });
-  it("the landing page lists every macOS architecture and Linux package explicitly", () => {
-    expect(landingPage).toContain("Gridline_${version}_aarch64.dmg");
-    expect(landingPage).toContain("Gridline_${version}_x64.dmg");
-    expect(landingPage).toContain("Gridline_${version}_amd64.deb");
-    expect(landingPage).toContain("Gridline-${version}-1.x86_64.rpm");
-    expect(landingPage).toContain("Gridline_${version}_amd64.AppImage");
-    expect(landingPage).toContain("issues/62");
-  });
+  // The landing page's download rules — that it presents every macOS
+  // architecture and every Linux package, and that `landing.js` may emphasise a
+  // build but never advertise one the page does not present — are assertions
+  // about site content, so they live with the site:
+  // `www/src/lib/landing-downloads.test.ts`, run by the required `checks` CI
+  // job (`bun run test:www`). They were removed from here rather than rewritten
+  // around the new page.
 });
 
 describe("v0.8.3 tool resolver docs", () => {
