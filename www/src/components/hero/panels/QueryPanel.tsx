@@ -10,11 +10,13 @@ import type { PanelProps } from "../../tour/types";
  *
  * The history is the demo's own catalogue, so a query loaded from it is one the
  * replica can honestly answer — clicking a row and pressing Run cannot produce
- * the "not part of this demo" panel unless the visitor edits the statement.
+ * the "not part of this demo" panel unless the visitor edits the statement. The
+ * catalogue is a list of documented answers, not a query log: it reports how many
+ * rows each statement's answer holds and never a duration the replica did not
+ * measure.
  *
- * Ticket 10 owns the editor's remaining honesty work (result-per-statement,
- * multi-statement runs, cancelling); the spine here is the editor, the run and
- * the result grid.
+ * The editor, its run and its answer belong to `hero/parts/QueryEditor.tsx`, which
+ * both this panel and the Explorer's workspace render.
  */
 
 export default function QueryPanel({ workspace, onSelectStop }: PanelProps) {
@@ -84,7 +86,7 @@ export default function QueryPanel({ workspace, onSelectStop }: PanelProps) {
                   {query.sql}
                 </span>
                 <span className="mt-0.5 block text-[9px] text-[var(--text-subtle)]">
-                  {query.ms}ms · {query.result.rows.length} rows
+                  {query.result.rows.length} rows · demo answer
                 </span>
               </span>
             </button>
