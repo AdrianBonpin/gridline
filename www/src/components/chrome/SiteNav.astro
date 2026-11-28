@@ -1,0 +1,30 @@
+---
+/**
+ * The site's navigation: the routes a visitor can reach from anywhere.
+ *
+ * Every destination here is a route the site serves — `/` for the home page
+ * (with its `#features` and `#download` anchors), `/roadmap` for the roadmap
+ * page (ticket 08; this ticket moves the link off the GitHub file and onto the
+ * approved route), and `/changelog`. The repository is an external destination,
+ * not a route of this site.
+ */
+---
+
+<nav id="nav" class="fixed top-0 inset-x-0 z-50 transition-all duration-300 border-b border-transparent">
+  <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+    <a href="/" class="flex items-center gap-2.5 group">
+      <img src="/gridline-icon.svg" alt="Gridline" class="w-7 h-7" />
+      <span class="text-lg font-semibold tracking-tight">Gridline</span>
+    </a>
+    <div class="hidden md:flex items-center gap-6 text-sm">
+      <a href="/#features" class="nav-link">Features</a>
+      <a href="/roadmap" class="nav-link">Roadmap</a>
+      <a href="https://github.com/AdrianBonpin/gridline" target="_blank" rel="noopener" class="nav-link">GitHub</a>
+      <a href="/#download" data-download data-download-label class="nav-link">Download</a>
+      <button id="theme-toggle" class="p-2 rounded-full hover:bg-[var(--surface-elevated)] transition-colors" aria-label="Toggle theme">
+        <span class="theme-icon-sun hidden">☀</span>
+        <span class="theme-icon-moon">☾</span>
+      </button>
+    </div>
+  </div>
+</nav>

@@ -1,6 +1,33 @@
 ---
+/**
+ * The landing page: one scroll, composed of one module per section, in the
+ * approved order (spec → Implementation Decisions → Page shape):
+ *
+ *   nav (layout chrome) → hero → Build Offer → feature + supporting detail
+ *   → open-source block → FAQ → footer (layout chrome)
+ *
+ * This file owns two things and no markup of its own:
+ *
+ * 1. **The release-version statement.** `const version` below is one of the two
+ *    version statements the release check reads (`desktop/src/lib/version.test.ts`),
+ *    so it stays here and is passed down to the sections that print it. No
+ *    section may carry a second hard-coded version.
+ * 2. **The structured data**, whose descriptions read the product claim from
+ *    `data/product.json` — the same source as the layout's default description
+ *    and the social preview image.
+ *
+ * The pinned feature timeline (ticket 14) is inserted between the feature
+ * section and the open-source block; adding it is an import and a tag here, not
+ * an edit to any other section.
+ */
 import Layout from "../layouts/Layout.astro";
+import HeroSection from "../components/sections/HeroSection.astro";
+import BuildOfferSection from "../components/sections/BuildOfferSection.astro";
+import FeatureSection from "../components/sections/FeatureSection.astro";
+import OpenSourceSection from "../components/sections/OpenSourceSection.astro";
+import FaqSection from "../components/sections/FaqSection.astro";
 import { faqItems } from "../data/faq";
+import product from "../data/product.json";
 import {
   buildSoftwareApplicationJsonLd,
   buildFaqJsonLd,
@@ -9,20 +36,14 @@ import {
   buildProductJsonLd,
   buildBreadcrumbJsonLd,
 } from "../lib/seo";
-import { Image } from "astro:assets";
-import HeroDbViewer from "../components/hero/HeroDbViewer";
-import queryEditor from "../assets/screenshots/query-editor.png";
-import erDiagram from "../assets/screenshots/er-diagram.png";
-import home from "../assets/screenshots/home.png";
-import dataGrid from "../assets/screenshots/data-grid.png";
+
 const version = "0.9.2";
 const site = "https://getgridline.app";
 const jsonLd = [
   buildSoftwareApplicationJsonLd({
-    name: "Gridline",
+    name: product.name,
     url: `${site}/`,
-    description:
-      "The open-source database GUI for PostgreSQL, MySQL, SQLite, and Redis. No paywalls, no tab limits, fully open source.",
+    description: product.description,
     image: `${site}/og.png`,
     operatingSystem: "macOS, Windows, Linux",
     applicationCategory: "DeveloperApplication",
@@ -32,7 +53,7 @@ const jsonLd = [
   }),
   buildFaqJsonLd(faqItems),
   buildOrganizationJsonLd({
-    name: "Gridline",
+    name: product.name,
     url: `${site}/`,
     logo: `${site}/gridline-icon.svg`,
     sameAs: [
@@ -41,14 +62,13 @@ const jsonLd = [
     ],
   }),
   buildWebSiteJsonLd({
-    name: "Gridline",
+    name: product.name,
     url: `${site}/`,
   }),
   buildProductJsonLd({
-    name: "Gridline",
+    name: product.name,
     url: `${site}/`,
-    description:
-      "The open-source database GUI for PostgreSQL, MySQL, SQLite, and Redis. No paywalls, no tab limits, fully open source.",
+    description: product.description,
     image: `${site}/og.png`,
     offersPrice: 0,
     offersCurrency: "USD",
@@ -58,262 +78,11 @@ const jsonLd = [
   ]),
 ];
 ---
+
 <Layout title="Gridline, Free Open-Source Database GUI" jsonLd={jsonLd}>
-  <script src="/landing.js" defer></script>
-
-  <!-- Hero -->
-  <header id="hero" class="relative pt-32 pb-20 md:pt-44 md:pb-28 overflow-hidden">
-    <div class="max-w-7xl mx-auto px-6 text-center">
-      <div class="hero-animate">
-        <p class="font-mono text-xs tracking-label uppercase text-[var(--accent)] mb-5">Open-Source Database GUI</p>
-        <h1 class="font-serif text-5xl md:text-7xl lg:text-8xl leading-display tracking-tight max-w-4xl mx-auto lowercase">
-          the open-source database <span class="text-[var(--accent)]">gui</span>
-        </h1>
-        <p class="mt-6 text-lg md:text-xl text-[var(--text-muted)] max-w-xl mx-auto">
-          Query, explore, sync, and edit PostgreSQL, MySQL, SQLite, and Redis, with no paywalls, no tab limits, no account required.
-        </p>
-        <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
-          <a id="hero-download" href="#download" class="primary-btn" data-download>
-            Download
-          </a>
-          <a href="https://github.com/AdrianBonpin/gridline" target="_blank" rel="noopener" class="ghost-btn">
-            View on GitHub
-          </a>
-        </div>
-      </div>
-
-      <div class="hero-screenshot mt-14 md:mt-20 mx-auto max-w-6xl">
-        <div class="hidden md:block aspect-[16/9]">
-          <HeroDbViewer client:visible />
-        </div>
-        <div class="md:hidden">
-          <Image
-            src={queryEditor}
-            alt="Gridline query editor and data grid"
-            widths={[640, 1024, 1600]}
-            sizes="(max-width: 1024px) 100vw, 1024px"
-            formats={["webp", "avif"]}
-            loading="eager"
-            fetchpriority="high"
-            class="w-full h-auto"
-          />
-        </div>
-      </div>
-
-      <p class="mt-8 text-xs md:text-sm text-[var(--text-muted)] font-mono">
-        Free for personal and commercial use · Apache 2.0 · v{version}
-      </p>
-    </div>
-  </header>
-
-  <!-- Download -->
-  <section id="download" class="section-animate py-20 md:py-28">
-    <div class="max-w-7xl mx-auto px-6">
-      <p class="font-mono text-xs text-[var(--accent)] uppercase tracking-label text-center mb-3">Download</p>
-      <h2 class="font-serif text-3xl md:text-5xl text-center mb-5">Pick the build for your machine.</h2>
-      <p class="text-[var(--text-muted)] text-sm md:text-base text-center max-w-2xl mx-auto mb-12">
-        Every link below is the same v{version} app. A browser cannot tell an Intel Mac from Apple Silicon, or which
-        Linux package a distribution uses, so the choices are listed explicitly instead of guessed.
-      </p>
-
-      <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
-        <a
-          class="glass-card block group"
-          href={`https://github.com/AdrianBonpin/gridline/releases/download/v${version}/Gridline_${version}_aarch64.dmg`}
-        >
-          <p class="font-mono text-xs text-[var(--accent)] mb-3">MACOS</p>
-          <h3 class="text-lg font-semibold mb-1">Apple Silicon</h3>
-          <p class="text-[var(--text-muted)] text-sm mb-3">M1, M2, M3, M4 and later — <code class="font-mono text-xs">aarch64</code></p>
-          <p class="font-mono text-xs text-[var(--text-muted)] group-hover:text-[var(--accent)]">Gridline_{version}_aarch64.dmg →</p>
-        </a>
-
-        <a
-          class="glass-card block group"
-          href={`https://github.com/AdrianBonpin/gridline/releases/download/v${version}/Gridline_${version}_x64.dmg`}
-        >
-          <p class="font-mono text-xs text-[var(--accent)] mb-3">MACOS</p>
-          <h3 class="text-lg font-semibold mb-1">Intel</h3>
-          <p class="text-[var(--text-muted)] text-sm mb-3">Intel Core / Xeon Macs — <code class="font-mono text-xs">x64</code></p>
-          <p class="font-mono text-xs text-[var(--text-muted)] group-hover:text-[var(--accent)]">Gridline_{version}_x64.dmg →</p>
-        </a>
-
-        <a
-          class="glass-card block group"
-          href={`https://github.com/AdrianBonpin/gridline/releases/download/v${version}/Gridline_${version}_x64-setup.exe`}
-        >
-          <p class="font-mono text-xs text-[var(--accent)] mb-3">WINDOWS</p>
-          <h3 class="text-lg font-semibold mb-1">Windows 10 or newer</h3>
-          <p class="text-[var(--text-muted)] text-sm mb-3">x64 installer; the <code class="font-mono text-xs">.msi</code> is available on the same release</p>
-          <p class="font-mono text-xs text-[var(--text-muted)] group-hover:text-[var(--accent)]">Gridline_{version}_x64-setup.exe →</p>
-        </a>
-
-        <a
-          class="glass-card block group"
-          href={`https://github.com/AdrianBonpin/gridline/releases/download/v${version}/Gridline_${version}_amd64.deb`}
-        >
-          <p class="font-mono text-xs text-[var(--accent)] mb-3">LINUX · DEB</p>
-          <h3 class="text-lg font-semibold mb-1">Debian / Ubuntu</h3>
-          <p class="text-[var(--text-muted)] text-sm mb-3">x86_64, glibc 2.35+ — <code class="font-mono text-xs">sudo apt install ./Gridline_{version}_amd64.deb</code></p>
-          <p class="font-mono text-xs text-[var(--text-muted)] group-hover:text-[var(--accent)]">Gridline_{version}_amd64.deb →</p>
-        </a>
-
-        <a
-          class="glass-card block group"
-          href={`https://github.com/AdrianBonpin/gridline/releases/download/v${version}/Gridline-${version}-1.x86_64.rpm`}
-        >
-          <p class="font-mono text-xs text-[var(--accent)] mb-3">LINUX · RPM</p>
-          <h3 class="text-lg font-semibold mb-1">Fedora / RHEL / openSUSE</h3>
-          <p class="text-[var(--text-muted)] text-sm mb-3">x86_64, glibc 2.35+ — <code class="font-mono text-xs">sudo dnf install Gridline-{version}-1.x86_64.rpm</code></p>
-          <p class="font-mono text-xs text-[var(--text-muted)] group-hover:text-[var(--accent)]">Gridline-{version}-1.x86_64.rpm →</p>
-        </a>
-
-        <a
-          class="glass-card block group"
-          href={`https://github.com/AdrianBonpin/gridline/releases/download/v${version}/Gridline_${version}_amd64.AppImage`}
-        >
-          <p class="font-mono text-xs text-[var(--accent)] mb-3">LINUX · APPIMAGE</p>
-          <h3 class="text-lg font-semibold mb-1">Other x86_64 distributions</h3>
-          <p class="text-[var(--text-muted)] text-sm mb-3">Portable, glibc 2.35+ — <code class="font-mono text-xs">chmod +x</code>, then run it</p>
-          <p class="font-mono text-xs text-[var(--text-muted)] group-hover:text-[var(--accent)]">Gridline_{version}_amd64.AppImage →</p>
-        </a>
-      </div>
-
-      <div class="mt-10 max-w-3xl mx-auto text-xs md:text-sm text-[var(--text-muted)] leading-relaxed">
-        <p class="mb-3">
-          <strong class="text-[var(--text)]">Not sure which Mac you have?</strong> Apple menu → About This Mac. An
-          “Apple M…” chip takes the <code class="font-mono text-xs">aarch64</code> DMG; an Intel chip takes
-          <code class="font-mono text-xs">x64</code>.
-        </p>
-        <p>
-          <strong class="text-[var(--text)]">Linux builds are x86_64 only.</strong> All three packages come from the same
-          build, verified on Ubuntu 22.04 (glibc 2.35); the RPM and AppImage are not certified per distribution. A reported
-          black window from the AppImage on Fedora is still
-          <a
-            class="underline hover:text-[var(--accent)]"
-            href="https://github.com/AdrianBonpin/gridline/issues/62"
-            target="_blank"
-            rel="noopener">an open issue</a
-          >. What is tested, and the diagnostic checklist for a blank window, are in the
-          <a
-            class="underline hover:text-[var(--accent)]"
-            href="https://github.com/AdrianBonpin/gridline/blob/prod/README.md#linux-support-and-troubleshooting"
-            target="_blank"
-            rel="noopener">Linux support notes</a
-          >.
-        </p>
-      </div>
-    </div>
-  </section>
-
-  <!-- Why Gridline -->
-  <section id="why" class="section-animate py-20 md:py-28">
-    <div class="max-w-7xl mx-auto px-6">
-      <h2 class="font-serif text-3xl md:text-5xl text-center max-w-2xl mx-auto">
-        Everything the paid apps lock behind a subscription.
-      </h2>
-      <div class="mt-12 grid md:grid-cols-3 gap-5">
-        <article class="glass-card">
-          <p class="font-mono text-xs text-[var(--accent)] mb-3">01</p>
-          <h3 class="text-xl font-semibold mb-2">No limits</h3>
-          <p class="text-[var(--text-muted)] text-sm leading-relaxed">
-            Unlimited connections, open tabs, saved queries, and exports. The free plan is the full plan.
-          </p>
-        </article>
-        <article class="glass-card">
-          <p class="font-mono text-xs text-[var(--accent)] mb-3">02</p>
-          <h3 class="text-xl font-semibold mb-2">DB-to-DB sync</h3>
-          <p class="text-[var(--text-muted)] text-sm leading-relaxed">
-            Pipe <code class="font-mono text-xs">pg_dump</code> directly into <code class="font-mono text-xs">pg_restore</code> between two live connections. No file round-trip needed.
-          </p>
-        </article>
-        <article class="glass-card">
-          <p class="font-mono text-xs text-[var(--accent)] mb-3">03</p>
-          <h3 class="text-xl font-semibold mb-2">Deeper PG explorer</h3>
-          <p class="text-[var(--text-muted)] text-sm leading-relaxed">
-            Full detail views for functions, triggers, sequences, enums, extensions, roles, and grants.
-          </p>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <!-- Feature highlights -->
-  <section id="features" class="section-animate py-20 md:py-28">
-    <div class="max-w-7xl mx-auto px-6">
-      <p class="font-mono text-xs text-[var(--accent)] uppercase tracking-label text-center mb-3">Features</p>
-      <h2 class="font-serif text-3xl md:text-5xl text-center mb-14">Explore, query, and move data.</h2>
-      <div class="grid md:grid-cols-2 gap-5">
-        <article class="feature-card">
-          <p class="font-mono text-xs text-[var(--text-muted)] mb-3">QUERY & EDIT</p>
-          <h3 class="text-xl font-semibold mb-2">SQL editor + virtualized grid</h3>
-          <p class="text-[var(--text-muted)] text-sm mb-4">Run queries with autocomplete, inline edit cells, and browse 100k+ rows without breaking a sweat.</p>
-          <Image src={queryEditor} alt="SQL query editor" widths={[640, 1024]} sizes="(max-width: 1024px) 100vw, 640px" formats={["webp", "avif"]} loading="lazy" class="w-full h-auto" />
-        </article>
-        <article class="feature-card">
-          <p class="font-mono text-xs text-[var(--text-muted)] mb-3">VISUALIZE</p>
-          <h3 class="text-xl font-semibold mb-2">ER diagram</h3>
-          <p class="text-[var(--text-muted)] text-sm mb-4">Auto-layout schema graphs with crow’s foot relationships across schemas, right inside the app.</p>
-          <Image src={erDiagram} alt="ER diagram" widths={[640, 1024]} sizes="(max-width: 1024px) 100vw, 640px" formats={["webp", "avif"]} loading="lazy" class="w-full h-auto" />
-        </article>
-        <article class="feature-card">
-          <p class="font-mono text-xs text-[var(--text-muted)] mb-3">MOVE DATA</p>
-          <h3 class="text-xl font-semibold mb-2">Backup, restore, and sync</h3>
-          <p class="text-[var(--text-muted)] text-sm mb-4">Point-and-click <code class="font-mono text-xs">pg_dump</code>/<code class="font-mono text-xs">pg_restore</code>, SQLite dumps, and live DB-to-DB sync.</p>
-          <Image src={home} alt="Gridline home screen" widths={[640, 1024]} sizes="(max-width: 1024px) 100vw, 640px" formats={["webp", "avif"]} loading="lazy" class="w-full h-auto" />
-        </article>
-        <article class="feature-card">
-          <p class="font-mono text-xs text-[var(--text-muted)] mb-3">MANAGE</p>
-          <h3 class="text-xl font-semibold mb-2">Objects, roles, and grants</h3>
-          <p class="text-[var(--text-muted)] text-sm mb-4">Create and edit tables, foreign keys, indexes, functions, triggers, sequences, roles, and privileges.</p>
-          <Image src={dataGrid} alt="Data grid with foreign key preview" widths={[640, 1024]} sizes="(max-width: 1024px) 100vw, 640px" formats={["webp", "avif"]} loading="lazy" class="w-full h-auto" />
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <!-- Open source -->
-  <section id="oss" class="section-animate py-20 md:py-28 text-center">
-    <div class="max-w-measure mx-auto px-6">
-      <p class="font-mono text-xs text-[var(--accent)] uppercase tracking-label mb-3">Open Source</p>
-      <h2 class="font-serif text-3xl md:text-5xl mb-5">Free. Open source. Apache 2.0.</h2>
-      <p class="text-[var(--text-muted)] mb-8 max-w-md mx-auto">
-        Gridline is Apache 2.0 and developed openly. Contributions, issues, and feature requests are welcome.
-      </p>
-      <div class="flex flex-wrap items-center justify-center gap-3">
-        <a href="https://github.com/AdrianBonpin/gridline" target="_blank" rel="noopener" class="ghost-btn">
-          Star on GitHub
-        </a>
-        <a href="https://ko-fi.com/adrianbonpin" target="_blank" rel="noopener" class="ghost-btn">
-          ☕ Support on Ko-fi
-        </a>
-      </div>
-      <p class="mt-6 text-xs text-[var(--text-muted)] max-w-sm mx-auto">
-        Gridline stays free. No feature is ever behind a payment. Ko-fi is only for those who want to say thanks.
-      </p>
-    </div>
-  </section>
-
-  <!-- FAQ -->
-  <section id="faq" class="section-animate py-20 md:py-28">
-    <div class="max-w-measure mx-auto px-6">
-      <h2 class="font-serif text-3xl md:text-5xl text-center mb-12">Questions? Answered.</h2>
-      <div class="faq-list space-y-3">
-        {
-          faqItems.map((item, i) => (
-            <details class="faq-item" open={i === 0}>
-              <summary class="faq-summary">
-                <span>{item.question}</span>
-                <span class="faq-chevron">⌄</span>
-              </summary>
-              <div class="faq-body">
-                <p class="text-[var(--text-muted)] text-sm leading-relaxed">{item.answer}</p>
-              </div>
-            </details>
-          ))
-        }
-      </div>
-    </div>
-  </section>
-
+  <HeroSection version={version} />
+  <BuildOfferSection version={version} />
+  <FeatureSection />
+  <OpenSourceSection />
+  <FaqSection />
 </Layout>
-

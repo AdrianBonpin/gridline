@@ -1,0 +1,64 @@
+---
+/**
+ * The hero: what Gridline is, in one screen, and the demonstration that follows
+ * it (a Demo Replica on desktop, the compact form on mobile).
+ *
+ * Ticket 09 turns the replica into the Guided Tour, so the panel it renders is
+ * the one piece of this section that is expected to change; the promise above it
+ * — the headline, the one-line claim, the way in — is the page's voice.
+ */
+import { Image } from "astro:assets";
+import HeroDbViewer from "../hero/HeroDbViewer";
+import queryEditor from "../../assets/screenshots/query-editor.png";
+
+export interface Props {
+  /** The site's release-version statement, passed in by the page. */
+  version: string;
+}
+
+const { version } = Astro.props;
+---
+
+<header id="hero" class="relative pt-32 pb-20 md:pt-44 md:pb-28 overflow-hidden">
+  <div class="max-w-7xl mx-auto px-6 text-center">
+    <div class="hero-animate">
+      <p class="font-mono text-xs tracking-label uppercase text-[var(--accent)] mb-5">Open-Source Database GUI</p>
+      <h1 class="font-serif text-5xl md:text-7xl lg:text-8xl leading-display tracking-tight max-w-4xl mx-auto lowercase">
+        the open-source database <span class="text-[var(--accent)]">gui</span>
+      </h1>
+      <p class="mt-6 text-lg md:text-xl text-[var(--text-muted)] max-w-xl mx-auto">
+        Query, explore, sync, and edit PostgreSQL, MySQL, SQLite, and Redis, with no paywalls, no tab limits, no account required.
+      </p>
+      <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
+        <a id="hero-download" href="#download" class="primary-btn" data-download>
+          Download
+        </a>
+        <a href="https://github.com/AdrianBonpin/gridline" target="_blank" rel="noopener" class="ghost-btn">
+          View on GitHub
+        </a>
+      </div>
+    </div>
+
+    <div class="hero-screenshot mt-14 md:mt-20 mx-auto max-w-6xl">
+      <div class="hidden md:block aspect-[16/9]">
+        <HeroDbViewer client:visible />
+      </div>
+      <div class="md:hidden">
+        <Image
+          src={queryEditor}
+          alt="Gridline query editor and data grid"
+          widths={[640, 1024, 1600]}
+          sizes="(max-width: 1024px) 100vw, 1024px"
+          formats={["webp", "avif"]}
+          loading="eager"
+          fetchpriority="high"
+          class="w-full h-auto"
+        />
+      </div>
+    </div>
+
+    <p class="mt-8 text-xs md:text-sm text-[var(--text-muted)] font-mono">
+      Free for personal and commercial use · Apache 2.0 · v{version}
+    </p>
+  </div>
+</header>

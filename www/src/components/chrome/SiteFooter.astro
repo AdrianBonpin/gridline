@@ -1,0 +1,62 @@
+---
+/**
+ * The site's footer: the same destinations as the navigation, the licence, and
+ * the sign-off.
+ *
+ * Two properties this file owns. **Only destinations that exist** — the roadmap
+ * link points at `/roadmap` (the page ticket 08 creates from `ROADMAP.md`, which
+ * is where the GitHub file itself is linked from), not at a file on `github.com`.
+ * And **the voice is tea**: the sign-off is `Steeped in tea.` and the support
+ * link's glyph matches it, because a beverage glyph that contradicts the line
+ * beside it is two brands on one page.
+ *
+ * The group headings are `<h2>`: the footer is shared chrome on every page, and
+ * a heading level that skips from a page's `<h1>` to an `<h4>` is a skipped
+ * level everywhere it appears. Their size comes from the utility classes, not
+ * from the tag, so the level is semantics only.
+ */
+---
+
+<footer class="border-t border-[var(--border)] mt-20 md:mt-28">
+  <div class="max-w-7xl mx-auto px-6 py-16 md:py-20">
+    <div class="grid md:grid-cols-4 gap-10 md:gap-8">
+      <div class="md:col-span-1">
+        <a href="/" class="flex items-center gap-2.5 mb-4">
+          <img src="/gridline-icon.svg" alt="Gridline" class="w-6 h-6" />
+          <span class="text-lg font-semibold">Gridline</span>
+        </a>
+        <p class="text-sm text-[var(--text-muted)] leading-relaxed">
+          The open-source database GUI that doesn't hold features hostage.
+        </p>
+      </div>
+      <div>
+        <h2 class="font-semibold text-sm mb-4">Product</h2>
+        <ul class="space-y-2 text-sm text-[var(--text-muted)]">
+          <li><a href="/#download" class="footer-link">Download</a></li>
+          <li><a href="/#features" class="footer-link">Features</a></li>
+          <li><a href="/changelog" class="footer-link">Changelog</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2 class="font-semibold text-sm mb-4">Project</h2>
+        <ul class="space-y-2 text-sm text-[var(--text-muted)]">
+          <li><a href="https://github.com/AdrianBonpin/gridline" target="_blank" rel="noopener" class="footer-link">GitHub</a></li>
+          <li><a href="https://github.com/AdrianBonpin/gridline/issues" target="_blank" rel="noopener" class="footer-link">Issues</a></li>
+          <li><a href="/roadmap" class="footer-link">Roadmap</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2 class="font-semibold text-sm mb-4">Connect</h2>
+        <ul class="space-y-2 text-sm text-[var(--text-muted)]">
+          <li><a href="https://x.com/AdrianBonpin" target="_blank" rel="noopener" class="footer-link">X / Twitter</a></li>
+          <li><a href="mailto:adrianbonpin@gmail.com" class="footer-link">Email</a></li>
+          <li><a href="https://ko-fi.com/adrianbonpin" target="_blank" rel="noopener" class="footer-link">Support on Ko-fi 🍵</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="mt-12 pt-8 border-t border-[var(--border)] flex flex-col md:flex-row justify-between gap-3 text-xs text-[var(--text-muted)] font-mono">
+      <span>© 2026 Gridline contributors · Apache 2.0</span>
+      <span>Steeped in tea.</span>
+    </div>
+  </div>
+</footer>

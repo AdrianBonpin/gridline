@@ -1,5 +1,12 @@
 (function () {
-  // Theme handling
+  // Theme handling.
+  //
+  // The *first paint* is not this file's job: Layout.astro carries a classic
+  // inline script in <head> that reads the same key and sets the same `light`
+  // class while the parser is still in the head, so a returning visitor never
+  // sees the other theme first. This runs afterwards (the tag is deferred) and
+  // owns the toggle, the system-change listener and the toggle's icon state; if
+  // it never runs, the visitor keeps the theme they chose.
   const html = document.documentElement;
   const stored = localStorage.getItem("gridline-theme");
   const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -65,7 +72,7 @@
 
     const releasesUrl = "https://github.com/AdrianBonpin/gridline/releases";
     const version = "0.9.2";
-    const choicesUrl = "#download";
+    const choicesUrl = "/#download";
 
     if (isMobile) {
       downloadBtn.href = releasesUrl;

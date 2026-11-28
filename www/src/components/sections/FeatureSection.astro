@@ -1,0 +1,79 @@
+---
+/**
+ * The feature section: the page's central claim, then what proves it.
+ *
+ * Ticket 14 owns this section. It promotes the argument below ("everything the
+ * paid apps lock behind a subscription") to the section's single statement,
+ * makes the query-editor story its evidence, and turns the remaining
+ * capabilities into expanded detail plus the pinned timeline — which is why the
+ * argument and the four highlights live in one module here: they are one
+ * argument, and the approved page shape has no separate "why" section.
+ *
+ * The `#features` anchor is the one the navigation and the footer link to, and
+ * it has to keep resolving with scripts blocked.
+ */
+import { Image } from "astro:assets";
+import queryEditor from "../../assets/screenshots/query-editor.png";
+import erDiagram from "../../assets/screenshots/er-diagram.png";
+import home from "../../assets/screenshots/home.png";
+import dataGrid from "../../assets/screenshots/data-grid.png";
+---
+
+<section id="features" class="section-animate py-20 md:py-28">
+  <div class="max-w-7xl mx-auto px-6">
+    <h2 class="font-serif text-3xl md:text-5xl text-center max-w-2xl mx-auto mb-12">
+      Everything the paid apps lock behind a subscription.
+    </h2>
+    <div class="grid md:grid-cols-3 gap-5">
+      <article class="glass-card">
+        <p class="font-mono text-xs text-[var(--accent)] mb-3">01</p>
+        <h3 class="text-xl font-semibold mb-2">No limits</h3>
+        <p class="text-[var(--text-muted)] text-sm leading-relaxed">
+          Unlimited connections, open tabs, saved queries, and exports. The free plan is the full plan.
+        </p>
+      </article>
+      <article class="glass-card">
+        <p class="font-mono text-xs text-[var(--accent)] mb-3">02</p>
+        <h3 class="text-xl font-semibold mb-2">DB-to-DB sync</h3>
+        <p class="text-[var(--text-muted)] text-sm leading-relaxed">
+          Pipe <code class="font-mono text-xs">pg_dump</code> directly into <code class="font-mono text-xs">pg_restore</code> between two live connections. No file round-trip needed.
+        </p>
+      </article>
+      <article class="glass-card">
+        <p class="font-mono text-xs text-[var(--accent)] mb-3">03</p>
+        <h3 class="text-xl font-semibold mb-2">Deeper PG explorer</h3>
+        <p class="text-[var(--text-muted)] text-sm leading-relaxed">
+          Full detail views for functions, triggers, sequences, enums, extensions, roles, and grants.
+        </p>
+      </article>
+    </div>
+
+    <h2 class="font-serif text-3xl md:text-5xl text-center mt-20 md:mt-28 mb-14">Explore, query, and move data.</h2>
+    <div class="grid md:grid-cols-2 gap-5">
+      <article class="feature-card">
+        <p class="font-mono text-xs text-[var(--text-muted)] mb-3">QUERY & EDIT</p>
+        <h3 class="text-xl font-semibold mb-2">SQL editor + virtualized grid</h3>
+        <p class="text-[var(--text-muted)] text-sm mb-4">Run queries with autocomplete, inline edit cells, and browse 100k+ rows without breaking a sweat.</p>
+        <Image src={queryEditor} alt="SQL query editor" widths={[640, 1024]} sizes="(max-width: 1024px) 100vw, 640px" formats={["webp", "avif"]} loading="lazy" class="w-full h-auto" />
+      </article>
+      <article class="feature-card">
+        <p class="font-mono text-xs text-[var(--text-muted)] mb-3">VISUALIZE</p>
+        <h3 class="text-xl font-semibold mb-2">ER diagram</h3>
+        <p class="text-[var(--text-muted)] text-sm mb-4">Auto-layout schema graphs with crow’s foot relationships across schemas, right inside the app.</p>
+        <Image src={erDiagram} alt="ER diagram" widths={[640, 1024]} sizes="(max-width: 1024px) 100vw, 640px" formats={["webp", "avif"]} loading="lazy" class="w-full h-auto" />
+      </article>
+      <article class="feature-card">
+        <p class="font-mono text-xs text-[var(--text-muted)] mb-3">MOVE DATA</p>
+        <h3 class="text-xl font-semibold mb-2">Backup, restore, and sync</h3>
+        <p class="text-[var(--text-muted)] text-sm mb-4">Point-and-click <code class="font-mono text-xs">pg_dump</code>/<code class="font-mono text-xs">pg_restore</code>, SQLite dumps, and live DB-to-DB sync.</p>
+        <Image src={home} alt="Gridline home screen" widths={[640, 1024]} sizes="(max-width: 1024px) 100vw, 640px" formats={["webp", "avif"]} loading="lazy" class="w-full h-auto" />
+      </article>
+      <article class="feature-card">
+        <p class="font-mono text-xs text-[var(--text-muted)] mb-3">MANAGE</p>
+        <h3 class="text-xl font-semibold mb-2">Objects, roles, and grants</h3>
+        <p class="text-[var(--text-muted)] text-sm mb-4">Create and edit tables, foreign keys, indexes, functions, triggers, sequences, roles, and privileges.</p>
+        <Image src={dataGrid} alt="Data grid with foreign key preview" widths={[640, 1024]} sizes="(max-width: 1024px) 100vw, 640px" formats={["webp", "avif"]} loading="lazy" class="w-full h-auto" />
+      </article>
+    </div>
+  </div>
+</section>

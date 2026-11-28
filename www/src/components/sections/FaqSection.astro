@@ -1,0 +1,33 @@
+---
+/**
+ * The FAQ. Every item is a native `<details>` disclosure, so the answers exist
+ * in the served HTML and open with scripts blocked.
+ *
+ * Ticket 07 owns the answer set; what this ticket owns is that the section has
+ * its own module, keeps its `#faq` anchor, and renders the list the structured
+ * data is built from — one list, so a visible answer and a crawled answer cannot
+ * disagree.
+ */
+import { faqItems } from "../../data/faq";
+---
+
+<section id="faq" class="section-animate py-20 md:py-28">
+  <div class="max-w-measure mx-auto px-6">
+    <h2 class="font-serif text-3xl md:text-5xl text-center mb-12">Questions? Answered.</h2>
+    <div class="faq-list space-y-3">
+      {
+        faqItems.map((item, i) => (
+          <details class="faq-item" open={i === 0}>
+            <summary class="faq-summary">
+              <span>{item.question}</span>
+              <span class="faq-chevron">⌄</span>
+            </summary>
+            <div class="faq-body">
+              <p class="text-[var(--text-muted)] text-sm leading-relaxed">{item.answer}</p>
+            </div>
+          </details>
+        ))
+      }
+    </div>
+  </div>
+</section>
