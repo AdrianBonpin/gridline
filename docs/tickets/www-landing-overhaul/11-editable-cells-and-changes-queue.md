@@ -14,8 +14,8 @@ disagrees with the grid after a revert, a read-only column that accepts an edit,
 affordance with no outcome. Misses real transaction semantics.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/173
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** in_progress
+**Status:** in_progress
 
 - [ ] Editing a cell stages a pending change that appears in the changes queue with the previous and
       new values distinguishable.
