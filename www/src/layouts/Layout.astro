@@ -1,6 +1,9 @@
 ---
 import "../styles/global.css";
 import Seo from "../components/Seo.astro";
+import SiteNav from "../components/chrome/SiteNav.astro";
+import SiteFooter from "../components/chrome/SiteFooter.astro";
+import product from "../data/product.json";
 import type { JsonLd } from "../lib/seo";
 
 export interface Props {
@@ -13,7 +16,11 @@ export interface Props {
 
 const {
   title,
-  description = "Gridline, the open-source database GUI for PostgreSQL, MySQL, SQLite, and Redis. No paywalls, no tab limits, fully open source.",
+  // The product claim has one source — `data/product.json` — which the
+  // structured data in `pages/index.astro` and the social preview image
+  // (`scripts/generate-og.mjs`) read too. A page that describes something else
+  // passes its own `description`.
+  description = product.description,
   ogImage = "/og.png",
   noIndex = false,
   jsonLd = [],
@@ -30,6 +37,39 @@ const isProd = import.meta.env.PROD;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="generator" content={Astro.generator} />
+
+    {/* The theme decision, made before the first paint. `landing.js` is deferred
+        and therefore cannot do this: it would paint the dark theme first and
+        switch afterwards, which is exactly the flash a returning visitor with a
+        light preference sees. This is a classic inline script in the head — no
+        `src`, no `defer`, no module — so it runs while the parser is still in
+        the head, before the body exists and therefore before anything is
+        painted. It is first-party, it loads nothing, and with scripts disabled
+        the page stays dark-first, which is the base state the stylesheet
+        declares. `landing.js` owns the toggle and the system-change listener and
+        writes the same key and the same class. */}
+    <script is:inline>
+      (function () {
+        var root = document.documentElement;
+        var stored = null;
+        try {
+          stored = window.localStorage.getItem("gridline-theme");
+        } catch (error) {
+          /* storage unavailable (private mode, blocked cookies): dark-first base */
+        }
+        var prefersLight = false;
+        try {
+          prefersLight = window.matchMedia("(prefers-color-scheme: light)").matches;
+        } catch (error) {
+          /* no matchMedia: dark-first base */
+        }
+        var light = stored === "light" || (stored !== "dark" && prefersLight);
+        if (light) root.classList.add("light");
+        else root.classList.remove("light");
+        if (stored === "light" || stored === "dark") root.removeAttribute("data-theme-auto");
+        else root.setAttribute("data-theme-auto", "");
+      })();
+    </script>
 
     <title>{title}</title>
     <meta name="description" content={description} />
@@ -81,69 +121,13 @@ const isProd = import.meta.env.PROD;
     }
   </head>
   <body>
-    <nav id="nav" class="fixed top-0 inset-x-0 z-50 transition-all duration-300 border-b border-transparent">
-      <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-        <a href="/" class="flex items-center gap-2.5 group">
-          <img src="/gridline-icon.svg" alt="Gridline" class="w-7 h-7" />
-          <span class="text-lg font-semibold tracking-tight">Gridline</span>
-        </a>
-        <div class="hidden md:flex items-center gap-6 text-sm">
-          <a href="/#features" class="nav-link">Features</a>
-          <a href="https://github.com/AdrianBonpin/gridline" target="_blank" rel="noopener" class="nav-link">GitHub</a>
-          <a href="/#download" data-download data-download-label class="nav-link">Download</a>
-          <button id="theme-toggle" class="p-2 rounded-full hover:bg-[var(--surface-elevated)] transition-colors" aria-label="Toggle theme">
-            <span class="theme-icon-sun hidden">☀</span>
-            <span class="theme-icon-moon">☾</span>
-          </button>
-        </div>
-      </div>
-    </nav>
+    <script src="/landing.js" defer></script>
+
+    <SiteNav />
 
     <slot />
 
-    <footer class="border-t border-[var(--border)] mt-20 md:mt-28">
-      <div class="max-w-7xl mx-auto px-6 py-16 md:py-20">
-        <div class="grid md:grid-cols-4 gap-10 md:gap-8">
-          <div class="md:col-span-1">
-            <a href="/" class="flex items-center gap-2.5 mb-4">
-              <img src="/gridline-icon.svg" alt="Gridline" class="w-6 h-6" />
-              <span class="text-lg font-semibold">Gridline</span>
-            </a>
-            <p class="text-sm text-[var(--text-muted)] leading-relaxed">
-              The open-source database GUI that doesn't hold features hostage.
-            </p>
-          </div>
-          <div>
-            <h4 class="font-semibold text-sm mb-4">Product</h4>
-            <ul class="space-y-2 text-sm text-[var(--text-muted)]">
-              <li><a href="/#download" class="footer-link">Download</a></li>
-              <li><a href="/#features" class="footer-link">Features</a></li>
-              <li><a href="/changelog" class="footer-link">Changelog</a></li>
-            </ul>
-          </div>
-          <div>
-            <h4 class="font-semibold text-sm mb-4">Project</h4>
-            <ul class="space-y-2 text-sm text-[var(--text-muted)]">
-              <li><a href="https://github.com/AdrianBonpin/gridline" target="_blank" rel="noopener" class="footer-link">GitHub</a></li>
-              <li><a href="https://github.com/AdrianBonpin/gridline/issues" target="_blank" rel="noopener" class="footer-link">Issues</a></li>
-              <li><a href="https://github.com/AdrianBonpin/gridline/blob/prod/ROADMAP.md" target="_blank" rel="noopener" class="footer-link">Roadmap</a></li>
-            </ul>
-          </div>
-          <div>
-            <h4 class="font-semibold text-sm mb-4">Connect</h4>
-            <ul class="space-y-2 text-sm text-[var(--text-muted)]">
-              <li><a href="https://x.com/AdrianBonpin" target="_blank" rel="noopener" class="footer-link">X / Twitter</a></li>
-              <li><a href="mailto:adrianbonpin@gmail.com" class="footer-link">Email</a></li>
-              <li><a href="https://ko-fi.com/adrianbonpin" target="_blank" rel="noopener" class="footer-link">Support on Ko-fi ☕</a></li>
-            </ul>
-          </div>
-        </div>
-        <div class="mt-12 pt-8 border-t border-[var(--border)] flex flex-col md:flex-row justify-between gap-3 text-xs text-[var(--text-muted)] font-mono">
-          <span>© 2026 Gridline contributors · Apache 2.0</span>
-          <span>Coffee-powered.</span>
-        </div>
-      </div>
-    </footer>
+    <SiteFooter />
   </body>
 </html>
 

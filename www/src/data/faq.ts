@@ -27,7 +27,7 @@ export const faqItems: FaqItem[] = [
   {
     question: "How do you make money?",
     answer:
-      "Gridline is free and isn't built around a paywall. If it saves you time, you can buy a coffee at ko-fi.com/adrianbonpin. It's entirely optional and never gates a feature. Otherwise, issues, docs, and contributions all help.",
+      "Gridline is free and isn't built around a paywall. If it saves you time, you can buy me a tea at ko-fi.com/adrianbonpin. It's entirely optional and never gates a feature. Otherwise, issues, docs, and contributions all help.",
   },
   {
     question: "Can I contribute or self-host?",
