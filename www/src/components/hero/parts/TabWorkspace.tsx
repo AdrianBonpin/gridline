@@ -1,5 +1,5 @@
 import { Table2 } from "lucide-react";
-import { isEditableTable } from "../demoData";
+import { tableReadOnlyReason } from "../demoData";
 import { sortRows } from "../../tour/workspace";
 import type { Workspace } from "../../tour/types";
 import DataGrid from "./DataGrid";
@@ -42,8 +42,14 @@ export default function TabWorkspace({ workspace }: { workspace: Workspace }) {
   if (tab.kind === "table") {
     const rows = workspace.rowsOf(tab.table);
     const sorted = tab.view.sort ? sortRows(rows, tab.view.sort.col, tab.view.sort.dir) : rows;
+    // `null` for a table, and the reason a view cannot be edited: the grid prints
+    // it instead of opening an editor, so the refusal names the rule.
+    const readOnlyNote = tableReadOnlyReason(tab.table);
     return (
       <DataGrid
+        // A different tab is a different grid: an editor or a refusal left open
+        // in one table must not reappear over another table's rows.
+        key={tab.id}
         label={`${tab.table} data`}
         columns={workspace.columnsOf(tab.table)}
         rows={sorted}
@@ -51,7 +57,8 @@ export default function TabWorkspace({ workspace }: { workspace: Workspace }) {
         activeCell={tab.view.cell}
         sort={tab.view.sort}
         staged={(rowKey, col) => workspace.stagedValue(tab.table, rowKey, col)}
-        editable={isEditableTable(tab.table)}
+        editable={readOnlyNote === null}
+        readOnlyNote={readOnlyNote ?? undefined}
         onSelectCell={(cell) => workspace.selectCell(tab.id, cell)}
         onToggleRow={(rowKey) => workspace.toggleRow(tab.id, rowKey)}
         onSelectAll={(rowKeys) => workspace.setRowsSelected(tab.id, rowKeys)}

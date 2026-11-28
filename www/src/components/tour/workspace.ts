@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  columnReadOnlyReason,
   defaultQuery,
   demoTables,
   isEditableTable,
@@ -259,7 +260,9 @@ export function useWorkspace(): Workspace {
 
     const column = columnsOf(tab.table)[cell.col];
     const row = rowsOf(tab.table).find((candidate) => String(candidate[0]) === cell.rowKey);
-    if (!column || !row) return;
+    // The grid refuses these before an editor opens; this is the second gate, so
+    // no path can stage an edit the application would not write.
+    if (!column || !row || columnReadOnlyReason(column)) return;
 
     const previous = row[cell.col];
     const withoutCell = (change: StagedChange) =>

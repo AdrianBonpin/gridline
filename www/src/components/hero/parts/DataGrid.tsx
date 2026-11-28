@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowUpRight, Braces, Key } from "lucide-react";
-import { abbreviateType, type DemoColumn } from "../demoData";
+import { abbreviateType, columnReadOnlyReason, type DemoColumn } from "../demoData";
 
 /**
  * The replica's data grid: the same one the table view and the query result
@@ -8,9 +8,9 @@ import { abbreviateType, type DemoColumn } from "../demoData";
  *
  * What is real here: a row is addressed by its primary key, a column sorts
  * through a real sort of the demo rows, and a cell opens a text editor that
- * hands the new value to the changes queue. What the panel tickets will add:
- * the smart editors (enum dropdowns, FK pickers, date pickers), the JSON
- * popover, and the optimistic markers the application draws on a staged cell.
+ * hands the new value to the changes queue. A cell the application would refuse
+ * to write — a primary key, a view, a result set — refuses the edit and prints
+ * the reason, so the grid teaches the rule instead of accepting anything.
  */
 
 export interface GridCellRef {
@@ -29,6 +29,8 @@ interface DataGridProps {
   /** A staged value for this cell, if one is waiting in the changes queue. */
   staged: (rowKey: string, col: number) => string | undefined;
   editable: boolean;
+  /** Why the whole grid is read-only (a view, or a query result), when it is. */
+  readOnlyNote?: string;
   onSelectCell(cell: GridCellRef): void;
   onToggleRow(rowKey: string): void;
   onSelectAll(rowKeys: string[]): void;
@@ -54,6 +56,7 @@ export default function DataGrid({
   sort,
   staged,
   editable,
+  readOnlyNote,
   onSelectCell,
   onToggleRow,
   onSelectAll,
@@ -62,12 +65,32 @@ export default function DataGrid({
 }: DataGridProps) {
   const [editing, setEditing] = useState<GridCellRef | null>(null);
   const [draft, setDraft] = useState("");
+  /** Why the last edit attempt was refused, shown until the next one. */
+  const [refusal, setRefusal] = useState<string | null>(null);
 
   const rowKeys = rows.map(rowKeyOf);
   const allSelected = rowKeys.length > 0 && rowKeys.every((key) => selectedRows.includes(key));
 
+  /**
+   * The application's editing rule, asked per cell: a primary key is never an
+   * edit target, and a grid with no writable identity (a view, a result set)
+   * takes no edits at all. The reason is what the visitor is shown instead of an
+   * editor, so the refusal teaches the rule rather than hiding the column.
+   */
+  const refusalFor = (column: DemoColumn | undefined): string | null =>
+    column === undefined
+      ? null
+      : editable
+        ? columnReadOnlyReason(column)
+        : (readOnlyNote ?? "A query result has no row identity to write back to.");
+
   const beginEdit = (row: unknown[], cell: GridCellRef) => {
-    if (!editable) return;
+    const reason = refusalFor(columns[cell.col]);
+    if (reason) {
+      setRefusal(reason);
+      return;
+    }
+    setRefusal(null);
     setDraft(cellText(row[cell.col]));
     setEditing(cell);
   };
@@ -85,9 +108,18 @@ export default function DataGrid({
           <span className="tabular-nums text-[var(--accent)]">{selectedRows.length} selected</span>
         )}
         <span className="ml-auto truncate">
-          {editable ? "Double-click a cell to edit" : "Read-only result"}
+          {editable ? "Double-click a cell to stage an edit" : (readOnlyNote ?? "Read-only result")}
         </span>
       </div>
+
+      {refusal !== null && (
+        <p
+          role="status"
+          className="shrink-0 border-b border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-[10px] leading-relaxed text-[var(--text-muted)]"
+        >
+          <span className="text-[var(--accent)]">Not editable.</span> {refusal}
+        </p>
+      )}
 
       <div role="grid" aria-label={label} className="min-h-0 flex-1 overflow-auto outline-none">
         <div
@@ -169,13 +201,18 @@ export default function DataGrid({
                   const value = pending ?? row[index];
                   const isEditing = editing?.rowKey === rowKey && editing.col === index;
                   const isNull = value === null || value === undefined;
+                  const readOnly = refusalFor(column) !== null;
                   return (
                     <div
                       key={column.name}
                       role="gridcell"
                       tabIndex={0}
+                      aria-readonly={readOnly || undefined}
                       data-active={isActive ? "true" : undefined}
-                      onClick={() => onSelectCell(cell)}
+                      onClick={() => {
+                        setRefusal(null);
+                        onSelectCell(cell);
+                      }}
                       onDoubleClick={() => beginEdit(row, cell)}
                       onKeyDown={(event) => {
                         if (event.key === "Enter") {

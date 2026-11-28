@@ -146,6 +146,27 @@ export function isEditableTable(name: string): boolean {
   return tableByName(name).table_type === "TABLE";
 }
 
+/**
+ * Why a column cannot be edited, or `null` when it can.
+ *
+ * The application's rule, stated once: a row is written back to by its primary
+ * key, so that column is never an edit target. The replica refuses the same
+ * columns — a demo that accepts the edit would teach the opposite of what the
+ * software does.
+ */
+export function columnReadOnlyReason(column: DemoColumn): string | null {
+  return column.is_pk
+    ? `${column.name} is the primary key. Gridline addresses the row by it, so it is never edited.`
+    : null;
+}
+
+/** Why a whole table's grid is read-only, or `null` when it is editable. */
+export function tableReadOnlyReason(name: string): string | null {
+  return isEditableTable(name)
+    ? null
+    : `${name} is a view. It has no row identity to write back to.`;
+}
+
 export function abbreviateType(type: string): string {
   const map: Record<string, string> = {
     int4: "int4",
