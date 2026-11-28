@@ -51,41 +51,99 @@
       }
     });
 
-  // OS-aware download buttons (nav + hero). Any element with [data-download]
-  // gets a download URL; labels are only rewritten when the element does NOT
-  // opt out via a data-download-label attribute (nav keeps its compact
-  // "Download" label, hero gets "Download for macOS" etc.).
+  // --- Build Offer ------------------------------------------------------------
   //
-  // Detection is only trusted where it is unambiguous: Windows ships a single
-  // x64 installer, so a direct link is safe. A browser cannot tell an Intel Mac
-  // from Apple Silicon, nor which Linux package a distribution uses, so those
-  // visitors are sent to the explicit per-architecture / per-package list in
-  // the #download section instead of being guessed at.
-  document.querySelectorAll("a[data-download]").forEach((downloadBtn) => {
+  // The download section is served complete: every offer, every versioned link,
+  // equal weight (`BuildOfferSection.astro`). This script only says **which
+  // visitor state applies**. The decision table (which state emphasises which
+  // offer) is in the served markup, as each offer's `data-emphasis-in`, computed
+  // at build time by `src/lib/buildOffers.ts`, so this file cannot disagree with
+  // the page about which build belongs to which machine.
+  //
+  // Detection is deliberately narrow. A browser reports a platform and nothing
+  // more: not an architecture, and not a Linux package format. So a Mac visitor
+  // is shown the platform's default (Apple Silicon) with the Intel build one
+  // control away, Linux is shown `.deb` first with the RPM and AppImage beside
+  // it, and Windows has exactly one build to offer. A phone, a tablet, or an
+  // unrecognised browser is `mobile` / `unknown`: nothing is emphasised and the
+  // releases page is the destination.
+  const releasesUrl = "https://github.com/AdrianBonpin/gridline/releases";
+  const version = "0.9.2";
+  const choicesUrl = "/#download";
+
+  /** What the browser can honestly establish, and no more. */
+  function detectedPlatform() {
     const platform = navigator.platform || "";
     const userAgent = navigator.userAgent || "";
-    const isMac = /Mac/i.test(platform) && !/iPhone|iPad/i.test(userAgent);
-    const isWin = /Win/i.test(platform);
-    const isLinux = /Linux/i.test(platform) && !/Android/i.test(userAgent);
-    const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(userAgent);
+    const looksMobile =
+      /Mobi|Android|iPhone|iPad|iPod|Windows Phone/i.test(userAgent) ||
+      (/Mac/i.test(platform) && (navigator.maxTouchPoints || 0) > 1);
+    if (looksMobile) return "mobile";
+    if (/Mac/i.test(platform) || /Macintosh/i.test(userAgent)) return "macos";
+    if (/Win/i.test(platform) || /Windows/i.test(userAgent)) return "windows";
+    if (/Linux|X11/i.test(platform) || /Linux|X11/i.test(userAgent)) return "linux";
+    return "unknown";
+  }
+
+  const buildOfferSection = document.querySelector("[data-build-offer-section]");
+  if (buildOfferSection) {
+    const offers = Array.from(buildOfferSection.querySelectorAll("[data-build-offer]"));
+    const switches = Array.from(buildOfferSection.querySelectorAll("[data-build-choice]"));
+    // The visitor's own statement (the chip under macOS, the package under
+    // Linux). It is ignored unless it names a state of the detected platform.
+    let choice = null;
+
+    const statesOf = (offer) => (offer.getAttribute("data-emphasis-in") || "").split(/\s+/);
+
+    const applyBuildOffer = () => {
+      const platform = detectedPlatform();
+      const stated = choice ? platform + ":" + choice : "";
+      const state = stated && offers.some((offer) => statesOf(offer).indexOf(stated) !== -1) ? stated : platform;
+
+      buildOfferSection.setAttribute("data-build-offer-state", state);
+      offers.forEach((offer) => {
+        offer.toggleAttribute("data-emphasised", statesOf(offer).indexOf(state) !== -1);
+      });
+      switches.forEach((control) => {
+        // The switch that names the offer now emphasised is the current one.
+        const href = control.getAttribute("href");
+        const target = href ? document.querySelector(href) : null;
+        if (target && target.hasAttribute("data-emphasised")) control.setAttribute("aria-current", "true");
+        else control.removeAttribute("aria-current");
+      });
+    };
+
+    switches.forEach((control) => {
+      // Without this listener the switch is an ordinary in-page link to the
+      // offer it names, which is why it is never hidden or disabled.
+      control.addEventListener("click", () => {
+        choice = control.getAttribute("data-build-choice");
+        applyBuildOffer();
+      });
+    });
+
+    applyBuildOffer();
+  }
+
+  // Nav and hero download buttons. A Windows visitor is the only one who can be
+  // sent straight to a file (there is one Windows build); Mac and Linux
+  // visitors are sent to the section above rather than guessed at.
+  const visitorPlatform = detectedPlatform();
+  document.querySelectorAll("a[data-download]").forEach((downloadBtn) => {
     const keepLabel = downloadBtn.hasAttribute("data-download-label");
 
-    const releasesUrl = "https://github.com/AdrianBonpin/gridline/releases";
-    const version = "0.9.2";
-    const choicesUrl = "/#download";
-
-    if (isMobile) {
-      downloadBtn.href = releasesUrl;
-      if (!keepLabel) downloadBtn.textContent = "Get it on GitHub";
-    } else if (isMac) {
-      downloadBtn.href = choicesUrl;
-      if (!keepLabel) downloadBtn.textContent = "Download for macOS";
-    } else if (isWin) {
+    if (visitorPlatform === "windows") {
       downloadBtn.href = `${releasesUrl}/download/v${version}/Gridline_${version}_x64-setup.exe`;
       if (!keepLabel) downloadBtn.textContent = "Download for Windows";
-    } else if (isLinux) {
+    } else if (visitorPlatform === "macos") {
+      downloadBtn.href = choicesUrl;
+      if (!keepLabel) downloadBtn.textContent = "Download for macOS";
+    } else if (visitorPlatform === "linux") {
       downloadBtn.href = choicesUrl;
       if (!keepLabel) downloadBtn.textContent = "Download for Linux";
+    } else if (visitorPlatform === "mobile") {
+      downloadBtn.href = releasesUrl;
+      if (!keepLabel) downloadBtn.textContent = "Get it on GitHub";
     } else {
       downloadBtn.href = releasesUrl;
       if (!keepLabel) downloadBtn.textContent = "Download";

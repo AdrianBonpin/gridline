@@ -346,6 +346,11 @@ colour and its own spacing steps — and nothing that is not declared.
   Used for the alternative — GitHub, Ko-fi, "Changelog".
 - **Surface** (`.glass-card`, `.feature-card`): `--surface`, hairline, radius `xl`, padding step 6
   (step 5 for the denser feature card). Hover raises the surface, it does not scale the box.
+- **Build Offer** (`.build-offer`): a Surface that may also be the emphasised one. The served markup
+  never emphasises anything — every offer weighs the same — and the script adds `data-emphasised` to the
+  one offer a visitor's Detected Build names: `--primary` hairline, `--surface-elevated` fill, the
+  `--shadow-lift` shadow, and a mono `xs` / `tracking-label` / `--accent` marker. Emphasis is a state,
+  never a different layout, and it is never applied by hiding the alternatives.
 - **FAQ row** (`.faq-item`): `--surface`, hairline, radius `xl`; the summary is padding step 4 / step 5,
   the body step 6. The chevron turns with the `base` duration.
 - **Navigation link** (`.nav-link`): `--text-muted`, `--text` on hover, and a 1px accent underline that
@@ -374,8 +379,8 @@ of interface anti-patterns this overhaul follows, applied to this site.
 
 - **No identical card grids.** A row of six equal cards forces a reader to read all six to find the one
   they want, and it flattens hierarchy: emphasis is a decision, and a grid of equals refuses to make it.
-  Offer one thing with its alternatives beside it. *(The current landing page still shows this in its
-  download and "why" sections; the page rewrite replaces both.)*
+  Offer one thing with its alternatives beside it. *(The "why" section still shows this; the download
+  section no longer does.)*
 - **No tiny numbered section labels where the numbering carries no order.** `01 / 02 / 03` above three
   parallel claims implies a sequence that does not exist. *(Still present on the current page.)*
 - **No glass everywhere.** A translucent blurred surface behind every block destroys contrast and makes

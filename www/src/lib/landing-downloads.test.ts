@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  BUILD_OFFERS,
+  BUILD_OFFER_STATES,
+  RELEASES_URL,
+  buildOfferUrl,
+  emphasisStatesByOffer,
+  parseBuildOfferState,
+  resolveBuildOffer,
+  type BuildOfferId,
+} from "./buildOffers";
 
 /**
  * The site's download rule: **the site may emphasise a build, but it must
@@ -104,5 +114,187 @@ describe("the landing script may emphasise a build, never narrow the offer", () 
           `a script may link to an emphasised build, never to one the page does not offer`,
       ).toBe(true);
     }
+  });
+
+  it("reads the emphasis decision out of the served markup instead of keeping a second table", () => {
+    // The resolver's answer is embedded in each offer's `data-emphasis-in` at
+    // build time. A script that restated the decision table could disagree with
+    // the page about which build is for which machine (and would drift the next
+    // time an offer is added), so the resolved states live only in the markup.
+    expect(landingScript).toContain("data-build-offer");
+    expect(landingScript).toContain("data-emphasis-in");
+    expect(landingScript).toContain("data-emphasised");
+    // It recognises a platform (that is detection, not a decision) and nothing
+    // further: no architecture, no package format, no resolved state.
+    for (const state of BUILD_OFFER_STATES.filter((state) => state.includes(":"))) {
+      expect(landingScript, `landing.js restates the resolver's \`${state}\` state`).not.toContain(
+        `"${state}"`,
+      );
+    }
+    for (const token of ["aarch64", "appimage", ".rpm", ".deb"]) {
+      // Comments explain the decision; code must not carry it. Strip whole-line
+      // comments (a URL in a string must survive), then look.
+      const code = landingScript
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .split("\n")
+        .filter((line) => !/^\s*\/\//.test(line))
+        .join("\n");
+      expect(code, `landing.js names the \`${token}\` choice instead of reading it`).not.toContain(token);
+    }
+  });
+});
+
+// --- the served section ----------------------------------------------------
+
+/**
+ * The built-HTML half of the contract: **the no-script page is the default
+ * page.**
+ *
+ * These read `www/dist/index.html` — the artifact a visitor is served — and they
+ * skip themselves on a checkout that has not built yet (a flow that must judge
+ * the served output sets `GRIDLINE_REQUIRE_BUILT_SITE=1`, and then a missing
+ * build is a failure).
+ */
+const required = process.env.GRIDLINE_REQUIRE_BUILT_SITE === "1";
+const BUILT_INDEX = join(WWW_ROOT, "dist", "index.html");
+const built = existsSync(BUILT_INDEX);
+const builtHtml = built ? readFileSync(BUILT_INDEX, "utf8") : "";
+
+const BUILD_HINT =
+  "the built site is missing — run `bun run build:www` before the tests (this file " +
+  "judges the served markup, not the source templates)";
+
+/** The release version the page states. It is the one source the URLs are built from. */
+const PAGE_SOURCE = readFileSync(join(WWW_ROOT, "src", "pages", "index.astro"), "utf8");
+const RELEASE_VERSION = /const version = "([^"]+)"/.exec(PAGE_SOURCE)?.[1] ?? "";
+
+interface ServedOffer {
+  id: string;
+  tag: string;
+  href: string;
+  /** The states the served markup says this offer is the emphasised one in. */
+  states: string[];
+}
+
+/** Every build offer the served page renders, from its own attributes. */
+function servedOffers(html: string): ServedOffer[] {
+  return [...html.matchAll(/<a\b[^>]*\bdata-build-offer="([^"]+)"[^>]*>/g)].map((match) => ({
+    id: match[1],
+    tag: match[0],
+    href: /\bhref="([^"]*)"/.exec(match[0])?.[1] ?? "",
+    states: (/\bdata-emphasis-in="([^"]*)"/.exec(match[0])?.[1] ?? "").split(/\s+/).filter(Boolean),
+  }));
+}
+
+/** The download section on its own, so a `aria-current` elsewhere cannot satisfy a check. */
+function downloadSection(html: string): string {
+  const start = html.indexOf('data-build-offer-section');
+  expect(start, "the served page has no Build Offer section").toBeGreaterThan(-1);
+  const end = html.indexOf('<section', start);
+  return html.slice(start, end === -1 ? undefined : end);
+}
+
+describe.skipIf(!built && !required)("the served download section needs no script", () => {
+  it("the production build exists", () => {
+    expect(built, `${BUILT_INDEX} is missing: ${BUILD_HINT}`).toBe(true);
+    expect(RELEASE_VERSION, "src/pages/index.astro has no `const version`").not.toBe("");
+  });
+
+  it("serves every offer as a versioned link of the current release", () => {
+    const served = servedOffers(builtHtml);
+
+    expect(served.map((offer) => offer.id).sort()).toEqual(BUILD_OFFERS.map((offer) => offer.id).sort());
+    for (const offer of BUILD_OFFERS) {
+      const rendered = served.find((candidate) => candidate.id === offer.id);
+      expect(rendered, `${offer.id} is not served at all`).toBeDefined();
+      expect(
+        rendered?.href,
+        `${offer.id} does not link to the v${RELEASE_VERSION} asset ` +
+          `(a no-script visitor gets a versioned link, not a placeholder)`,
+      ).toBe(buildOfferUrl(offer, RELEASE_VERSION));
+    }
+  });
+
+  it("emphasises nothing in the markup a visitor receives", () => {
+    // Emphasis is the script's addition. Served markup that already emphasised
+    // an offer would make the equal-weight no-script page a special case, and
+    // would survive as a stale highlight in a page whose script never ran.
+    const section = downloadSection(builtHtml);
+    expect(section, "the served section marks an offer as emphasised").not.toContain("data-emphasised");
+    expect(section, "the served section marks a switch as current").not.toContain("aria-current");
+    expect(section, "the served section carries a resolved visitor state").not.toContain(
+      "data-build-offer-state",
+    );
+  });
+
+  it("tags every offer with exactly the states the resolver emphasises it in", () => {
+    const table = emphasisStatesByOffer();
+    for (const rendered of servedOffers(builtHtml)) {
+      const expected = table[rendered.id as BuildOfferId];
+      expect(expected, `${rendered.id} is not a resolver offer`).toBeDefined();
+      expect(
+        [...rendered.states].sort(),
+        `${rendered.id} is tagged with states the resolver does not give it — ` +
+          "the script reads this attribute, so a wrong tag is a wrong emphasis",
+      ).toEqual([...expected].sort());
+    }
+  });
+
+  it("describes each state exactly as the resolver would, judged on the served tags", () => {
+    // Independent of the attribute names: for every state, count the offers
+    // whose served markup claims it, and compare with the resolver's answer.
+    const served = servedOffers(builtHtml);
+    for (const state of BUILD_OFFER_STATES) {
+      const claiming = served
+        .filter((offer) => offer.states.includes(state))
+        .map((offer) => offer.id)
+        .sort();
+      const resolved = resolveBuildOffer(parseBuildOfferState(state));
+      expect(claiming, `the served page disagrees with the resolver about \`${state}\``).toEqual(
+        resolved.emphasised ? [resolved.emphasised] : [],
+      );
+    }
+  });
+
+  it("reaches every alternative in one control: the switches name served offers", () => {
+    const section = downloadSection(builtHtml);
+    const switches = [...section.matchAll(/<a\b[^>]*\bdata-build-choice="([^"]+)"[^>]*>/g)].map((match) => ({
+      choice: match[1],
+      href: /\bhref="#([^"]+)"/.exec(match[0])?.[1] ?? "",
+    }));
+
+    // The two Mac architectures, each reachable from the mac group...
+    expect(switches.map((entry) => entry.choice).sort()).toEqual(["aarch64", "appimage", "deb", "rpm", "x64"]);
+    // ... and every switch is an in-page link to the offer it names, so it works
+    // with scripts blocked instead of being an inert control.
+    for (const entry of switches) {
+      expect(entry.href, `the ${entry.choice} switch does not name an offer`).not.toBe("");
+      expect(section, `the ${entry.choice} switch points at an id the page does not serve`).toContain(
+        `id="${entry.href}"`,
+      );
+    }
+  });
+
+  it("gives a browser this page cannot identify a route to the releases page", () => {
+    const section = downloadSection(builtHtml);
+    expect(section, "the served section offers no releases-page link").toContain(`href="${RELEASES_URL}"`);
+  });
+
+  it("states the verified Linux reality, and names #62 as open", () => {
+    const section = downloadSection(builtHtml).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+
+    // One build, verified on one distribution, repackaged: no certification
+    // per distribution and no ARM build (AGENTS.md → Linux support claims).
+    expect(section).toContain("Ubuntu 22.04");
+    expect(section).toContain("glibc 2.35");
+    expect(section).toContain("x86_64 only");
+    expect(section).toContain("no ARM Linux build");
+    expect(section).toContain("not certified per distribution");
+    // Issue #62 is open, and the copy says so.
+    expect(section).toContain("an open issue");
+    // And the section states what it cannot know, rather than implying it can.
+    expect(section).toContain("A browser cannot tell");
+    expect(section.toLowerCase()).not.toContain("works on every distro");
+    expect(section.toLowerCase()).not.toContain("any distribution is supported");
   });
 });
