@@ -2,9 +2,9 @@ name: CI
 
 # Pull-request validation for the Tauri desktop app: dependency advisories,
 # both Bun lockfiles, Rust formatting + unit tests, frontend unit tests, the
-# desktop and website production builds, and a gated built-product desktop E2E
-# smoke flow. Deliberately separate from release.yml — no secrets, no bundling,
-# read-only permissions.
+# desktop and website production builds, the website's own test suite, and a
+# gated built-product desktop E2E smoke flow. Deliberately separate from
+# release.yml — no secrets, no bundling, read-only permissions.
 #
 # `pull_request` (never `pull_request_target`) so a fork PR cannot reach a
 # write-scoped token.
@@ -194,6 +194,15 @@ jobs:
       # deployed artifact is built from it, so it joins the gate here.
       - name: Build the website (production)
         run: bun run build:www
+
+      # The website's own Vitest suite (data invariants, site content, and the
+      # React island's component tests). It runs after the production build so a
+      # built-HTML assertion can read `www/dist`, and it sits in this job so the
+      # existing required `checks` status enforces it: a broken site invariant
+      # fails the pull request instead of shipping. One command from the
+      # repository root — `bun run test:www`.
+      - name: Run website tests
+        run: bun run test:www
 
   # Cross-platform compile + test matrix (ticket 48). The release ships four
   # targets — macOS arm64, macOS x64, Windows x64 and Linux x86_64 — so each one
