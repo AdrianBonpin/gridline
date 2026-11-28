@@ -16,8 +16,8 @@ order, an internal link pointing at a heading that does not exist, and a heading
 Misses whether the page reads well.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/169
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** in_progress
+**Status:** in_progress
 
 - [ ] The page renders the repository's roadmap file directly; no copy of that file exists in the site
       and no network fetch happens at build time.
