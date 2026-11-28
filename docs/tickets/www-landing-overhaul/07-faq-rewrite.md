@@ -17,8 +17,8 @@ question and a shrinking set. Misses whether the claim itself is still true of t
 the product can answer.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/168
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** in_progress
+**Status:** in_progress
 
 - [ ] The FAQ states that MySQL and MariaDB are fully supported and that Redis browsing is not yet
       available; no answer contradicts the README.

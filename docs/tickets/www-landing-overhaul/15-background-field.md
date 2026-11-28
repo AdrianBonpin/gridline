@@ -15,8 +15,8 @@ contrast. Misses behaviour on specific old GPU and driver combinations, which no
 can cover.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/171
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** in_progress
+**Status:** in_progress
 
 - [ ] A decorative field renders behind the page content and is absent from the reading order and the
       accessibility tree.

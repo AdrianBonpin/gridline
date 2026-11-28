@@ -16,8 +16,8 @@ a guessed architecture or package, a malformed asset name, and a script-only sec
 the published asset actually exists at the release.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/167
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** in_progress
+**Status:** in_progress
 
 - [ ] A Windows visitor is offered one emphasised installer that downloads directly.
 - [ ] A macOS visitor sees Apple Silicon emphasised, an x64 alternative reachable in one control, and

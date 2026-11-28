@@ -15,7 +15,7 @@ serving, and a broken static-file mount. Misses everything about page content, w
 verify.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/162
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] A push to the default branch produces a deployment whose logs show dependency installation and
