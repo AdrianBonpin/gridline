@@ -16,7 +16,7 @@ a guessed architecture or package, a malformed asset name, and a script-only sec
 the published asset actually exists at the release.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/167
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] A Windows visitor is offered one emphasised installer that downloads directly.
