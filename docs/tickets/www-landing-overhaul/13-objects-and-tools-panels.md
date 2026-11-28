@@ -15,7 +15,7 @@ list, a detail view showing a different object than the one selected, and a stub
 fidelity to the application's object detail layout.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/175
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] The object-type control switches between the object types the demo covers, and the list and
