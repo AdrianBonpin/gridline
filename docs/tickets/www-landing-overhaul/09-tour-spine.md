@@ -17,7 +17,7 @@ selection state that leaks between tabs. Misses fidelity to the real application
 panel-specific tickets judge.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/170
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] Every stop can be reached and renders its own panel with its caption; the scripted next stop is
