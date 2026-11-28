@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import TourIsland from "./TourIsland";
+import { waitForPanelToLoad } from "./panelLoad";
 import { stopById } from "./stops";
 import { demoQueries } from "../hero/demoData";
 import { QUERY_RUN_MS } from "./workspace";
@@ -36,11 +37,18 @@ const editor = () => screen.getByRole("textbox", { name: "SQL query" }) as HTMLT
 const runControl = () => screen.getByRole("button", { name: "Run query" }) as HTMLButtonElement;
 const resultGrid = () => screen.queryByRole("grid", { name: "Query result" });
 
-/** Walk the Guided Tour to the editor, as a visitor does. */
-function openQueryStop(): void {
+/**
+ * Walk the Guided Tour to the editor, as a visitor does.
+ *
+ * The editor's panel is its own chunk, fetched when the stop is first shown
+ * (`hero/panels/index.ts`), so the walk waits for it instead of assuming the
+ * panel is in the DOM on the next line.
+ */
+async function openQueryStop(): Promise<void> {
   render(<TourIsland />);
   const tour = screen.getByRole("navigation", { name: "Guided tour" });
   fireEvent.click(within(tour).getByRole("button", { name: queryStop.label }));
+  await waitForPanelToLoad();
 }
 
 function load(sql: string): void {
@@ -70,14 +78,14 @@ const dataRows = (grid: HTMLElement) => within(grid).getAllByRole("row").slice(1
 const headers = (grid: HTMLElement) => within(grid).getAllByRole("columnheader");
 
 describe("the editor answers the statement it was given", () => {
-  it("opens on the demo's documented query, ready to run", () => {
-    openQueryStop();
+  it("opens on the demo's documented query, ready to run", async () => {
+    await openQueryStop();
     expect(editor().value).toBe(demoQueries[0].sql);
     expect(runControl().disabled).toBe(false);
   });
 
-  it("answers the documented query with its documented columns and rows", () => {
-    openQueryStop();
+  it("answers the documented query with its documented columns and rows", async () => {
+    await openQueryStop();
     const [documented] = demoQueries;
     pressRun();
     settle();
@@ -110,8 +118,8 @@ describe("the editor answers the statement it was given", () => {
     }
   });
 
-  it("gives a second statement its own projection rather than the first one's", () => {
-    openQueryStop();
+  it("gives a second statement its own projection rather than the first one's", async () => {
+    await openQueryStop();
     const documented = demoQueries[1];
     runStatement(documented.sql);
 
@@ -125,8 +133,8 @@ describe("the editor answers the statement it was given", () => {
 });
 
 describe("a statement the demo cannot answer is refused, never answered", () => {
-  it("refuses an unknown table and renders no rows at all", () => {
-    openQueryStop();
+  it("refuses an unknown table and renders no rows at all", async () => {
+    await openQueryStop();
     runStatement("SELECT * FROM payroll;");
 
     expect(within(queryPanel()).getByText(/not part of this demo/i)).toBeTruthy();
@@ -138,8 +146,8 @@ describe("a statement the demo cannot answer is refused, never answered", () => 
     ).toBeTruthy();
   });
 
-  it("does not answer a query that merely resembles a documented one", () => {
-    openQueryStop();
+  it("does not answer a query that merely resembles a documented one", async () => {
+    await openQueryStop();
     // The demo documents `SELECT * FROM users WHERE role = 'admin';` — this is
     // not it, and the replica has no engine to answer it with.
     runStatement("SELECT * FROM users;");
@@ -148,8 +156,8 @@ describe("a statement the demo cannot answer is refused, never answered", () => 
     expect(resultGrid()).toBeNull();
   });
 
-  it("never lets a destructive statement look like it succeeded", () => {
-    openQueryStop();
+  it("never lets a destructive statement look like it succeeded", async () => {
+    await openQueryStop();
     runStatement("DROP TABLE users;");
 
     expect(within(queryPanel()).getByText(/not part of this demo/i)).toBeTruthy();
@@ -163,14 +171,15 @@ describe("a statement the demo cannot answer is refused, never answered", () => 
         name: stopById("explorer").label,
       }),
     );
+    await waitForPanelToLoad();
     const tree = screen.getByRole("tree", { name: "Demo schema tables" });
     fireEvent.click(within(tree).getByRole("treeitem", { name: "users" }));
     const users = screen.getByRole("grid", { name: "users data" });
     expect(within(users).getAllByRole("row").length - 1).toBe(8);
   });
 
-  it("sees a destructive statement through a leading comment", () => {
-    openQueryStop();
+  it("sees a destructive statement through a leading comment", async () => {
+    await openQueryStop();
     runStatement("-- tidy up\nDROP TABLE users;");
 
     expect(within(queryPanel()).getByText(/not part of this demo/i)).toBeTruthy();
@@ -180,8 +189,8 @@ describe("a statement the demo cannot answer is refused, never answered", () => 
 });
 
 describe("a run is a state of its own", () => {
-  it("shows progress, then the result, and never both", () => {
-    openQueryStop();
+  it("shows progress, then the result, and never both", async () => {
+    await openQueryStop();
     pressRun();
 
     // Progress: a stated run in flight, no result yet.
@@ -197,8 +206,8 @@ describe("a run is a state of its own", () => {
     expect(screen.getByText(/answered from the demo catalogue/i)).toBeTruthy();
   });
 
-  it("cannot be run a second time while the first run is in flight", () => {
-    openQueryStop();
+  it("cannot be run a second time while the first run is in flight", async () => {
+    await openQueryStop();
     pressRun();
 
     expect(runControl().disabled, "the run control is still pressable while running").toBe(true);
@@ -216,8 +225,8 @@ describe("a run is a state of its own", () => {
 });
 
 describe("the statement reads as code, not as a form field", () => {
-  it("numbers the lines of the statement and keeps the numbers with the text", () => {
-    openQueryStop();
+  it("numbers the lines of the statement and keeps the numbers with the text", async () => {
+    await openQueryStop();
 
     const group = screen.getByRole("group", { name: "SQL editor" });
     const gutter = group.querySelector("pre");
@@ -233,8 +242,8 @@ describe("the statement reads as code, not as a form field", () => {
     expect(screen.getByText("4 lines")).toBeTruthy();
   });
 
-  it("runs the statement with the keyboard shortcut the application uses", () => {
-    openQueryStop();
+  it("runs the statement with the keyboard shortcut the application uses", async () => {
+    await openQueryStop();
     fireEvent.keyDown(editor(), { key: "Enter", metaKey: true });
     expect(screen.getByRole("status").textContent).toMatch(/running the statement/i);
     settle();
@@ -243,8 +252,8 @@ describe("the statement reads as code, not as a form field", () => {
 });
 
 describe("the panel claims nothing it did not do", () => {
-  it("says it is the replica, with no database behind it", () => {
-    openQueryStop();
+  it("says it is the replica, with no database behind it", async () => {
+    await openQueryStop();
     runStatement(demoQueries[0].sql);
 
     const panel = queryPanel();
@@ -254,8 +263,8 @@ describe("the panel claims nothing it did not do", () => {
     expect(panel.textContent).not.toMatch(/queried the database|connected to|live database/i);
   });
 
-  it("stops claiming an answer once the statement is edited", () => {
-    openQueryStop();
+  it("stops claiming an answer once the statement is edited", async () => {
+    await openQueryStop();
     runStatement(demoQueries[0].sql);
     expect(screen.queryByText(/the statement you ran/i)).toBeNull();
 
