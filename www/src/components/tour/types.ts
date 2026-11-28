@@ -12,6 +12,7 @@
  *    selection into another's grid. The workspace is plain React state passed
  *    down as props — no store, no context.
  */
+import type { ComponentType } from "react";
 import type { DemoColumn, DemoQueryOutcome } from "../hero/demoData";
 
 /** The stops the Guided Tour can take a visitor to. */
@@ -152,3 +153,28 @@ export interface PanelProps {
   workspace: Workspace;
   onSelectStop(id: StopId): void;
 }
+
+/**
+ * How a panel reaches the browser.
+ *
+ * The Guided Tour is one island, and until this distinction existed every panel
+ * it can show was compiled into the island's chunk — so a visitor who never left
+ * the first stop still downloaded the query editor, the changes queue, the
+ * visualizer and the rest. The page's first-party JavaScript is measured against
+ * a 90 KB gzip budget (`lib/panel-payload.test.ts`), and that was the difference
+ * between inside it and over it.
+ *
+ * `eager` is for the panel the first painted stop shows, and only for it: its
+ * markup is in the served HTML, so the hero is not blank before a script runs.
+ * `deferred` is every other panel: the module is a separate chunk the browser
+ * requests when that stop is first displayed.
+ *
+ * The registry is still total over `PanelId`, so a stop naming a panel nobody
+ * wrote fails to compile, and every panel declares how it loads.
+ */
+export type PanelSource =
+  | { readonly kind: "eager"; readonly Component: ComponentType<PanelProps> }
+  | {
+      readonly kind: "deferred";
+      readonly load: () => Promise<{ default: ComponentType<PanelProps> }>;
+    };

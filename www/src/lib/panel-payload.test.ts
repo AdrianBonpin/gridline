@@ -1,0 +1,306 @@
+import { describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { DEFERRED_PANEL_IDS, EAGER_PANEL_IDS, PANELS } from "../components/hero/panels";
+import { TOUR_STOPS } from "../components/tour/stops";
+import type { PanelId } from "../components/tour/types";
+import { chunkGraph, emittedChunks, readChunk, shippedScripts } from "./servedScripts";
+
+/**
+ * The hero's payload, judged on the shipped artifact — under **both** gzip
+ * engines.
+ *
+ * The spec says the page's first-party JavaScript before any interaction is
+ * ≤ 90 KB gzip, any single lazily loaded panel is ≤ 60 KB gzip, and a budget
+ * overrun is a defect rather than a trade-off to note. Three things make that
+ * true or false, and none of them is visible from a component test:
+ *
+ * 1. **Which modules the page asks for.** Only the first painted stop's panel may
+ *    be in the island's chunk (it has to be: its markup is the served HTML, see
+ *    `tour/first-paint.test.ts`). Every other panel is a separate chunk the
+ *    browser fetches when its stop is first shown, and this file fails if one of
+ *    them is reachable from the initial graph — statically, through a shared part,
+ *    or by the markup preloading it.
+ * 2. **What each deferred panel then costs**, against the per-panel budget.
+ * 3. **Which engine measured it.** This is the failure that hid for a while: the
+ *    suite runs under Node's zlib (Vitest forks Node even when invoked as
+ *    `bun run test:www`), and Bun's returns ~1% more on the same bytes — 91,406 B
+ *    vs 92,304 B at the previous tip, which is inside the budget under one engine
+ *    and over it under the other. So both are measured here, through
+ *    `scripts/gzip-sizes.mjs`, and both must be inside the budget.
+ *
+ * Skips itself on a checkout that has not built; `GRIDLINE_REQUIRE_BUILT_SITE=1`
+ * makes a missing build a failure instead.
+ */
+const required = process.env.GRIDLINE_REQUIRE_BUILT_SITE === "1";
+
+const WWW_ROOT = fileURLToPath(new URL("../..", import.meta.url));
+const DIST = join(WWW_ROOT, "dist");
+const BUILT_INDEX = join(DIST, "index.html");
+const built = existsSync(BUILT_INDEX);
+
+const BUILD_HINT =
+  "the built site is missing — run `bun run build:www` before the tests (this file judges the " +
+  "shipped JavaScript, not the source)";
+
+/** The spec's budget: first-party JavaScript on `/` before any interaction. */
+const FIRST_PARTY_BUDGET_BYTES = 90 * 1024;
+/** The spec's budget: any single lazily loaded panel. */
+const LAZY_PANEL_BUDGET_BYTES = 60 * 1024;
+/**
+ * What the budget must have left over. The page is not a finished thing: the
+ * objects/tools stops, the visualizer's own chunk and the pinned timeline all land
+ * on top of it, and a payload that fits by 754 bytes only fits until the next
+ * commit. A change that eats this reserve has to say so here.
+ */
+const REQUIRED_HEADROOM_BYTES = 4 * 1024;
+
+const servedIndex = built ? readFileSync(BUILT_INDEX, "utf8") : "";
+const initial = built ? shippedScripts(DIST, servedIndex) : new Set<string>();
+const emitted = built ? emittedChunks(DIST) : [];
+
+/** The stop that shows a panel, so its label is the panel's accessible name. */
+function stopOfPanel(panel: PanelId) {
+  const stop = TOUR_STOPS.find((candidate) => candidate.panel === panel);
+  if (!stop) throw new Error(`no tour stop shows the "${panel}" panel`);
+  return stop;
+}
+
+/**
+ * A string only that panel's module contains: the accessible name of the region
+ * it renders. Derived from the stop data rather than hand-written, so a renamed
+ * stop cannot silently stop being measured.
+ */
+const markerOf = (panel: PanelId) => `${stopOfPanel(panel).label} panel`;
+
+/** The one built chunk that carries a panel's module. */
+function chunkOf(panel: PanelId): string {
+  const marker = markerOf(panel);
+  const chunks = emitted.filter((url) => readChunk(DIST, url).includes(marker));
+  expect(
+    chunks,
+    `no built chunk carries the "${panel}" panel, or more than one does (${chunks.join(", ") || "none"})`,
+  ).toHaveLength(1);
+  return chunks[0];
+}
+
+/** What a panel adds to the download when it is displayed. */
+function panelGraph(panel: PanelId): Set<string> {
+  return new Set([...chunkGraph(DIST, chunkOf(panel), true)].filter((url) => !initial.has(url)));
+}
+
+/** The measurement script: the same gzip call, run under a chosen engine. */
+const ENGINE_SCRIPT = join(WWW_ROOT, "scripts", "gzip-sizes.mjs");
+
+interface Payload {
+  engine: string;
+  /** Gzip bytes per served URL. */
+  byUrl: Map<string, number>;
+  total: number;
+}
+
+/**
+ * Gzip every URL under one engine, out of process.
+ *
+ * Out of process because the point is the *engine's* zlib: the suite runs under
+ * Node, and `bun` is the one that disagrees. `process.execPath` is the engine the
+ * tests are already running on, so "node" is not a guess either.
+ */
+function measureUnder(engine: "node" | "bun", urls: readonly string[]): Payload {
+  const files = urls.map((url) => `dist/${url.replace(/^\//, "")}`);
+  const command = engine === "bun" ? "bun" : process.execPath;
+  let output: string;
+  try {
+    output = execFileSync(command, [ENGINE_SCRIPT], {
+      cwd: WWW_ROOT,
+      input: JSON.stringify(files),
+      encoding: "utf8",
+    });
+  } catch (error) {
+    throw new Error(
+      `the payload could not be measured under ${engine}: ${String(error)}. Bun is the engine the ` +
+        "site is built with (`.bun-version`) and the one that returns larger gzip sizes, so both " +
+        "engines have to be measurable for this budget to mean anything.",
+    );
+  }
+
+  const parsed = JSON.parse(output) as { engine: string; bytes: Record<string, number> };
+  const byUrl = new Map<string, number>();
+  let total = 0;
+  for (const url of urls) {
+    const bytes = parsed.bytes[`dist/${url.replace(/^\//, "")}`];
+    expect(bytes, `no measurement was returned for ${url}`).toBeTypeOf("number");
+    byUrl.set(url, bytes);
+    total += bytes;
+  }
+  return { engine: parsed.engine, byUrl, total };
+}
+
+const describeLine = (payload: Payload, urls: readonly string[]) =>
+  `${payload.engine}: ${payload.total} B (${(payload.total / 1024).toFixed(2)} KB) — ${[...urls]
+    .sort()
+    .map((url) => `${url} ${payload.byUrl.get(url)} B`)
+    .join(", ")}`;
+
+describe.skipIf(!built && !required)("only the first painted stop's panel is in the page", () => {
+  it("the production build exists", () => {
+    expect(built, `${BUILT_INDEX} is missing: ${BUILD_HINT}`).toBe(true);
+  });
+
+  it("keeps exactly one panel eager, and it is the stop the tour opens on", () => {
+    // The eager panel is the one in the served HTML. If a second panel becomes
+    // eager it ships to every visitor again; if the first one stops being eager
+    // the hero is blank until a script runs.
+    expect(EAGER_PANEL_IDS).toEqual([TOUR_STOPS[0].panel]);
+    expect(DEFERRED_PANEL_IDS).toHaveLength(Object.keys(PANELS).length - 1);
+    for (const stop of TOUR_STOPS) {
+      expect(
+        [...EAGER_PANEL_IDS, ...DEFERRED_PANEL_IDS],
+        `the tour shows the "${stop.panel}" panel but the registry does not list it`,
+      ).toContain(stop.panel);
+    }
+  });
+
+  it("serves the first panel's markup, no other panel's, and no loading placeholder", () => {
+    for (const id of EAGER_PANEL_IDS) {
+      expect(
+        servedIndex,
+        `the served HTML does not contain the "${id}" panel, so the hero is blank before a script runs`,
+      ).toContain(markerOf(id));
+    }
+    for (const id of DEFERRED_PANEL_IDS) {
+      expect(
+        servedIndex.includes(markerOf(id)),
+        `the served HTML already contains the "${id}" panel, so a visitor downloads and parses a ` +
+          "panel the tour opens on another stop",
+      ).toBe(false);
+    }
+    // The first paint is the panel, not a placeholder for it: the pending state
+    // exists for stops the visitor walks to, never for the one the page opens on.
+    expect(servedIndex, "the served HTML carries a panel loading placeholder").not.toContain(
+      "data-panel-pending",
+    );
+  });
+});
+
+describe.skipIf(!built && !required)("no deferred panel is in the initial script graph", () => {
+  it("reaches every deferred panel only through its own chunk", () => {
+    expect(initial.size, "no first-party script is reachable from the built page").toBeGreaterThan(0);
+
+    for (const id of DEFERRED_PANEL_IDS) {
+      const entry = chunkOf(id);
+      expect(
+        initial.has(entry),
+        `${entry} is part of the page's initial script graph, so every visitor fetches the "${id}" ` +
+          "panel before reaching its stop",
+      ).toBe(false);
+    }
+  });
+
+  it("leaks no panel's module into a chunk the page loads before an interaction", () => {
+    // The subtle half: a panel can be a separate chunk *and* still be shipped,
+    // because a shared module it uses is statically imported by something eager.
+    for (const id of DEFERRED_PANEL_IDS) {
+      const marker = markerOf(id);
+      for (const url of initial) {
+        expect(
+          readChunk(DIST, url).includes(marker),
+          `${url} is loaded before any interaction and carries the "${id}" panel`,
+        ).toBe(false);
+      }
+    }
+  });
+
+  it("keeps the eager panel in the island, so the served markup has a script behind it", () => {
+    const marker = markerOf(EAGER_PANEL_IDS[0]);
+    expect(
+      [...initial].some((url) => readChunk(DIST, url).includes(marker)),
+      `the "${EAGER_PANEL_IDS[0]}" panel is in the served HTML but no shipped chunk carries it, so ` +
+        "the served hero would never become interactive",
+    ).toBe(true);
+  });
+
+  it("does not ask the browser to fetch a deferred panel from the served markup", () => {
+    // A `modulepreload`, a `preload` or a `fetchpriority` hint in the HTML would
+    // fetch the chunk for every visitor, which is the budget the page cannot
+    // afford — the panel is reached by walking the tour, not by the viewport.
+    for (const id of DEFERRED_PANEL_IDS) {
+      const entry = chunkOf(id);
+      expect(
+        servedIndex.includes(entry),
+        `the served HTML names ${entry} (the "${id}" panel), so it is fetched before the visit`,
+      ).toBe(false);
+    }
+  });
+});
+
+describe.skipIf(!built && !required)("the payload is measured under both gzip engines", () => {
+  it("keeps the page's initial JavaScript inside its budget under Node and under Bun", () => {
+    const urls = [...initial].sort();
+    const node = measureUnder("node", urls);
+    const bun = measureUnder("bun", urls);
+
+    // Both engines have to have seen the same files, or the two totals are not
+    // about the same page.
+    expect([...node.byUrl.keys()].sort()).toEqual([...bun.byUrl.keys()].sort());
+
+    for (const payload of [node, bun]) {
+      expect(
+        payload.total,
+        `first-party JavaScript on / is ${(payload.total / 1024).toFixed(2)} KB gzip under ` +
+          `${payload.engine}, over the ${FIRST_PARTY_BUDGET_BYTES / 1024} KB budget: ` +
+          describeLine(payload, urls),
+      ).toBeLessThanOrEqual(FIRST_PARTY_BUDGET_BYTES);
+    }
+
+    // The reserve the next tickets spend, asserted on the larger of the two
+    // engines so an engine change cannot quietly consume it.
+    const worst = node.total >= bun.total ? node : bun;
+    expect(
+      FIRST_PARTY_BUDGET_BYTES - worst.total,
+      `the page has ${FIRST_PARTY_BUDGET_BYTES - worst.total} B of headroom under ${worst.engine} ` +
+        `(${describeLine(worst, urls)}); this budget keeps ${REQUIRED_HEADROOM_BYTES} B free for the ` +
+        "work landing on top of it, so a change that needs more has to say so here",
+    ).toBeGreaterThanOrEqual(REQUIRED_HEADROOM_BYTES);
+  });
+
+  it("keeps every lazily loaded panel inside its own budget under both engines", () => {
+    for (const id of DEFERRED_PANEL_IDS) {
+      const urls = [...panelGraph(id)].sort();
+      expect(urls.length, `the "${id}" panel adds no chunk of its own`).toBeGreaterThan(0);
+
+      const node = measureUnder("node", urls);
+      const bun = measureUnder("bun", urls);
+      for (const payload of [node, bun]) {
+        expect(
+          payload.total,
+          `the "${id}" panel costs ${payload.total} B gzip under ${payload.engine}, over the ` +
+            `${LAZY_PANEL_BUDGET_BYTES} B budget for a lazily loaded panel: ${describeLine(payload, urls)}`,
+        ).toBeLessThanOrEqual(LAZY_PANEL_BUDGET_BYTES);
+      }
+    }
+  });
+
+  it("ships no other lazily loaded chunk over the panel budget", () => {
+    // A chunk nothing in the initial graph imports is fetched on demand, whoever
+    // asks for it — a shared part, an icon, a second seam inside a panel. None of
+    // them may be over the panel budget either.
+    const onDemand = emitted.filter((url) => !initial.has(url));
+    expect(onDemand.length, "the build emitted no lazily loaded chunk").toBeGreaterThan(0);
+
+    const urls = onDemand.sort();
+    const node = measureUnder("node", urls);
+    const bun = measureUnder("bun", urls);
+    for (const payload of [node, bun]) {
+      for (const url of urls) {
+        expect(
+          payload.byUrl.get(url),
+          `${url} is ${payload.byUrl.get(url)} B gzip under ${payload.engine}, over the ` +
+            `${LAZY_PANEL_BUDGET_BYTES} B budget for a lazily loaded panel`,
+        ).toBeLessThanOrEqual(LAZY_PANEL_BUDGET_BYTES);
+      }
+    }
+  });
+});

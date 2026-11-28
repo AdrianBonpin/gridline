@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import TourIsland from "./TourIsland";
+import { waitForPanelToLoad } from "./panelLoad";
 import { TOUR_STOPS, stopById } from "./stops";
 import { columnReadOnlyReason, tableReadOnlyReason } from "../hero/demoData";
 
@@ -29,7 +30,16 @@ const stop = stopById("explorer");
 const changesStop = stopById("changes");
 
 const tourNav = () => screen.getByRole("navigation", { name: "Guided tour" });
-const goTo = (label: string) => fireEvent.click(within(tourNav()).getByRole("button", { name: label }));
+/**
+ * Switch stops, and wait for the panel that switch shows.
+ *
+ * Only the first painted stop's panel is in the island's chunk; every other one
+ * is a separate chunk fetched on first display (`hero/panels/index.ts`).
+ */
+const goTo = async (label: string) => {
+  fireEvent.click(within(tourNav()).getByRole("button", { name: label }));
+  await waitForPanelToLoad();
+};
 
 const explorerGrid = () => screen.getByRole("grid", { name: "users data" });
 const queue = () => screen.getByRole("region", { name: `${changesStop.label} panel` });
@@ -52,11 +62,15 @@ function editCell(cell: HTMLElement, value: string) {
   fireEvent.keyDown(editor, { key: "Enter" });
 }
 
-const openQueue = () =>
+const openQueue = async () => {
   fireEvent.click(screen.getByRole("button", { name: "Open the changes queue" }));
+  await waitForPanelToLoad();
+};
 
-const closeQueue = () =>
+const closeQueue = async () => {
   fireEvent.click(screen.getByRole("button", { name: "Close the changes queue" }));
+  await waitForPanelToLoad();
+};
 
 /** The pending marker the grid draws on a cell that is waiting to be applied. */
 const pendingMarkers = () =>
@@ -81,16 +95,16 @@ describe("the data says which columns the application refuses to edit", () => {
 });
 
 describe("an edit is staged, and the queue shows what it would change", () => {
-  it("shows the previous and the new value as distinguishable values, not one value twice", () => {
+  it("shows the previous and the new value as distinguishable values, not one value twice", async () => {
     render(<TourIsland />);
-    goTo(stop.label);
+    await goTo(stop.label);
     editCell(userRow("Ada Lovelace")[1], "Ada L.");
 
     // Staged, not written: the grid shows the pending value and marks it.
     expect(within(explorerGrid()).getByText("Ada L.")).toBeTruthy();
     expect(pendingMarkers(), "the grid marks the staged cell").toHaveLength(1);
 
-    openQueue();
+    await openQueue();
     const card = within(queue()).getByRole("listitem");
     expect(within(card).getByText("was")).toBeTruthy();
     expect(within(card).getByText("now")).toBeTruthy();
@@ -100,24 +114,24 @@ describe("an edit is staged, and the queue shows what it would change", () => {
     expect(within(card).getByText(/users\.name/)).toBeTruthy();
   });
 
-  it("says a staged edit is not written, so the demo never claims a database write", () => {
+  it("says a staged edit is not written, so the demo never claims a database write", async () => {
     render(<TourIsland />);
-    goTo(stop.label);
+    await goTo(stop.label);
     expect(within(screen.getByRole("region", { name: `${stop.label} panel` })).getByText(/stage an edit/i)).toBeTruthy();
 
     editCell(userRow("Grace Hopper")[1], "Grace H.");
-    openQueue();
+    await openQueue();
     expect(within(queue()).getByText(/no database is contacted/i)).toBeTruthy();
   });
 });
 
 describe("a staged edit can be taken back, and the grid follows", () => {
-  it("reverts the queue entry and leaves the grid showing the stored value", () => {
+  it("reverts the queue entry and leaves the grid showing the stored value", async () => {
     render(<TourIsland />);
-    goTo(stop.label);
+    await goTo(stop.label);
     editCell(userRow("Grace Hopper")[1], "Grace H.");
 
-    openQueue();
+    await openQueue();
     fireEvent.click(within(queue()).getByRole("button", { name: /revert/i }));
 
     // The queue is empty again, and says so rather than leaving a stale card.
@@ -126,7 +140,7 @@ describe("a staged edit can be taken back, and the grid follows", () => {
 
     // Back in the grid the visitor sees the value the row actually holds, and no
     // pending marker: accepting the revert and the grid agree.
-    closeQueue();
+    await closeQueue();
     expect(within(explorerGrid()).queryByText("Grace H.")).toBeNull();
     expect(within(explorerGrid()).getByText("Grace Hopper")).toBeTruthy();
     expect(pendingMarkers(), "a reverted change is still marked as pending").toHaveLength(0);
@@ -134,12 +148,12 @@ describe("a staged edit can be taken back, and the grid follows", () => {
 });
 
 describe("committing reports what happened", () => {
-  it("reports the outcome, keeps the new value and clears the pending marker", () => {
+  it("reports the outcome, keeps the new value and clears the pending marker", async () => {
     render(<TourIsland />);
-    goTo(stop.label);
+    await goTo(stop.label);
     editCell(userRow("Ada Lovelace")[1], "Ada L.");
 
-    openQueue();
+    await openQueue();
     fireEvent.click(within(queue()).getByRole("button", { name: /apply/i }));
 
     const outcome = within(queue()).getByRole("status");
@@ -147,16 +161,16 @@ describe("committing reports what happened", () => {
     // The demo has no database, and the outcome must not imply one was contacted.
     expect(outcome.textContent).toMatch(/no database|not sent|replica has none/i);
 
-    closeQueue();
+    await closeQueue();
     expect(within(explorerGrid()).getByText("Ada L.")).toBeTruthy();
     expect(pendingMarkers(), "a committed change is still marked as pending").toHaveLength(0);
   });
 });
 
 describe("a column the application would refuse is refused here, with the reason", () => {
-  it("refuses to edit the primary key, and shows why", () => {
+  it("refuses to edit the primary key, and shows why", async () => {
     render(<TourIsland />);
-    goTo(stop.label);
+    await goTo(stop.label);
 
     const idCell = userRow("Ada Lovelace")[0];
     expect(idCell.getAttribute("aria-readonly"), "the primary key is not marked read-only").toBe(
@@ -176,13 +190,13 @@ describe("a column the application would refuse is refused here, with the reason
     expect(screen.getByRole("status").textContent).toMatch(/primary key/i);
 
     // And nothing was staged behind the visitor's back.
-    openQueue();
+    await openQueue();
     expect(within(queue()).getByText(/nothing is staged/i)).toBeTruthy();
   });
 
-  it("does not carry a refusal over to another table's grid", () => {
+  it("does not carry a refusal over to another table's grid", async () => {
     render(<TourIsland />);
-    goTo(stop.label);
+    await goTo(stop.label);
     fireEvent.doubleClick(userRow("Ada Lovelace")[0]);
     expect(screen.getByRole("status").textContent).toMatch(/primary key/i);
 
@@ -202,9 +216,9 @@ describe("a column the application would refuse is refused here, with the reason
       .toBeTruthy();
   });
 
-  it("refuses a view's cells, naming the reason a view cannot be edited", () => {
+  it("refuses a view's cells, naming the reason a view cannot be edited", async () => {
     render(<TourIsland />);
-    goTo(stop.label);
+    await goTo(stop.label);
     fireEvent.click(
       within(screen.getByRole("tree", { name: "Demo schema tables" })).getByRole("treeitem", {
         name: "order_summary",
@@ -223,9 +237,9 @@ describe("a column the application would refuse is refused here, with the reason
 });
 
 describe("the queue is opened and closed from the tab bar, and a keyboard can use it", () => {
-  it("toggles from the tab bar, reports its state, and takes the keyboard with it", () => {
+  it("toggles from the tab bar, reports its state, and takes the keyboard with it", async () => {
     render(<TourIsland />);
-    goTo(stop.label);
+    await goTo(stop.label);
 
     const toggle = screen.getByRole("button", { name: "Open the changes queue" });
     // The control is a native button, so it is in the sequential focus order and
@@ -238,6 +252,7 @@ describe("the queue is opened and closed from the tab bar, and a keyboard can us
     toggle.focus();
     expect(document.activeElement).toBe(toggle);
     fireEvent.click(toggle);
+    await waitForPanelToLoad();
 
     // The queue is what the tab bar says it controls, and the keyboard is now
     // inside it rather than back at the top of the document.
@@ -247,6 +262,7 @@ describe("the queue is opened and closed from the tab bar, and a keyboard can us
     const close = screen.getByRole("button", { name: "Close the changes queue" });
     expect(close.getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(close);
+    await waitForPanelToLoad();
 
     expect(screen.queryByRole("region", { name: `${changesStop.label} panel` })).toBeNull();
     expect(screen.getByRole("region", { name: `${stop.label} panel` })).toBeTruthy();

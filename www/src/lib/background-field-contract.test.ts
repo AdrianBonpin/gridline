@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join, posix } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { gzipSync } from "node:zlib";
 import { startBackgroundField } from "./backgroundFieldRuntime";
+import {
+  gzipFile as gzipBytes,
+  shippedScripts,
+} from "./servedScripts";
 
 /**
  * The Background Field, judged on the served artifact and on its measured cost.
@@ -91,40 +94,12 @@ function rulesFor(css: string, className: string): Array<{ selector: string; bod
   return rules;
 }
 
-const gzipBytes = (file: string) => gzipSync(readFileSync(file)).length;
-
 /**
- * Every first-party script `/` loads before an interaction: the `<script src>`
- * tags, the island's own `component-url` / `renderer-url` module graph, and
- * anything those modules import. A chunk that only loads when a later section
- * approaches the viewport is not in this set unless the markup asks for it.
+ * Both measurements below come from `./servedScripts`, the module the panel
+ * budget reads too: `/`'s initial script graph (`shippedScripts`) and the gzip
+ * size of one built file (`gzipBytes`). One implementation, so the two budgets
+ * cannot disagree about what the page shipped.
  */
-function shippedScripts(html: string): Set<string> {
-  const roots = new Set<string>();
-  for (const match of html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi)) {
-    if (match[1].startsWith("/")) roots.add(match[1]);
-  }
-  for (const match of html.matchAll(/\b(?:component|renderer|opts)-url=["']([^"']+)["']/gi)) {
-    if (match[1].startsWith("/")) roots.add(match[1]);
-  }
-
-  const seen = new Set<string>();
-  const queue = [...roots];
-  while (queue.length > 0) {
-    const url = queue.pop() as string;
-    if (seen.has(url) || !url.endsWith(".js")) continue;
-    seen.add(url);
-    const file = join(DIST, url.replace(/^\//, ""));
-    if (!existsSync(file)) continue;
-    for (const match of readFileSync(file, "utf8").matchAll(
-      /(?:\bfrom\s*|\bimport\s*\(?\s*)["'](\.{1,2}\/[^"']+\.js)["']/g,
-    )) {
-      queue.push(posix.resolve(posix.dirname(url), match[1]));
-      // `posix.resolve` on an absolute path is the served URL; it stays absolute.
-    }
-  }
-  return seen;
-}
 
 /** The one shipped chunk that carries the field's script. */
 function fieldChunk(scripts: Set<string>): string {
@@ -208,7 +183,7 @@ describe.skipIf(!built && !required)("the field is served as decoration", () => 
 
   it("loads its own script without blocking first paint, and no content waits for it", () => {
     const html = stripComments(builtIndexHtml);
-    const scripts = shippedScripts(html);
+    const scripts = shippedScripts(DIST, html);
     const chunk = fieldChunk(scripts);
 
     // The field's own tag must be deferred or a module — a classic synchronous
@@ -257,7 +232,7 @@ describe.skipIf(!built && !required)("the field is served as decoration", () => 
 
 describe.skipIf(!built && !required)("the field's cost is measured, not assumed", () => {
   it("ships one small first-party chunk", () => {
-    const scripts = shippedScripts(builtIndexHtml);
+    const scripts = shippedScripts(DIST, builtIndexHtml);
     const chunk = fieldChunk(scripts);
     const bytes = gzipBytes(join(DIST, chunk.replace(/^\//, "")));
     expect(
@@ -269,7 +244,7 @@ describe.skipIf(!built && !required)("the field's cost is measured, not assumed"
   });
 
   it("keeps the page's first-party JavaScript inside its budget", () => {
-    const scripts = shippedScripts(builtIndexHtml);
+    const scripts = shippedScripts(DIST, builtIndexHtml);
     expect(scripts.size, "no first-party script is reachable from the built page").toBeGreaterThan(0);
 
     const measured = [...scripts].sort().map((url) => {

@@ -8,6 +8,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { PANELS } from "./panels";
+import PanelSlot from "./panels/PanelSlot";
 import { REPLICA_NAV, stopById } from "../tour/stops";
 import type { StopId, Workspace } from "../tour/types";
 
@@ -44,7 +45,6 @@ interface ReplicaWindowProps {
 
 export default function ReplicaWindow({ stopId, workspace, onSelectStop }: ReplicaWindowProps) {
   const stop = stopById(stopId);
-  const Panel = PANELS[stop.panel];
 
   return (
     <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--canvas)] text-left">
@@ -88,7 +88,15 @@ export default function ReplicaWindow({ stopId, workspace, onSelectStop }: Repli
         </nav>
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <Panel workspace={workspace} onSelectStop={onSelectStop} />
+          {/* Keyed by panel: switching stops starts a fresh pending/failure state,
+              so one panel's failed chunk is never reported for another. */}
+          <PanelSlot
+            key={stop.panel}
+            label={stop.label}
+            source={PANELS[stop.panel]}
+            workspace={workspace}
+            onSelectStop={onSelectStop}
+          />
         </div>
       </div>
     </div>
