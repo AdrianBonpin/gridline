@@ -1,0 +1,58 @@
+---
+/**
+ * One step of the feature timeline.
+ *
+ * The panel is the Guided Tour's own component, server-rendered at build time —
+ * not a screenshot and not a second implementation. It is marked `inert` and
+ * `aria-hidden`: the page's interactive replica is the hero's tour, and a static
+ * copy must not put a second set of dead controls in the tab order. The step's
+ * heading and caption are the content; the panel illustrates it.
+ *
+ * Both the heading and the caption are above the panel so a pinned stage shows
+ * them together, and the whole thing is a `<figure>` with its caption in a
+ * `<figcaption>`, so the relationship between the two is in the markup.
+ */
+import type { TimelineStep } from "../../data/timeline";
+import { staticPanelOf } from "../timeline/staticPanels";
+import { staticOnSelectStop, staticWorkspace } from "../timeline/staticWorkspace";
+
+export interface Props {
+  step: TimelineStep;
+  index: number;
+  total: number;
+}
+
+const { step, index, total } = Astro.props;
+const Panel = staticPanelOf(step.panel);
+const workspace = staticWorkspace(step.scene);
+---
+
+<li class="timeline-step" data-timeline-step={step.id}>
+  <div class="timeline-stage flex flex-col justify-center py-16 md:py-20">
+    <div class="mx-auto w-full max-w-7xl px-6">
+      <figure class="m-0">
+        <figcaption>
+          <p class="font-mono text-xs uppercase tracking-label text-[var(--accent)]">
+            Step {index + 1} of {total} · {step.label}
+          </p>
+          <h3 class="mt-3 font-serif text-xl leading-display md:text-4xl">{step.title}</h3>
+          <p class="mt-3 max-w-measure text-base leading-relaxed text-[var(--text-muted)]">
+            {step.caption}
+          </p>
+        </figcaption>
+
+        <div
+          class="mt-8 flex flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--canvas)] p-1"
+          inert
+          aria-hidden="true"
+        >
+          <Panel
+            workspace={workspace}
+            onSelectStop={staticOnSelectStop}
+            replicaId={`timeline-${step.id}`}
+          />
+        </div>
+      </figure>
+    </div>
+  </div>
+</li>

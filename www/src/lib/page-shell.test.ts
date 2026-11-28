@@ -56,12 +56,10 @@ const readPage = (file: string) => readFileSync(join(DIST, file), "utf8");
 
 /**
  * The approved page shape, in order (spec → Implementation Decisions → Page
- * shape), minus the sections later tickets create: the guided tour inside the
- * hero, the pinned feature timeline (14). A section that is not built yet
- * cannot be asserted, so this is compared as an ordered subsequence — but every
- * section that *is* served has to appear exactly once and in this order.
+ * shape): the guided tour inside the hero, then the pinned feature timeline.
+ * Every section that is served has to appear exactly once and in this order.
  */
-const APPROVED_SECTION_ORDER = ["hero", "download", "features", "oss", "faq"] as const;
+const APPROVED_SECTION_ORDER = ["hero", "download", "features", "timeline", "oss", "faq"] as const;
 
 /**
  * The internal destinations the navigation and the footer may offer. Everything

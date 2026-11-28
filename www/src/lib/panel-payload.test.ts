@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DEFERRED_PANEL_IDS, EAGER_PANEL_IDS, PANELS } from "../components/hero/panels";
 import { TOUR_STOPS } from "../components/tour/stops";
+import { TIMELINE_STEPS } from "../data/timeline";
 import type { PanelId } from "../components/tour/types";
 import { chunkGraph, emittedChunks, readChunk, shippedScripts } from "./servedScripts";
 
@@ -72,16 +73,15 @@ const budgetFor = (id: PanelId): number =>
   id === "visualizer" ? VISUALIZER_PANEL_BUDGET_BYTES : LAZY_PANEL_BUDGET_BYTES;
 
 /**
- * What the page's budget must have left over. The page is not a finished thing:
- * the pinned timeline still lands on top of it, and a payload that fits by 300
- * bytes only fits until the next commit. A change that eats this reserve has to
- * say so here.
+ * What the page's budget must have left over. The page is not a finished thing,
+ * and a payload that fits by 300 bytes only fits until the next commit. A change
+ * that eats this reserve has to say so here.
  *
- * Re-baselined from 4 KB to 2,500 B with the visualizer's amendment: the tour's
- * panels now all exist (the last of them, objects/tools, is in the same release)
- * and the timeline's own script is the remaining claimant. The measured reserve is
- * ~3.7 KB, so 2,500 B is the part that is committed to ticket 14 and the rest is
- * slack.
+ * Re-baselined from 4 KB to 2,500 B with the visualizer's amendment. The pinned
+ * timeline (ticket 14) has since landed: its panels are server-rendered static
+ * markup, and its only JavaScript is the small pinning block in `landing.js`.
+ * The measured reserve is ~3.5 KB under the worse engine (88,658 B Bun on the
+ * page's initial graph), so 2,500 B is the part that stays committed.
  */
 const REQUIRED_HEADROOM_BYTES = 2500;
 
@@ -191,7 +191,14 @@ describe.skipIf(!built && !required)("only the first painted stop's panel is in 
     }
   });
 
-  it("serves the first panel's markup, no other panel's, and no loading placeholder", () => {
+  it("serves the first panel's markup and the timeline's, with no loading placeholder", () => {
+    // The timeline's steps are *static markup*, not deferred chunks: a step's
+    // panel is rendered once at build time (components/timeline/staticPanels.ts)
+    // and costs no browser JavaScript. So a panel the timeline shows is expected
+    // in the served HTML — what must stay true is that its module is not in the
+    // initial script graph, which the assertions below measure on the build.
+    const servedByTimeline = new Set(TIMELINE_STEPS.map((step) => step.panel));
+
     for (const id of EAGER_PANEL_IDS) {
       expect(
         servedIndex,
@@ -199,6 +206,13 @@ describe.skipIf(!built && !required)("only the first painted stop's panel is in 
       ).toContain(markerOf(id));
     }
     for (const id of DEFERRED_PANEL_IDS) {
+      if (servedByTimeline.has(id)) {
+        expect(
+          servedIndex,
+          `the timeline's "${id}" step is not in the served HTML, so the step has no panel until a script runs`,
+        ).toContain(markerOf(id));
+        continue;
+      }
       expect(
         servedIndex.includes(markerOf(id)),
         `the served HTML already contains the "${id}" panel, so a visitor downloads and parses a ` +

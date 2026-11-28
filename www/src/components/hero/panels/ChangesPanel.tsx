@@ -22,10 +22,14 @@ import type { PanelProps } from "../../tour/types";
  * dropped back at the top of the document.
  */
 
-export default function ChangesPanel({ workspace, onSelectStop }: PanelProps) {
+export default function ChangesPanel({ workspace, onSelectStop, replicaId }: PanelProps) {
   const { changes, lastCommit } = workspace;
   const noun = changes.length === 1 ? "change" : "changes";
   const queue = useRef<HTMLElement>(null);
+  // The tour has one queue on the page, so its id is the one the tab bar names.
+  // A served timeline shows another replica alongside it, which would duplicate
+  // that id, so each replica that is not the tour's own prefixes its region.
+  const queueId = replicaId ? `${replicaId}-changes-queue` : "changes-queue";
 
   useEffect(() => {
     queue.current?.focus();
@@ -34,7 +38,7 @@ export default function ChangesPanel({ workspace, onSelectStop }: PanelProps) {
   return (
     <section
       ref={queue}
-      id="changes-queue"
+      id={queueId}
       tabIndex={-1}
       role="region"
       aria-label="Changes panel"
@@ -45,6 +49,7 @@ export default function ChangesPanel({ workspace, onSelectStop }: PanelProps) {
         activeTabId={workspace.activeTabId}
         changes={changes.length}
         changesOpen
+        changesQueueId={queueId}
         onSelect={workspace.selectTab}
         onClose={workspace.closeTab}
         onNewQuery={workspace.openQuery}

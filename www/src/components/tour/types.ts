@@ -152,6 +152,15 @@ export interface Workspace {
 export interface PanelProps {
   workspace: Workspace;
   onSelectStop(id: StopId): void;
+  /**
+   * Distinguishes this replica from another on the same page.
+   *
+   * A tour has one replica at a time, but the served timeline shows several at
+   * once. Controls that name a region by id (`changes-queue`) must not collide,
+   * so a second replica prefixes its ids with this value. The interactive tour
+   * passes nothing and keeps the original ids.
+   */
+  replicaId?: string;
 }
 
 /**

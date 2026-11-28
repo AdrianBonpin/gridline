@@ -16,14 +16,15 @@
  *    `data/product.json` — the same source as the layout's default description
  *    and the social preview image.
  *
- * The pinned feature timeline (ticket 14) is inserted between the feature
- * section and the open-source block; adding it is an import and a tag here, not
- * an edit to any other section.
+ * The pinned feature timeline (ticket 14) sits between the feature section and
+ * the open-source block, and is one import and one tag here like every other
+ * section.
  */
 import Layout from "../layouts/Layout.astro";
 import HeroSection from "../components/sections/HeroSection.astro";
 import BuildOfferSection from "../components/sections/BuildOfferSection.astro";
 import FeatureSection from "../components/sections/FeatureSection.astro";
+import TimelineSection from "../components/sections/TimelineSection.astro";
 import OpenSourceSection from "../components/sections/OpenSourceSection.astro";
 import FaqSection from "../components/sections/FaqSection.astro";
 import { faqServedItems } from "../data/faq";
@@ -86,6 +87,7 @@ const jsonLd = [
   <HeroSection version={version} />
   <BuildOfferSection version={version} />
   <FeatureSection />
+  <TimelineSection />
   <OpenSourceSection />
   <FaqSection />
 </Layout>
