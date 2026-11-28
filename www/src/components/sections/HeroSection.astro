@@ -1,15 +1,19 @@
 ---
 /**
  * The hero: what Gridline is, in one screen, and the demonstration that follows
- * it (a Demo Replica on desktop, the compact form on mobile).
+ * it.
  *
- * Ticket 09 turns the replica into the Guided Tour, so the panel it renders is
- * the one piece of this section that is expected to change; the promise above it
- * — the headline, the one-line claim, the way in — is the page's voice.
+ * The demonstration is the Guided Tour (ticket 09): one Demo Replica, shown at
+ * every width, with the stop picker, the caption of the current stop and the
+ * scripted next step below it. There is deliberately no second, mobile-only
+ * copy of it — a breakpoint that swaps the island for a screenshot is how the
+ * old hero shipped 43 KB of island markup to a viewport that would never
+ * hydrate it. The replica's own layout is compact on a narrow screen instead.
+ *
+ * The promise above it — the headline, the one-line claim, the way in — is the
+ * page's voice and belongs to the page shell, not to this ticket.
  */
-import { Image } from "astro:assets";
-import HeroDbViewer from "../hero/HeroDbViewer";
-import queryEditor from "../../assets/screenshots/query-editor.png";
+import TourIsland from "../tour/TourIsland";
 
 export interface Props {
   /** The site's release-version statement, passed in by the page. */
@@ -40,21 +44,7 @@ const { version } = Astro.props;
     </div>
 
     <div class="hero-screenshot mt-14 md:mt-20 mx-auto max-w-6xl">
-      <div class="hidden md:block aspect-[16/9]">
-        <HeroDbViewer client:visible />
-      </div>
-      <div class="md:hidden">
-        <Image
-          src={queryEditor}
-          alt="Gridline query editor and data grid"
-          widths={[640, 1024, 1600]}
-          sizes="(max-width: 1024px) 100vw, 1024px"
-          formats={["webp", "avif"]}
-          loading="eager"
-          fetchpriority="high"
-          class="w-full h-auto"
-        />
-      </div>
+      <TourIsland client:visible />
     </div>
 
     <p class="mt-8 text-xs md:text-sm text-[var(--text-muted)] font-mono">

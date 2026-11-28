@@ -1,5 +1,17 @@
-// Hardcoded sample data for the interactive DB viewer hero mockup.
-// No real database — just realistic-looking rows so the grid feels alive.
+/**
+ * The Demo Replica's content: the demo database, the queries it can answer, the
+ * saved connections, and the non-table objects.
+ *
+ * Everything here is invented sample data that matches the application's own
+ * demo database (`desktop/` seeds the same tables). There are no captured pixels
+ * and no real user data anywhere in this file, which is the point: the replica
+ * cannot leak a machine's paths because it was never a screenshot.
+ *
+ * The query catalogue is deliberately a *list of answerable statements* rather
+ * than a SQL engine. `resolveDemoQuery` matches a normalised statement against
+ * this list and otherwise says the demo cannot answer it — the replica never
+ * invents a result for a query it did not understand.
+ */
 
 export interface DemoColumn {
   name: string;
@@ -17,48 +29,47 @@ export interface DemoTable {
   rows: unknown[][];
 }
 
+/** The demo's `users` rows, shared by the table view and the query catalogue. */
+const USER_COLUMNS: DemoColumn[] = [
+  { name: "id", data_type: "int4", is_pk: true },
+  { name: "name", data_type: "text" },
+  { name: "email", data_type: "text" },
+  { name: "role", data_type: "text" },
+  { name: "created_at", data_type: "timestamptz" },
+  { name: "metadata", data_type: "jsonb" },
+];
+
+const USER_ROWS: unknown[][] = [
+  [1, "Ada Lovelace", "ada@example.com", "admin", "2024-01-15 09:30:00+00", { active: true, plan: "pro" }],
+  [2, "Grace Hopper", "grace@example.com", "editor", "2024-02-03 14:12:00+00", { active: true, plan: "free" }],
+  [3, "Alan Turing", "alan@example.com", "viewer", "2024-03-22 08:45:00+00", { active: false, plan: "free" }],
+  [4, "Katherine Johnson", "katherine@example.com", "editor", "2024-04-10 18:20:00+00", { active: true, plan: "pro" }],
+  [5, "Margaret Hamilton", "margaret@example.com", "admin", "2024-05-01 11:05:00+00", { active: true, plan: "enterprise" }],
+  [6, "Tim Berners-Lee", "tim@example.com", "viewer", "2024-06-19 16:40:00+00", { active: true, plan: "free" }],
+  [7, "Barbara Liskov", "barbara@example.com", "editor", "2024-07-07 10:15:00+00", { active: false, plan: "pro" }],
+  [8, "Donald Knuth", "donald@example.com", "viewer", "2024-08-25 13:55:00+00", { active: true, plan: "free" }],
+];
+
+const ORDER_COLUMNS: DemoColumn[] = [
+  { name: "id", data_type: "int4", is_pk: true },
+  { name: "user_id", data_type: "int4", is_fk: true, fk_ref: ["users", "id"] },
+  { name: "total", data_type: "numeric" },
+  { name: "status", data_type: "text" },
+  { name: "created_at", data_type: "timestamptz" },
+];
+
+const ORDER_ROWS: unknown[][] = [
+  [1, 1, 129.99, "completed", "2024-05-12 10:00:00+00"],
+  [2, 2, 45.5, "pending", "2024-06-01 09:30:00+00"],
+  [3, 1, 89.0, "shipped", "2024-06-15 14:20:00+00"],
+  [4, 4, 250.0, "completed", "2024-07-02 11:45:00+00"],
+  [5, 6, 19.99, "cancelled", "2024-07-20 08:10:00+00"],
+  [6, 2, 320.75, "completed", "2024-08-08 17:05:00+00"],
+];
+
 export const demoTables: DemoTable[] = [
-  {
-    name: "users",
-    table_type: "TABLE",
-    columns: [
-      { name: "id", data_type: "int4", is_pk: true },
-      { name: "name", data_type: "text" },
-      { name: "email", data_type: "text" },
-      { name: "role", data_type: "text" },
-      { name: "created_at", data_type: "timestamptz" },
-      { name: "metadata", data_type: "jsonb" },
-    ],
-    rows: [
-      [1, "Ada Lovelace", "ada@example.com", "admin", "2024-01-15 09:30:00+00", { active: true, plan: "pro" }],
-      [2, "Grace Hopper", "grace@example.com", "editor", "2024-02-03 14:12:00+00", { active: true, plan: "free" }],
-      [3, "Alan Turing", "alan@example.com", "viewer", "2024-03-22 08:45:00+00", { active: false, plan: "free" }],
-      [4, "Katherine Johnson", "katherine@example.com", "editor", "2024-04-10 18:20:00+00", { active: true, plan: "pro" }],
-      [5, "Margaret Hamilton", "margaret@example.com", "admin", "2024-05-01 11:05:00+00", { active: true, plan: "enterprise" }],
-      [6, "Tim Berners-Lee", "tim@example.com", "viewer", "2024-06-19 16:40:00+00", { active: true, plan: "free" }],
-      [7, "Barbara Liskov", "barbara@example.com", "editor", "2024-07-07 10:15:00+00", { active: false, plan: "pro" }],
-      [8, "Donald Knuth", "donald@example.com", "viewer", "2024-08-25 13:55:00+00", { active: true, plan: "free" }],
-    ],
-  },
-  {
-    name: "orders",
-    table_type: "TABLE",
-    columns: [
-      { name: "id", data_type: "int4", is_pk: true },
-      { name: "user_id", data_type: "int4", is_fk: true, fk_ref: ["users", "id"] },
-      { name: "total", data_type: "numeric" },
-      { name: "status", data_type: "text" },
-      { name: "created_at", data_type: "timestamptz" },
-    ],
-    rows: [
-      [1, 1, 129.99, "completed", "2024-05-12 10:00:00+00"],
-      [2, 2, 45.5, "pending", "2024-06-01 09:30:00+00"],
-      [3, 1, 89.0, "shipped", "2024-06-15 14:20:00+00"],
-      [4, 4, 250.0, "completed", "2024-07-02 11:45:00+00"],
-      [5, 6, 19.99, "cancelled", "2024-07-20 08:10:00+00"],
-      [6, 2, 320.75, "completed", "2024-08-08 17:05:00+00"],
-    ],
-  },
+  { name: "users", table_type: "TABLE", columns: USER_COLUMNS, rows: USER_ROWS },
+  { name: "orders", table_type: "TABLE", columns: ORDER_COLUMNS, rows: ORDER_ROWS },
   {
     name: "products",
     table_type: "TABLE",
@@ -124,30 +135,18 @@ export const demoTables: DemoTable[] = [
   },
 ];
 
-// Canned result shown when the user hits "Run Query" in the mockup.
-export const cannedQueryResult: { columns: DemoColumn[]; rows: unknown[][] } = {
-  columns: [
-    { name: "id", data_type: "int4", is_pk: true },
-    { name: "name", data_type: "text" },
-    { name: "email", data_type: "text" },
-    { name: "role", data_type: "text" },
-    { name: "created_at", data_type: "timestamptz" },
-  ],
-  rows: [
-    [1, "Ada Lovelace", "ada@example.com", "admin", "2024-01-15 09:30:00+00"],
-    [2, "Grace Hopper", "grace@example.com", "editor", "2024-02-03 14:12:00+00"],
-    [3, "Alan Turing", "alan@example.com", "viewer", "2024-03-22 08:45:00+00"],
-    [4, "Katherine Johnson", "katherine@example.com", "editor", "2024-04-10 18:20:00+00"],
-    [5, "Margaret Hamilton", "margaret@example.com", "admin", "2024-05-01 11:05:00+00"],
-  ],
-};
+export function tableByName(name: string): DemoTable {
+  const table = demoTables.find((candidate) => candidate.name === name);
+  if (!table) throw new Error(`the demo database has no table named "${name}"`);
+  return table;
+}
 
-export const defaultQuery = `SELECT id, name, email, role, created_at
-FROM users
-ORDER BY created_at DESC
-LIMIT 5;`;
+/** Tables a visitor can edit: a view has no row identity to write back to. */
+export function isEditableTable(name: string): boolean {
+  return tableByName(name).table_type === "TABLE";
+}
 
-export function abbreviateType(t: string): string {
+export function abbreviateType(type: string): string {
   const map: Record<string, string> = {
     int4: "int4",
     int8: "int8",
@@ -156,28 +155,225 @@ export function abbreviateType(t: string): string {
     timestamptz: "ts",
     jsonb: "jsonb",
   };
-  return map[t] ?? t;
+  return map[type] ?? type;
 }
 
-// ─── Queries history (Queries view) ─────────────────────
+// ─── the queries the demo can answer ────────────────────
 
 export interface DemoQuery {
   sql: string;
+  /** The latency the replica reports, as the application would. */
   ms: number;
-  rows: number;
   favorite?: boolean;
+  result: { columns: DemoColumn[]; rows: unknown[][] };
 }
 
+const usersById = new Map(USER_ROWS.map((row) => [String(row[0]), row]));
+
+/** Computed from the demo rows, so a query's answer cannot disagree with its table. */
+const adminUsers = USER_ROWS.filter((row) => row[3] === "admin");
+const productsByPrice = [...tableByName("products").rows].sort(
+  (left, right) => Number(right[2]) - Number(left[2]),
+);
+const orderStatuses = (() => {
+  const counts = new Map<string, number>();
+  for (const row of ORDER_ROWS) counts.set(String(row[3]), (counts.get(String(row[3])) ?? 0) + 1);
+  return [...counts.entries()].map(([status, count]) => [status, count]);
+})();
+const orderTotals = ORDER_ROWS.map((row) => [usersById.get(String(row[1]))?.[1] ?? null, row[2]]);
+const auditByDate = [...tableByName("audit_log").rows].sort((left, right) =>
+  String(right[3]).localeCompare(String(left[3])),
+);
+
 export const demoQueries: DemoQuery[] = [
-  { sql: "SELECT * FROM users WHERE role = 'admin';", ms: 12, rows: 2, favorite: true },
-  { sql: "SELECT id, name, price FROM products ORDER BY price DESC;", ms: 8, rows: 6 },
-  { sql: "SELECT status, COUNT(*) FROM orders GROUP BY status;", ms: 15, rows: 4 },
-  { sql: "SELECT u.name, o.total FROM users u JOIN orders o ON o.user_id = u.id;", ms: 21, rows: 6 },
-  { sql: "SELECT * FROM audit_log ORDER BY created_at DESC LIMIT 10;", ms: 9, rows: 4, favorite: true },
-  { sql: "VACUUM ANALYZE;", ms: 340, rows: 0 },
+  {
+    sql: "SELECT * FROM users WHERE role = 'admin';",
+    ms: 12,
+    favorite: true,
+    result: { columns: USER_COLUMNS, rows: adminUsers },
+  },
+  {
+    sql: "SELECT id, name, price FROM products ORDER BY price DESC;",
+    ms: 8,
+    result: {
+      columns: [
+        { name: "id", data_type: "int4", is_pk: true },
+        { name: "name", data_type: "text" },
+        { name: "price", data_type: "numeric" },
+      ],
+      rows: productsByPrice.map((row) => [row[0], row[1], row[2]]),
+    },
+  },
+  {
+    sql: "SELECT status, COUNT(*) FROM orders GROUP BY status;",
+    ms: 15,
+    result: {
+      columns: [
+        { name: "status", data_type: "text" },
+        { name: "count", data_type: "int8" },
+      ],
+      rows: orderStatuses,
+    },
+  },
+  {
+    sql: "SELECT u.name, o.total FROM users u JOIN orders o ON o.user_id = u.id;",
+    ms: 21,
+    result: {
+      columns: [
+        { name: "name", data_type: "text" },
+        { name: "total", data_type: "numeric" },
+      ],
+      rows: orderTotals,
+    },
+  },
+  {
+    sql: "SELECT * FROM audit_log ORDER BY created_at DESC LIMIT 10;",
+    ms: 9,
+    favorite: true,
+    result: { columns: tableByName("audit_log").columns, rows: auditByDate },
+  },
 ];
 
-// ─── Objects (Objects view) ─────────────────────────────
+export const defaultQuery = demoQueries[0].sql;
+
+export type DemoQueryOutcome =
+  | { kind: "rows"; columns: DemoColumn[]; rows: unknown[][] }
+  | { kind: "unsupported"; sql: string; supported: string[] };
+
+/** Normalise a statement for comparison: case, comments, whitespace and the trailing `;`. */
+function normaliseSql(sql: string): string {
+  return sql
+    .replace(/--[^\n]*/g, " ")
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/;\s*$/, "")
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * The answer this demo can give for a statement, or an honest refusal.
+ *
+ * A statement that is not one of the demo's own queries is *not* run against
+ * anything: the replica has no SQL engine and will not pretend it has one.
+ */
+export function resolveDemoQuery(sql: string): DemoQueryOutcome {
+  const wanted = normaliseSql(sql);
+  const known = demoQueries.find((query) => normaliseSql(query.sql) === wanted);
+  if (known) return { kind: "rows", columns: known.result.columns, rows: known.result.rows };
+  return {
+    kind: "unsupported",
+    sql: sql.trim(),
+    supported: demoQueries.map((query) => query.sql),
+  };
+}
+
+// ─── Home: saved connections ────────────────────────────
+
+export type DemoDbType = "postgresql" | "mysql" | "sqlite";
+
+export interface DemoConnection {
+  id: string;
+  name: string;
+  db_type: DemoDbType;
+  host: string;
+  database: string;
+  environment: "Production" | "Staging" | "Development";
+  /** `null` is the unfiled root of the connection tree. */
+  folder: string | null;
+  favorite: boolean;
+  tags: string[];
+}
+
+export const demoFolders = ["Work", "Personal", "Client"] as const;
+
+export const demoConnections: DemoConnection[] = [
+  {
+    id: "shop-prod",
+    name: "shop production",
+    db_type: "postgresql",
+    host: "db.shop.example.com",
+    database: "shop",
+    environment: "Production",
+    folder: "Work",
+    favorite: true,
+    tags: ["shop", "primary"],
+  },
+  {
+    id: "shop-staging",
+    name: "shop staging",
+    db_type: "postgresql",
+    host: "staging.shop.example.com",
+    database: "shop",
+    environment: "Staging",
+    folder: "Work",
+    favorite: false,
+    tags: ["shop"],
+  },
+  {
+    id: "analytics",
+    name: "analytics",
+    db_type: "postgresql",
+    host: "analytics.example.com",
+    database: "warehouse",
+    environment: "Production",
+    folder: "Work",
+    favorite: true,
+    tags: ["reports"],
+  },
+  {
+    id: "blog",
+    name: "blog",
+    db_type: "mysql",
+    host: "blog.example.com",
+    database: "blog",
+    environment: "Production",
+    folder: "Client",
+    favorite: false,
+    tags: ["mysql"],
+  },
+  {
+    id: "scratch",
+    name: "scratch",
+    db_type: "postgresql",
+    host: "127.0.0.1",
+    database: "scratch",
+    environment: "Development",
+    folder: "Personal",
+    favorite: false,
+    tags: [],
+  },
+  {
+    id: "local-demo",
+    name: "local demo",
+    db_type: "sqlite",
+    host: "gridline-demo.sqlite",
+    database: "demo",
+    environment: "Development",
+    folder: "Personal",
+    favorite: true,
+    tags: ["demo"],
+  },
+  {
+    id: "playground",
+    name: "playground",
+    db_type: "postgresql",
+    host: "127.0.0.1",
+    database: "playground",
+    environment: "Development",
+    folder: null,
+    favorite: false,
+    tags: [],
+  },
+];
+
+export const dbTypeLabels: Record<DemoDbType, string> = {
+  postgresql: "PostgreSQL",
+  mysql: "MySQL",
+  sqlite: "SQLite",
+};
+
+// ─── Objects ────────────────────────────────────────────
 
 export interface DemoObjectItem {
   name: string;
@@ -189,6 +385,22 @@ export interface DemoObjectItem {
 }
 
 export type ObjectType = "functions" | "triggers" | "sequences" | "enums" | "extensions";
+
+export const objectTypes: ObjectType[] = [
+  "functions",
+  "triggers",
+  "sequences",
+  "enums",
+  "extensions",
+];
+
+export const objectTypeLabels: Record<ObjectType, string> = {
+  functions: "Functions",
+  triggers: "Triggers",
+  sequences: "Sequences",
+  enums: "Enums",
+  extensions: "Extensions",
+};
 
 export const demoObjects: Record<ObjectType, DemoObjectItem[]> = {
   functions: [
@@ -254,22 +466,32 @@ EXECUTE FUNCTION set_updated_at();`,
     },
   ],
   sequences: [
-    { name: "users_id_seq", schema: "public", signature: "users.id", detail: [
-      { label: "Current value", value: "8", mono: true, accent: true },
-      { label: "Increment", value: "1", mono: true },
-      { label: "Start", value: "1", mono: true },
-      { label: "Min", value: "1", mono: true },
-      { label: "Max", value: "9223372036854775807", mono: true },
-      { label: "Cycle", value: "No" },
-    ] },
-    { name: "orders_id_seq", schema: "public", signature: "orders.id", detail: [
-      { label: "Current value", value: "6", mono: true, accent: true },
-      { label: "Increment", value: "1", mono: true },
-      { label: "Start", value: "1", mono: true },
-      { label: "Min", value: "1", mono: true },
-      { label: "Max", value: "9223372036854775807", mono: true },
-      { label: "Cycle", value: "No" },
-    ] },
+    {
+      name: "users_id_seq",
+      schema: "public",
+      signature: "users.id",
+      detail: [
+        { label: "Current value", value: "8", mono: true, accent: true },
+        { label: "Increment", value: "1", mono: true },
+        { label: "Start", value: "1", mono: true },
+        { label: "Min", value: "1", mono: true },
+        { label: "Max", value: "9223372036854775807", mono: true },
+        { label: "Cycle", value: "No" },
+      ],
+    },
+    {
+      name: "orders_id_seq",
+      schema: "public",
+      signature: "orders.id",
+      detail: [
+        { label: "Current value", value: "6", mono: true, accent: true },
+        { label: "Increment", value: "1", mono: true },
+        { label: "Start", value: "1", mono: true },
+        { label: "Min", value: "1", mono: true },
+        { label: "Max", value: "9223372036854775807", mono: true },
+        { label: "Cycle", value: "No" },
+      ],
+    },
   ],
   enums: [
     {
@@ -280,23 +502,25 @@ EXECUTE FUNCTION set_updated_at();`,
     },
   ],
   extensions: [
-    { name: "pgcrypto", schema: "public", signature: "1.3", detail: [
-      { label: "Version", value: "1.3", mono: true, accent: true },
-      { label: "Schema", value: "public", mono: true },
-      { label: "Comment", value: "cryptographic functions" },
-    ] },
-    { name: "pg_stat_statements", schema: "public", signature: "1.10", detail: [
-      { label: "Version", value: "1.10", mono: true, accent: true },
-      { label: "Schema", value: "public", mono: true },
-      { label: "Comment", value: "track execution statistics of all SQL statements" },
-    ] },
+    {
+      name: "pgcrypto",
+      schema: "public",
+      signature: "1.3",
+      detail: [
+        { label: "Version", value: "1.3", mono: true, accent: true },
+        { label: "Schema", value: "public", mono: true },
+        { label: "Comment", value: "cryptographic functions" },
+      ],
+    },
+    {
+      name: "pg_stat_statements",
+      schema: "public",
+      signature: "1.10",
+      detail: [
+        { label: "Version", value: "1.10", mono: true, accent: true },
+        { label: "Schema", value: "public", mono: true },
+        { label: "Comment", value: "track execution statistics of all SQL statements" },
+      ],
+    },
   ],
-};
-
-export const objectTypeLabels: Record<ObjectType, string> = {
-  functions: "Functions",
-  triggers: "Triggers",
-  sequences: "Sequences",
-  enums: "Enums",
-  extensions: "Extensions",
 };

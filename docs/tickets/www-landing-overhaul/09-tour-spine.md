@@ -18,20 +18,20 @@ panel-specific tickets judge.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/170
 **Tracker state:** in_progress
-**Status:** in_progress
+**Status:** done
 
-- [ ] Every stop can be reached and renders its own panel with its caption; the scripted next stop is
+- [x] Every stop can be reached and renders its own panel with its caption; the scripted next stop is
       visible at each moment.
-- [ ] Clicking inside the current stop works: tabs open and close, the tree expands, the view
+- [x] Clicking inside the current stop works: tabs open and close, the tree expands, the view
       switches, and the visitor is never forced to follow the script.
-- [ ] Each panel lives in its own module, so a later ticket can change one panel without editing
+- [x] Each panel lives in its own module, so a later ticket can change one panel without editing
       another.
-- [ ] The stop list is data: adding, removing or reordering a stop is an edit to that data, not a
+- [x] The stop list is data: adding, removing or reordering a stop is an edit to that data, not a
       change to the tour's layout.
-- [ ] Row selection, active cell and tab state belong to the tab they were made in and do not leak
+- [x] Row selection, active cell and tab state belong to the tab they were made in and do not leak
       when the visitor switches tabs.
-- [ ] On a narrow viewport the tour is usable in a compact layout, and no server-rendered island markup
+- [x] On a narrow viewport the tour is usable in a compact layout, and no server-rendered island markup
       is shipped to a viewport where it will never hydrate.
-- [ ] Controls that cannot behave within the replica are removed rather than rendered inert, and no
+- [x] Controls that cannot behave within the replica are removed rather than rendered inert, and no
       rendered control lacks a handler.
-- [ ] The hero's first-paint content is present with scripts blocked, per the visibility rule.
+- [x] The hero's first-paint content is present with scripts blocked, per the visibility rule.

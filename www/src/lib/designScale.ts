@@ -1356,11 +1356,17 @@ export function findOffScaleValues(scale: DeclaredScale, usages: ValueUsage[]): 
 
 /** Turn a glob (`**`, `*`) into a matcher for `www/`-relative paths. */
 export function matchesGlob(path: string, glob: string): boolean {
+  // The placeholders matter: `**` is replaced by `.*` and a single `*` by
+  // `[^/]*`, so expanding `**` first would have its own `*` expanded again
+  // (`src/a/**` became `src/a/.[^/]*`, which matches only one level and quietly
+  // exempted nothing nested). Each wildcard is parked under a scanner no other
+  // rule matches, then restored last.
   const pattern = glob
     .replace(/[.+^${}()|\\]/g, "\\$&")
     .replace(/\*\*\//g, "\u0000")
-    .replace(/\*\*/g, ".*")
+    .replace(/\*\*/g, "\u0001")
     .replace(/\*/g, "[^/]*")
+    .replace(/\u0001/g, ".*")
     .replace(/\u0000/g, "(?:.*/)?");
   return new RegExp(`^${pattern}$`).test(path);
 }
