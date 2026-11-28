@@ -3,21 +3,28 @@ import type { WorkspaceTab } from "../../tour/types";
 
 /**
  * The replica's tab bar: opened tables and query tabs, the way to open a new
- * query, and the way into the changes queue.
+ * query, and the way in and out of the changes queue.
  *
  * Every tab carries its own selection, active cell and sort (see `TabView`), so
  * clicking between two tabs never shows one tab's selection inside the other.
  * The queue control is here rather than in the rail because that is where the
- * application puts it.
+ * application puts it: it is the workspace's own control, it reports whether the
+ * queue is open (`aria-expanded`, and the `changes-queue` region it controls),
+ * and it is a plain button, so it is in the tab order and Enter/Space work.
+ * The panel that shows the queue renders this same bar with `changesOpen`, which
+ * is what makes the same control close the queue it opened.
  */
 
 interface TabBarProps {
   tabs: WorkspaceTab[];
   activeTabId: string;
   changes: number;
+  /** Whether the changes queue this control toggles is on screen. */
+  changesOpen?: boolean;
   onSelect(tabId: string): void;
   onClose(tabId: string): void;
   onNewQuery(): void;
+  /** Open the queue when it is closed, close it when it is open. */
   onOpenChanges(): void;
 }
 
@@ -25,6 +32,7 @@ export default function TabBar({
   tabs,
   activeTabId,
   changes,
+  changesOpen = false,
   onSelect,
   onClose,
   onNewQuery,
@@ -84,7 +92,10 @@ export default function TabBar({
         </button>
         <button
           type="button"
-          aria-label="Open the changes queue"
+          aria-label={changesOpen ? "Close the changes queue" : "Open the changes queue"}
+          aria-expanded={changesOpen}
+          aria-controls="changes-queue"
+          title="Changes"
           onClick={onOpenChanges}
           className={`flex items-center gap-1 rounded px-1.5 py-1 text-[10px] ${
             changes > 0

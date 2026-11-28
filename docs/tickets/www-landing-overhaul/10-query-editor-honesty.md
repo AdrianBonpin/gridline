@@ -15,15 +15,15 @@ shape does not match the query's projection, and a pending state indistinguishab
 one. Misses real SQL semantics, which a replica cannot have.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/172
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] Running the demo's documented query produces its documented result, with columns matching that
+- [x] Running the demo's documented query produces its documented result, with columns matching that
       query's projection.
-- [ ] Running any other statement produces an explicit "not part of this demo" outcome, never a canned
+- [x] Running any other statement produces an explicit "not part of this demo" outcome, never a canned
       result, and never something that looks like a successful destructive statement.
-- [ ] The editor shows the text with code presentation — line structure and visible structure — so it
+- [x] The editor shows the text with code presentation — line structure and visible structure — so it
       reads as the application's editor rather than a form field.
-- [ ] Progress and result states are visually distinguishable, and the run affordance cannot be
+- [x] Progress and result states are visually distinguishable, and the run affordance cannot be
       triggered twice into an inconsistent state.
-- [ ] Nothing about the panel claims to have executed against a real database.
+- [x] Nothing about the panel claims to have executed against a real database.

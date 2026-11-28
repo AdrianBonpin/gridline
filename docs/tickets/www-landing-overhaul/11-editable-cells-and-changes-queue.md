@@ -14,13 +14,13 @@ disagrees with the grid after a revert, a read-only column that accepts an edit,
 affordance with no outcome. Misses real transaction semantics.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/173
-**Tracker state:** blocked
-**Status:** ready
+**Tracker state:** done
+**Status:** done
 
-- [ ] Editing a cell stages a pending change that appears in the changes queue with the previous and
+- [x] Editing a cell stages a pending change that appears in the changes queue with the previous and
       new values distinguishable.
-- [ ] The pending change can be reverted, and after reverting the grid cell and the queue agree.
-- [ ] A commit affordance reports an outcome and clears the committed pending marker.
-- [ ] Editing a primary-key or otherwise read-only column is refused, with the reason visible.
-- [ ] The queue can be opened and closed from the tab bar and is reachable by keyboard.
-- [ ] Editing does not claim to have written to a real database.
+- [x] The pending change can be reverted, and after reverting the grid cell and the queue agree.
+- [x] A commit affordance reports an outcome and clears the committed pending marker.
+- [x] Editing a primary-key or otherwise read-only column is refused, with the reason visible.
+- [x] The queue can be opened and closed from the tab bar and is reachable by keyboard.
+- [x] Editing does not claim to have written to a real database.

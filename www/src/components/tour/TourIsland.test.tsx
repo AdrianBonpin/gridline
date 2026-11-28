@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import TourIsland from "./TourIsland";
+import { waitForPanelToLoad } from "./panelLoad";
 import { REPLICA_NAV, TOUR_STOPS, nextStopOf, previousStopOf, stopById } from "./stops";
 import { demoQueries } from "../hero/demoData";
 import type { TourStop } from "./types";
@@ -23,8 +24,23 @@ afterEach(cleanup);
 
 const tourNav = () => screen.getByRole("navigation", { name: "Guided tour" });
 
-const goToStop = (stop: TourStop) => {
+/**
+ * Switch stops the way a visitor does, and wait for the panel.
+ *
+ * Only the first painted stop's panel is in the island's chunk; every other one
+ * is fetched when its stop is shown (`hero/panels/index.ts`), so the panel is not
+ * in the DOM on the line after the click. Waiting for it is the tour's own
+ * pending state going away — the same thing the visitor waits for.
+ */
+const goToStop = async (stop: TourStop) => {
   fireEvent.click(within(tourNav()).getByRole("button", { name: stop.label }));
+  await waitForPanelToLoad();
+};
+
+/** Press a control that changes the current panel, and wait for that panel. */
+const pressAndSettle = async (element: HTMLElement) => {
+  fireEvent.click(element);
+  await waitForPanelToLoad();
 };
 
 const panelOf = (stop: TourStop) => screen.getByRole("region", { name: `${stop.label} panel` });
@@ -64,9 +80,9 @@ describe("the guided tour is data, and every stop in it is walkable", () => {
   });
 
   for (const [index, stop] of TOUR_STOPS.entries()) {
-    it(`reaches "${stop.label}" and renders its own panel, caption and next stop`, () => {
+    it(`reaches "${stop.label}" and renders its own panel, caption and next stop`, async () => {
       render(<TourIsland />);
-      goToStop(stop);
+      await goToStop(stop);
 
       expect(panelOf(stop)).toBeTruthy();
       expect(screen.getAllByRole("region"), "two panels are rendered at once").toHaveLength(1);
@@ -86,48 +102,48 @@ describe("the guided tour is data, and every stop in it is walkable", () => {
     });
   }
 
-  it("walks forward with the scripted next step and back with Previous", () => {
+  it("walks forward with the scripted next step and back with Previous", async () => {
     render(<TourIsland />);
     const second = stopAt(1);
     const first = stopAt(0);
 
-    fireEvent.click(screen.getByRole("button", { name: `Next: ${second.label}` }));
+    await pressAndSettle(screen.getByRole("button", { name: `Next: ${second.label}` }));
     expect(panelOf(second)).toBeTruthy();
     expect(screen.getByText(`Stop 2 of ${TOUR_STOPS.length}`)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Previous stop" }));
+    await pressAndSettle(screen.getByRole("button", { name: "Previous stop" }));
     expect(panelOf(first)).toBeTruthy();
   });
 
-  it("wraps from the last stop back to the first instead of rendering an inert next", () => {
+  it("wraps from the last stop back to the first instead of rendering an inert next", async () => {
     render(<TourIsland />);
     const last = stopAt(TOUR_STOPS.length - 1);
-    goToStop(last);
+    await goToStop(last);
 
     const next = nextStopOf(last.id);
     expect(next).toBe(stopAt(0));
-    fireEvent.click(screen.getByRole("button", { name: `Next: ${next?.label}` }));
+    await pressAndSettle(screen.getByRole("button", { name: `Next: ${next?.label}` }));
     expect(panelOf(stopAt(0))).toBeTruthy();
   });
 
-  it("is not a slideshow: the replica's own navigation switches the view", () => {
+  it("is not a slideshow: the replica's own navigation switches the view", async () => {
     render(<TourIsland />);
     const rail = screen.getByRole("navigation", { name: "Demo replica navigation" });
 
     expect(REPLICA_NAV.length, "the rail offers no destination").toBeGreaterThan(1);
     for (const id of REPLICA_NAV) {
       const stop = stopById(id);
-      fireEvent.click(within(rail).getByRole("button", { name: stop.label }));
+      await pressAndSettle(within(rail).getByRole("button", { name: stop.label }));
       expect(panelOf(stop)).toBeTruthy();
     }
   });
 });
 
 describe("clicking inside the current stop works", () => {
-  it("opens a table from the tree as a tab and closes it again", () => {
+  it("opens a table from the tree as a tab and closes it again", async () => {
     render(<TourIsland />);
     const explorer = stopAt(1);
-    goToStop(explorer);
+    await goToStop(explorer);
 
     const tree = screen.getByRole("tree", { name: "Demo schema tables" });
     fireEvent.click(within(tree).getByRole("treeitem", { name: "products" }));
@@ -140,9 +156,9 @@ describe("clicking inside the current stop works", () => {
     expect(within(tabs).queryByRole("tab", { name: "products" })).toBeNull();
   });
 
-  it("expands a table in the tree to show its columns", () => {
+  it("expands a table in the tree to show its columns", async () => {
     render(<TourIsland />);
-    goToStop(stopAt(1));
+    await goToStop(stopAt(1));
 
     const tree = screen.getByRole("tree", { name: "Demo schema tables" });
     expect(within(tree).queryByText("created_at")).toBeNull();
@@ -154,9 +170,9 @@ describe("clicking inside the current stop works", () => {
     expect(within(tree).queryByText("created_at")).toBeNull();
   });
 
-  it("sorts a table by a column, and sorts it back", () => {
+  it("sorts a table by a column, and sorts it back", async () => {
     render(<TourIsland />);
-    goToStop(stopAt(1));
+    await goToStop(stopAt(1));
 
     const grid = screen.getByRole("grid", { name: "users data" });
     const firstRowName = () => within(grid).getAllByRole("row")[1].textContent ?? "";
@@ -174,9 +190,9 @@ describe("clicking inside the current stop works", () => {
     expect(firstRowName()).toContain("Ada Lovelace");
   });
 
-  it("switches the object type, so the type control is not a picture of one", () => {
+  it("switches the object type, so the type control is not a picture of one", async () => {
     render(<TourIsland />);
-    goToStop(stopAt(5));
+    await goToStop(stopAt(5));
 
     const panel = panelOf(stopAt(5));
     const type = screen.getByRole("combobox", { name: "Object type" });
@@ -190,32 +206,34 @@ describe("clicking inside the current stop works", () => {
     expect(within(panel).getByRole("button", { name: "user_role" })).toBeTruthy();
   });
 
-  it("runs the query it was given, and says so when the demo cannot answer it", () => {
+  it("runs the query it was given, and says so when the demo cannot answer it", async () => {
     render(<TourIsland />);
-    goToStop(stopAt(2));
+    await goToStop(stopAt(2));
 
     const editor = screen.getByRole("textbox", { name: "SQL query" });
     const run = screen.getByRole("button", { name: "Run query" });
 
     // A query the demo has an answer for: the row count matches the demo data.
+    // The replica answers after a beat, so the result is awaited rather than
+    // assumed to be there on the next line.
     const known = demoQueries[0];
     fireEvent.change(editor, { target: { value: known.sql } });
     fireEvent.click(run);
-    const result = screen.getByRole("grid", { name: "Query result" });
+    const result = await screen.findByRole("grid", { name: "Query result" });
     expect(within(result).getAllByRole("row").length - 1).toBe(known.result.rows.length);
 
     // Anything else is reported as not part of the demo instead of answered.
     fireEvent.change(editor, { target: { value: "SELECT * FROM payroll;" } });
     fireEvent.click(run);
-    expect(screen.getByText(/not part of this demo/i)).toBeTruthy();
+    expect(await screen.findByText(/not part of this demo/i)).toBeTruthy();
     expect(screen.queryByRole("grid", { name: "Query result" })).toBeNull();
   });
 });
 
 describe("state belongs to the tab it was made in", () => {
-  it("keeps row selection and the active cell with their tab", () => {
+  it("keeps row selection and the active cell with their tab", async () => {
     render(<TourIsland />);
-    goToStop(stopAt(1));
+    await goToStop(stopAt(1));
 
     const users = screen.getByRole("grid", { name: "users data" });
     const usersRows = within(users).getAllByRole("row");
@@ -248,9 +266,9 @@ describe("state belongs to the tab it was made in", () => {
 });
 
 describe("an edit is staged, visible in the queue, and applied on commit", () => {
-  it("stages a cell edit, shows it in the changes queue and applies it", () => {
+  it("stages a cell edit, shows it in the changes queue and applies it", async () => {
     render(<TourIsland />);
-    goToStop(stopAt(1));
+    await goToStop(stopAt(1));
 
     const grid = screen.getByRole("grid", { name: "users data" });
     const cell = within(grid)
@@ -267,7 +285,7 @@ describe("an edit is staged, visible in the queue, and applied on commit", () =>
     expect(within(grid).getByText("Ada L.")).toBeTruthy();
 
     // The tab bar says there is something waiting, and the queue shows what.
-    fireEvent.click(screen.getByRole("button", { name: "Open the changes queue" }));
+    await pressAndSettle(screen.getByRole("button", { name: "Open the changes queue" }));
     const panel = panelOf(stopAt(3));
     expect(within(panel).getByText("Ada L.")).toBeTruthy();
     expect(within(panel).getByText("Ada Lovelace")).toBeTruthy();
@@ -276,9 +294,9 @@ describe("an edit is staged, visible in the queue, and applied on commit", () =>
     expect(within(panel).getByText(/applied/i)).toBeTruthy();
   });
 
-  it("reverts a staged edit without applying it", () => {
+  it("reverts a staged edit without applying it", async () => {
     render(<TourIsland />);
-    goToStop(stopAt(1));
+    await goToStop(stopAt(1));
 
     const grid = screen.getByRole("grid", { name: "users data" });
     const cell = within(grid)
@@ -290,7 +308,7 @@ describe("an edit is staged, visible in the queue, and applied on commit", () =>
     });
     fireEvent.keyDown(within(cell as HTMLElement).getByRole("textbox"), { key: "Enter" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Open the changes queue" }));
+    await pressAndSettle(screen.getByRole("button", { name: "Open the changes queue" }));
     const panel = panelOf(stopAt(3));
     fireEvent.click(within(panel).getByRole("button", { name: /revert/i }));
     expect(within(panel).queryByText("Grace H.")).toBeNull();
@@ -354,28 +372,40 @@ function activate(element: HTMLElement): void {
 }
 
 describe("no rendered control is inert", () => {
+  /**
+   * One fresh island per control, so a stop with a grid costs hundreds of
+   * renders. Under the file parallelism of the whole suite that is minutes of
+   * CPU on a small machine, and the default five-second budget is a coin flip
+   * rather than a judgement about the code — the assertion itself is cheap.
+   */
+  const PER_STOP_BUDGET_MS = 30_000;
+
   for (const stop of TOUR_STOPS) {
-    it(`every control the "${stop.label}" stop renders changes what the visitor sees`, () => {
-      const first = render(<TourIsland />);
-      goToStop(stop);
-      const discovered = interactiveControls(first.container).length;
-      expect(discovered, `the ${stop.label} stop renders no control at all`).toBeGreaterThan(0);
-      first.unmount();
+    it(
+      `every control the "${stop.label}" stop renders changes what the visitor sees`,
+      async () => {
+        const first = render(<TourIsland />);
+        await goToStop(stop);
+        const discovered = interactiveControls(first.container).length;
+        expect(discovered, `the ${stop.label} stop renders no control at all`).toBeGreaterThan(0);
+        first.unmount();
 
-      for (let index = 0; index < discovered; index += 1) {
-        const view = render(<TourIsland />);
-        goToStop(stop);
-        const control = interactiveControls(view.container)[index];
-        const before = snapshot(view.container);
+        for (let index = 0; index < discovered; index += 1) {
+          const view = render(<TourIsland />);
+          await goToStop(stop);
+          const control = interactiveControls(view.container)[index];
+          const before = snapshot(view.container);
 
-        expect(() => activate(control), `${describeControl(control)} throws when used`).not.toThrow();
+          expect(() => activate(control), `${describeControl(control)} throws when used`).not.toThrow();
 
-        expect(
-          snapshot(view.container),
-          `${describeControl(control)} in the ${stop.label} stop is rendered but does nothing`,
-        ).not.toBe(before);
-        view.unmount();
-      }
-    });
+          expect(
+            snapshot(view.container),
+            `${describeControl(control)} in the ${stop.label} stop is rendered but does nothing`,
+          ).not.toBe(before);
+          view.unmount();
+        }
+      },
+      PER_STOP_BUDGET_MS,
+    );
   }
 });

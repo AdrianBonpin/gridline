@@ -146,6 +146,27 @@ export function isEditableTable(name: string): boolean {
   return tableByName(name).table_type === "TABLE";
 }
 
+/**
+ * Why a column cannot be edited, or `null` when it can.
+ *
+ * The application's rule, stated once: a row is written back to by its primary
+ * key, so that column is never an edit target. The replica refuses the same
+ * columns — a demo that accepts the edit would teach the opposite of what the
+ * software does.
+ */
+export function columnReadOnlyReason(column: DemoColumn): string | null {
+  return column.is_pk
+    ? `${column.name} is the primary key. Gridline addresses the row by it, so it is never edited.`
+    : null;
+}
+
+/** Why a whole table's grid is read-only, or `null` when it is editable. */
+export function tableReadOnlyReason(name: string): string | null {
+  return isEditableTable(name)
+    ? null
+    : `${name} is a view. It has no row identity to write back to.`;
+}
+
 export function abbreviateType(type: string): string {
   const map: Record<string, string> = {
     int4: "int4",
@@ -162,8 +183,6 @@ export function abbreviateType(type: string): string {
 
 export interface DemoQuery {
   sql: string;
-  /** The latency the replica reports, as the application would. */
-  ms: number;
   favorite?: boolean;
   result: { columns: DemoColumn[]; rows: unknown[][] };
 }
@@ -188,13 +207,11 @@ const auditByDate = [...tableByName("audit_log").rows].sort((left, right) =>
 export const demoQueries: DemoQuery[] = [
   {
     sql: "SELECT * FROM users WHERE role = 'admin';",
-    ms: 12,
     favorite: true,
     result: { columns: USER_COLUMNS, rows: adminUsers },
   },
   {
     sql: "SELECT id, name, price FROM products ORDER BY price DESC;",
-    ms: 8,
     result: {
       columns: [
         { name: "id", data_type: "int4", is_pk: true },
@@ -206,7 +223,6 @@ export const demoQueries: DemoQuery[] = [
   },
   {
     sql: "SELECT status, COUNT(*) FROM orders GROUP BY status;",
-    ms: 15,
     result: {
       columns: [
         { name: "status", data_type: "text" },
@@ -217,7 +233,6 @@ export const demoQueries: DemoQuery[] = [
   },
   {
     sql: "SELECT u.name, o.total FROM users u JOIN orders o ON o.user_id = u.id;",
-    ms: 21,
     result: {
       columns: [
         { name: "name", data_type: "text" },
@@ -228,7 +243,6 @@ export const demoQueries: DemoQuery[] = [
   },
   {
     sql: "SELECT * FROM audit_log ORDER BY created_at DESC LIMIT 10;",
-    ms: 9,
     favorite: true,
     result: { columns: tableByName("audit_log").columns, rows: auditByDate },
   },
@@ -240,26 +254,79 @@ export type DemoQueryOutcome =
   | { kind: "rows"; columns: DemoColumn[]; rows: unknown[][] }
   | { kind: "unsupported"; sql: string; supported: string[] };
 
+/** A statement's text with its comments removed, so a verb behind `--` is still seen. */
+function withoutComments(sql: string): string {
+  return sql.replace(/--[^\n]*/g, " ").replace(/\/\*[\s\S]*?\*\//g, " ");
+}
+
 /** Normalise a statement for comparison: case, comments, whitespace and the trailing `;`. */
 function normaliseSql(sql: string): string {
-  return sql
-    .replace(/--[^\n]*/g, " ")
-    .replace(/\/\*[\s\S]*?\*\//g, " ")
-    .replace(/\s+/g, " ")
-    .replace(/;\s*$/, "")
-    .trim()
-    .toLowerCase();
+  return withoutComments(sql).replace(/\s+/g, " ").replace(/;\s*$/, "").trim().toLowerCase();
+}
+
+/** Verbs that change data or schema, and so can never be answered by the demo. */
+const DESTRUCTIVE_VERBS = new Set([
+  "insert",
+  "update",
+  "delete",
+  "merge",
+  "drop",
+  "alter",
+  "truncate",
+  "create",
+  "replace",
+  "grant",
+  "revoke",
+  "comment",
+  "vacuum",
+  "reindex",
+  "cluster",
+  "refresh",
+  "copy",
+  "call",
+  "do",
+]);
+
+/**
+ * Whether a statement would change the database rather than read it.
+ *
+ * The replica answers nothing destructive, so this decides *how a refusal is
+ * worded*: a visitor who typed `DROP TABLE users;` is told the demo did not
+ * drop anything, rather than being left to infer it from a generic refusal.
+ * Comments and string literals are ignored, so `-- tidy up` before the verb
+ * cannot hide it, and a data-modifying CTE (`WITH … DELETE …`) is caught even
+ * though `WITH` leads the statement.
+ */
+export function isDestructiveStatement(sql: string): boolean {
+  return withoutComments(sql)
+    .split(";")
+    .some((statement) => {
+      const words = statement
+        .toLowerCase()
+        .replace(/'(?:[^']|'')*'/g, "''")
+        .split(/[\s(]+/)
+        .filter(Boolean);
+      const first = words[0];
+      if (first === undefined) return false;
+      if (DESTRUCTIVE_VERBS.has(first)) return true;
+      return first === "with" && words.some((word) => DESTRUCTIVE_VERBS.has(word));
+    });
 }
 
 /**
  * The answer this demo can give for a statement, or an honest refusal.
  *
  * A statement that is not one of the demo's own queries is *not* run against
- * anything: the replica has no SQL engine and will not pretend it has one.
+ * anything: the replica has no SQL engine and will not pretend it has one. A
+ * destructive statement is refused even if some later entry ever matched it, so
+ * "nothing destructive is ever reported as successful" is a property of this
+ * function rather than of today's catalogue.
  */
 export function resolveDemoQuery(sql: string): DemoQueryOutcome {
   const wanted = normaliseSql(sql);
-  const known = demoQueries.find((query) => normaliseSql(query.sql) === wanted);
+  const known = isDestructiveStatement(sql)
+    ? undefined
+    : demoQueries.find((query) => normaliseSql(query.sql) === wanted);
   if (known) return { kind: "rows", columns: known.result.columns, rows: known.result.rows };
   return {
     kind: "unsupported",
@@ -375,13 +442,30 @@ export const dbTypeLabels: Record<DemoDbType, string> = {
 
 // ─── Objects ────────────────────────────────────────────
 
+/**
+ * One non-table object, shaped the way the application's detail view reads it.
+ *
+ * The fields mirror `desktop/src/components/db-viewer/objects/ObjectDetail.tsx`:
+ * a signature of `label: value` rows under the type's own section heading, the
+ * positional arguments a function takes, the labels an enum carries, the
+ * source or definition the type has, and (for an extension) its comment.
+ */
 export interface DemoObjectItem {
   name: string;
   schema?: string;
+  /** The argument list, printed beside the name where the type has one. */
   signature?: string;
+  /** A function's language, printed beside its source as the application does. */
+  language?: string;
   detail: { label: string; value: string; mono?: boolean; accent?: boolean }[];
+  /** A function's arguments, in order, as the application lists them. */
+  arguments?: { name: string; type: string }[];
+  /** The definition the type has: a function body, a trigger's statement, DDL. */
   source?: string;
+  /** An enum's labels, in their declared order. */
   labels?: string[];
+  /** An extension's comment, printed as prose under its versions and schema. */
+  note?: string;
 }
 
 export type ObjectType = "functions" | "triggers" | "sequences" | "enums" | "extensions";
@@ -408,12 +492,14 @@ export const demoObjects: Record<ObjectType, DemoObjectItem[]> = {
       name: "get_user_orders",
       schema: "public",
       signature: "(uid int4)",
+      language: "plpgsql",
       detail: [
         { label: "Returns", value: "SETOF orders", mono: true, accent: true },
         { label: "Language", value: "plpgsql" },
         { label: "Kind", value: "Function" },
         { label: "Schema", value: "public", mono: true },
       ],
+      arguments: [{ name: "uid", type: "int4" }],
       source: `CREATE OR REPLACE FUNCTION public.get_user_orders(uid int4)
 RETURNS SETOF orders
 LANGUAGE plpgsql
@@ -431,12 +517,14 @@ $function$;`,
       name: "total_spent",
       schema: "public",
       signature: "(uid int4)",
+      language: "sql",
       detail: [
         { label: "Returns", value: "numeric", mono: true, accent: true },
         { label: "Language", value: "sql" },
         { label: "Kind", value: "Function" },
         { label: "Schema", value: "public", mono: true },
       ],
+      arguments: [{ name: "uid", type: "int4" }],
       source: `CREATE FUNCTION public.total_spent(uid int4)
 RETURNS numeric
 LANGUAGE sql
@@ -453,11 +541,11 @@ $function$;`,
       name: "set_updated_at",
       schema: "public",
       detail: [
-        { label: "Table", value: "users", mono: true },
+        { label: "Table", value: "public.users", mono: true },
         { label: "Event", value: "UPDATE" },
-        { label: "Timing", value: "BEFORE" },
-        { label: "Orientation", value: "ROW" },
+        { label: "Timing", value: "BEFORE ROW" },
         { label: "Status", value: "ENABLED" },
+        { label: "Schema", value: "public", mono: true },
       ],
       source: `CREATE TRIGGER set_updated_at
 BEFORE UPDATE ON users
@@ -471,11 +559,10 @@ EXECUTE FUNCTION set_updated_at();`,
       schema: "public",
       signature: "users.id",
       detail: [
-        { label: "Current value", value: "8", mono: true, accent: true },
+        { label: "Current Value", value: "8", mono: true, accent: true },
         { label: "Increment", value: "1", mono: true },
         { label: "Start", value: "1", mono: true },
-        { label: "Min", value: "1", mono: true },
-        { label: "Max", value: "9223372036854775807", mono: true },
+        { label: "Min / Max", value: "1 / 9223372036854775807", mono: true },
         { label: "Cycle", value: "No" },
       ],
     },
@@ -484,11 +571,10 @@ EXECUTE FUNCTION set_updated_at();`,
       schema: "public",
       signature: "orders.id",
       detail: [
-        { label: "Current value", value: "6", mono: true, accent: true },
+        { label: "Current Value", value: "6", mono: true, accent: true },
         { label: "Increment", value: "1", mono: true },
         { label: "Start", value: "1", mono: true },
-        { label: "Min", value: "1", mono: true },
-        { label: "Max", value: "9223372036854775807", mono: true },
+        { label: "Min / Max", value: "1 / 9223372036854775807", mono: true },
         { label: "Cycle", value: "No" },
       ],
     },
@@ -497,8 +583,8 @@ EXECUTE FUNCTION set_updated_at();`,
     {
       name: "user_role",
       schema: "public",
+      detail: [{ label: "Schema", value: "public", mono: true }],
       labels: ["admin", "editor", "viewer"],
-      detail: [],
     },
   ],
   extensions: [
@@ -509,8 +595,8 @@ EXECUTE FUNCTION set_updated_at();`,
       detail: [
         { label: "Version", value: "1.3", mono: true, accent: true },
         { label: "Schema", value: "public", mono: true },
-        { label: "Comment", value: "cryptographic functions" },
       ],
+      note: "cryptographic functions",
     },
     {
       name: "pg_stat_statements",
@@ -519,8 +605,8 @@ EXECUTE FUNCTION set_updated_at();`,
       detail: [
         { label: "Version", value: "1.10", mono: true, accent: true },
         { label: "Schema", value: "public", mono: true },
-        { label: "Comment", value: "track execution statistics of all SQL statements" },
       ],
+      note: "track execution statistics of all SQL statements",
     },
   ],
 };

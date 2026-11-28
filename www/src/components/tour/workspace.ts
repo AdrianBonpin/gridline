@@ -1,5 +1,6 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  columnReadOnlyReason,
   defaultQuery,
   demoTables,
   isEditableTable,
@@ -32,6 +33,10 @@ import type {
  * - **A result is answered, never invented.** `runQuery` resolves the statement
  *   through `resolveDemoQuery`; a statement the demo cannot answer becomes a
  *   visible refusal, not a canned grid.
+ * - **One run at a time per tab.** `runQuery` accepts the statement the visitor
+ *   was given and refuses to start a second run while the first is in flight,
+ *   so an answer can neither replace one still being computed nor land out of
+ *   order.
  * - **A row is addressed by its primary key.** The demo tables all have an `id`,
  *   so a staged edit survives sorting the grid, and a sort can never move an
  *   edit onto a different row.
@@ -39,6 +44,16 @@ import type {
 
 const TABLE_TAB_PREFIX = "table:";
 const QUERY_TAB_PREFIX = "query:";
+
+/**
+ * How long the replica spends answering a statement.
+ *
+ * Long enough that a run is a state the visitor sees rather than a repaint
+ * between two frames, short enough not to feel like waiting. It is the demo's
+ * own pacing: the replica measures nothing, so no recorded duration is reported
+ * anywhere in the panel.
+ */
+export const QUERY_RUN_MS = 240;
 
 const emptyView = (): TabView => ({ rows: [], cell: null, sort: null });
 
@@ -53,7 +68,16 @@ export function tableTab(name: string): TableTab {
 }
 
 function queryTab(id: string, title: string, sql: string): QueryTab {
-  return { id, kind: "query", title, sql, outcome: null, view: emptyView() };
+  return {
+    id,
+    kind: "query",
+    title,
+    sql,
+    status: "idle",
+    ranSql: null,
+    outcome: null,
+    view: emptyView(),
+  };
 }
 
 /** The demo database's rows, copied so an applied edit is this island's own. */
@@ -75,6 +99,16 @@ export function useWorkspace(): Workspace {
   const [activeConnection, setActiveConnection] = useState("demo database");
   const queryCount = useRef(1);
   const changeCount = useRef(0);
+  /** The run in flight per query tab, cleared as each answer lands. */
+  const runTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+
+  useEffect(
+    () => () => {
+      for (const timer of runTimers.current.values()) clearTimeout(timer);
+      runTimers.current.clear();
+    },
+    [],
+  );
 
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null;
 
@@ -122,6 +156,11 @@ export function useWorkspace(): Workspace {
   };
 
   const closeTab = (id: string) => {
+    const inFlight = runTimers.current.get(id);
+    if (inFlight !== undefined) {
+      clearTimeout(inFlight);
+      runTimers.current.delete(id);
+    }
     const index = tabs.findIndex((tab) => tab.id === id);
     if (index === -1) return;
     const remaining = tabs.filter((tab) => tab.id !== id);
@@ -158,14 +197,39 @@ export function useWorkspace(): Workspace {
     setActiveTabId(id);
   };
 
-  const runQuery = (id: string) => {
+  const finishRun = (id: string, sql: string) => {
     setTabs((previous) =>
-      previous.map((tab) => {
-        if (tab.id !== id || tab.kind !== "query") return tab;
-        // A new result is a new set of rows, so the previous result's selection
-        // cannot be reused: the tab starts reading the new outcome clean.
-        return { ...tab, outcome: resolveDemoQuery(tab.sql), view: emptyView() };
-      }),
+      previous.map((tab) =>
+        tab.id === id && tab.kind === "query"
+          ? // A new result is a new set of rows, so the previous result's
+            // selection cannot be reused: the tab reads the new outcome clean.
+            { ...tab, status: "idle", ranSql: sql, outcome: resolveDemoQuery(sql), view: emptyView() }
+          : tab,
+      ),
+    );
+  };
+
+  const runQuery = (id: string) => {
+    const tab = tabs.find((candidate) => candidate.id === id);
+    if (!tab || tab.kind !== "query" || tab.status === "running" || runTimers.current.has(id)) {
+      return;
+    }
+    // The statement this run answers is the one in the editor *now*: text typed
+    // while the answer is in flight belongs to the next run, not this one.
+    const sql = tab.sql;
+    setTabs((previous) =>
+      previous.map((candidate) =>
+        candidate.id === id && candidate.kind === "query"
+          ? { ...candidate, status: "running" }
+          : candidate,
+      ),
+    );
+    runTimers.current.set(
+      id,
+      setTimeout(() => {
+        runTimers.current.delete(id);
+        finishRun(id, sql);
+      }, QUERY_RUN_MS),
     );
   };
 
@@ -196,7 +260,9 @@ export function useWorkspace(): Workspace {
 
     const column = columnsOf(tab.table)[cell.col];
     const row = rowsOf(tab.table).find((candidate) => String(candidate[0]) === cell.rowKey);
-    if (!column || !row) return;
+    // The grid refuses these before an editor opens; this is the second gate, so
+    // no path can stage an edit the application would not write.
+    if (!column || !row || columnReadOnlyReason(column)) return;
 
     const previous = row[cell.col];
     const withoutCell = (change: StagedChange) =>

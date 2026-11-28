@@ -8,9 +8,10 @@ import type { PanelProps } from "../../tour/types";
  * Explorer: the schema tree beside the tabbed workspace — the application's
  * default view, and the stop where tabs, sorting and cell edits live.
  *
- * Ticket 11 takes the cell editors and the commit semantics further; the queue
- * itself already works (see the Changes panel), and nothing here is a picture
- * of a control that does not behave.
+ * The tab bar's Changes control opens the queue; the Changes panel renders the
+ * same bar with `changesOpen`, so the same control closes it again. The grid
+ * refuses an edit it could not write (a primary key, a view) and prints the
+ * reason, and nothing here is a picture of a control that does not behave.
  */
 
 export default function ExplorerPanel({ workspace, onSelectStop }: PanelProps) {
