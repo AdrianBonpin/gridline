@@ -18,7 +18,7 @@ compellingly.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/176
 **Tracker state:** blocked
-**Status:** ready
+**Status:** in_progress
 
 - [ ] The no-paywall, no-limits argument is stated once, and the anchor feature is presented as its
       evidence rather than as one card among equals.

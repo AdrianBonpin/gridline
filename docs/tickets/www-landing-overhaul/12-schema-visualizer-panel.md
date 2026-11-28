@@ -14,7 +14,7 @@ diverging from the application's, a panel that fails to render its schema, and a
 the hero. Misses visual parity with the shipping application, which only manual comparison can judge.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/174
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] The panel renders the demo schema with relationships and column membership legible, using the
