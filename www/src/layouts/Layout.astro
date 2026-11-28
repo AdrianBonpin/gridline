@@ -191,14 +191,14 @@ const isProd = import.meta.env.PROD;
     padding: 0.75rem 1.5rem;
     border-radius: 9999px;
     background: var(--primary);
-    color: white;
+    color: var(--on-primary);
     font-weight: 500;
     transition: transform 0.2s, box-shadow 0.2s, background 0.2s;
   }
   .primary-btn:hover {
     transform: scale(1.02);
     background: var(--primary-hover);
-    box-shadow: 0 10px 30px -10px rgba(59, 130, 246, 0.4);
+    box-shadow: var(--shadow-lift);
   }
   .ghost-btn {
     display: inline-flex;
