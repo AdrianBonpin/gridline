@@ -71,17 +71,53 @@ html.light {
 }
 
 /*
- * Entry-animated elements start hidden (opacity 0) to prevent a flash of
- * content before landing.js loads anime.js and runs the entrance timeline.
- * The html.anime-ready class is present from first paint; animated elements
- * are revealed by the anime.js timeline / IntersectionObserver (immediately
- * for prefers-reduced-motion users). A <noscript> override in Layout.astro
- * plus a JS script-load fallback guarantee content is never left hidden.
+ * The rule that makes animation safe, stated once and applying to every
+ * animated element: **the base state is the visible state.** Nothing in this
+ * stylesheet hides content in anticipation of a script, so a visitor whose
+ * script is blocked, fails, or never finishes still reads the whole page in the
+ * first painted frame. landing.js only *adds* the `is-revealed` class — at once
+ * for the hero, from an IntersectionObserver for each section — and the
+ * keyframes below play on content that is already on screen.
  */
-html.anime-ready .hero-animate > *,
-html.anime-ready .hero-screenshot,
-html.anime-ready .section-animate > * {
-  opacity: 0;
+@keyframes reveal-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.25rem);
+  }
+}
+
+/* Timings are Declared Scale steps (DESIGN.md → Motion): `reveal` for one
+   entrance, `stagger` between the hero's lines, `scene` for its larger subject. */
+.hero-animate.is-revealed > *,
+.hero-screenshot.is-revealed,
+.section-animate.is-revealed > * {
+  animation: reveal-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.hero-animate.is-revealed > :nth-child(2) {
+  animation-delay: 0.1s;
+}
+
+.hero-animate.is-revealed > :nth-child(3) {
+  animation-delay: 0.2s;
+}
+
+.hero-animate.is-revealed > :nth-child(4) {
+  animation-delay: 0.3s;
+}
+
+.hero-screenshot.is-revealed {
+  animation-duration: 0.7s;
+  animation-delay: 0.3s;
+}
+
+/* No entrance at all for a visitor who asked for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  .hero-animate.is-revealed > *,
+  .hero-screenshot.is-revealed,
+  .section-animate.is-revealed > * {
+    animation: none;
+  }
 }
 
 html {

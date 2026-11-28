@@ -283,16 +283,18 @@ with `color-mix`, so a change to the accent changes the glow.
 Motion is CSS. The site animates opacity, transform, colour and shadow only — never layout, never a
 height that forces a reflow of the page, never anything that gates visibility (see the overview).
 
-Durations come from this set: `quick` for a hover, `base` for a state change, `reveal`–`scene` for an
-entrance, `cinematic` for a scroll-driven sequence. Nothing loops except the decorative Background
-Field, which stops when it is off-screen. Under `prefers-reduced-motion` every duration here collapses
-to `instant`; the reduced-motion path is the base state, not a special case.
+Durations come from this set: `stagger` for the beat between the items of one entrance, `quick` for a
+hover, `base` for a state change, `reveal`–`scene` for an entrance, `cinematic` for a scroll-driven
+sequence. Nothing loops except the decorative Background Field, which stops when it is off-screen.
+Under `prefers-reduced-motion` every duration here collapses to `instant`; the reduced-motion path is
+the base state, not a special case.
 
 ```json design-scale
 {
   "scale": "motion",
   "durations": {
     "instant": "0ms",
+    "stagger": "100ms",
     "fast": "150ms",
     "quick": "200ms",
     "base": "300ms",

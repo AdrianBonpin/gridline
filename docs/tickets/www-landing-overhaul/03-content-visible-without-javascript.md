@@ -15,15 +15,15 @@ Misses whether the remaining animation looks good, which the browser flow ticket
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/164
 **Tracker state:** in_progress
-**Status:** in_progress
+**Status:** done
 
-- [ ] With all scripts blocked, every section's text, every download offer and every FAQ answer is
+- [x] With all scripts blocked, every section's text, every download offer and every FAQ answer is
       present and readable in the first painted frame.
-- [ ] No stylesheet rule makes content invisible while waiting for a script; the safe default is the
+- [x] No stylesheet rule makes content invisible while waiting for a script; the safe default is the
       visible state and animation only ever transitions something already on screen.
-- [ ] With motion enabled, the entrance choreography and scroll reveals still occur.
-- [ ] The vendored animation runtime is deleted, the unused animation package dependency is removed
+- [x] With motion enabled, the entrance choreography and scroll reveals still occur.
+- [x] The vendored animation runtime is deleted, the unused animation package dependency is removed
       from the site manifest, and nothing on the page loads a third-party animation library.
-- [ ] The no-script workaround markup that exists only to undo the hiding rule is gone, because
+- [x] The no-script workaround markup that exists only to undo the hiding rule is gone, because
       nothing needs undoing.
-- [ ] Both lockfiles are consistent after the dependency removal and the advisory audit passes.
+- [x] Both lockfiles are consistent after the dependency removal and the advisory audit passes.
