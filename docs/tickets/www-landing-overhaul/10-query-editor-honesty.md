@@ -15,7 +15,7 @@ shape does not match the query's projection, and a pending state indistinguishab
 one. Misses real SQL semantics, which a replica cannot have.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/172
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] Running the demo's documented query produces its documented result, with columns matching that
