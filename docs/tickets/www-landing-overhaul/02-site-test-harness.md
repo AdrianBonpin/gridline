@@ -16,8 +16,8 @@ assertions out of the desktop suite — a rule that silently stopped being enfor
 needing a real browser, which is the opted-in flow ticket's job.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/163
-**Tracker state:** ready
-**Status:** ready
+**Tracker state:** in_progress
+**Status:** in_progress
 
 - [ ] The required checks job runs the site suite and fails when a site data invariant is broken;
       verified by mutating one invariant and observing the failure.
