@@ -37,8 +37,8 @@ export const FIT_VIEW_PADDING = 0.12;
 /**
  * The canvas the diagram has on the narrowest layout the page serves: a phone
  * viewport (320px) inside the replica's window, minus its borders, the panel
- * header and the replica's rail. The whole 7-table graph cannot fit in it at a
- * legible size — see `MIN_READABLE_ZOOM`.
+ * header and the replica's rail. The demo schema's six-table graph cannot fit in
+ * it at a legible size — see `MIN_READABLE_ZOOM`.
  */
 export const NARROW_CANVAS = { width: 286, height: 300 } as const;
 
@@ -54,9 +54,9 @@ export const LAPTOP_CANVAS = { width: 900, height: 420 } as const;
  * The smallest zoom the canvas allows, and therefore the floor `fitView` may not
  * go below.
  *
- * A 7-table graph is about 1180×520 at full size. Scaling that into a phone's
- * 286px canvas is a zoom of ~0.19, which draws 10px column labels two pixels
- * tall: the diagram would "fit" and be unreadable. So the canvas keeps a
+ * The demo schema's graph is about 1180×520 at full size. Scaling that into a
+ * phone's 286px canvas is a zoom of ~0.19, which draws 10px column labels two
+ * pixels tall: the diagram would "fit" and be unreadable. So the canvas keeps a
  * readable scale at every width and pans where the graph does not fit — React
  * Flow's own panning, which is also how the application behaves in a small
  * window. Nothing is cut off; a visitor drags, or presses the fit control.

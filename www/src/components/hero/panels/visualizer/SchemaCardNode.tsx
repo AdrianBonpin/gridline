@@ -1,6 +1,6 @@
 import { memo, useState } from "react";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
-import { ArrowRight, ChevronDown, ChevronUp, Eye, Key, Table2 } from "lucide-react";
+import { Glyph } from "./Glyph";
 import { abbreviateType, type DemoTable } from "../../demoData";
 import {
   CARD_FOOTER_PADDING,
@@ -58,11 +58,9 @@ export const SchemaCardNode = memo(function SchemaCardNode({ data }: NodeProps<S
         style={{ height: HEADER_HEIGHT }}
       >
         <span className="flex min-w-0 items-center gap-1.5">
-          {isView ? (
-            <Eye aria-hidden="true" size={11} className="shrink-0 text-[var(--text-muted)]" />
-          ) : (
-            <Table2 aria-hidden="true" size={11} className="shrink-0 text-[var(--text-muted)]" />
-          )}
+          <span className="text-[var(--text-muted)]">
+            <Glyph name={isView ? "view" : "table"} size={11} />
+          </span>
           <span className="truncate font-semibold text-[var(--text)]">{table.name}</span>
         </span>
         <button
@@ -74,11 +72,7 @@ export const SchemaCardNode = memo(function SchemaCardNode({ data }: NodeProps<S
           }}
           className="shrink-0 rounded p-0.5 text-[var(--text-muted)] hover:bg-[var(--canvas)] hover:text-[var(--text)]"
         >
-          {collapsed ? (
-            <ChevronDown aria-hidden="true" size={11} />
-          ) : (
-            <ChevronUp aria-hidden="true" size={11} />
-          )}
+          <Glyph name={collapsed ? "chevron-down" : "chevron-up"} size={11} />
         </button>
       </div>
 
@@ -89,10 +83,10 @@ export const SchemaCardNode = memo(function SchemaCardNode({ data }: NodeProps<S
           style={{ height: ROW_HEIGHT }}
         >
           <span className="flex min-w-0 items-center gap-1">
-            {column.is_pk ? (
-              <Key aria-hidden="true" size={9} className="shrink-0 text-[var(--accent)]" />
-            ) : column.is_fk ? (
-              <ArrowRight aria-hidden="true" size={9} className="shrink-0 text-[var(--accent)]" />
+            {column.is_pk || column.is_fk ? (
+              <span className="text-[var(--accent)]">
+                <Glyph name={column.is_pk ? "key" : "reference"} size={9} />
+              </span>
             ) : (
               <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full border border-[var(--border)]" />
             )}
