@@ -12,13 +12,52 @@ import {
  * Objects: functions, triggers, sequences, enums and extensions.
  *
  * The object-type control is a real `<select>` over the demo's own object
- * types — the defect this replaces was a dropdown-shaped button that could not
- * change the list. The search field filters the list, and the detail view shows
- * the definition the application shows.
+ * types, in the title position the application puts it: changing it switches
+ * the list *and* the detail, because the detail renders the selected object of
+ * the selected type — never the previous type's object.
  *
- * Ticket 13 adds what the application has beyond this: create/edit/drop staged
- * through the changes queue, DDL copy, and the dependency view.
+ * The detail's structure follows `desktop/src/components/db-viewer/objects/
+ * ObjectDetail.tsx`: the type's own section heading ("Signature" for a
+ * function, "Sequence Values" for a sequence), its `label: value` rows, a
+ * function's numbered arguments, an enum's numbered labels, and the source or
+ * definition the type has. The replica's window is narrower than the app's, so
+ * the rows are one column instead of the app's paired columns; the field set
+ * and the labels are the app's.
+ *
+ * Everything the panel renders works: the type control, the search field and
+ * the list all change the view. The application's create/edit/drop (staged
+ * through the changes queue) and dependency view are not reproduced here —
+ * they need a queue and a server, and a stub for them would be the inert
+ * control this ticket removed.
  */
+
+/** The heading each type's field rows sit under, as the application labels it. */
+const FIELD_SECTION: Record<ObjectType, string> = {
+  functions: "Signature",
+  triggers: "Details",
+  sequences: "Sequence Values",
+  enums: "Details",
+  extensions: "Extension",
+};
+
+const SINGULAR: Record<ObjectType, string> = {
+  functions: "function",
+  triggers: "trigger",
+  sequences: "sequence",
+  enums: "enum",
+  extensions: "extension",
+};
+
+function SectionHeading({ children, aside }: { children: string; aside?: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-2 border-y border-[var(--border)] px-3 py-1.5">
+      <span className="text-[9px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+        {children}
+      </span>
+      {aside && <span className="shrink-0 text-[9px] text-[var(--text-subtle)]">{aside}</span>}
+    </div>
+  );
+}
 
 function DetailRow({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
   return (
@@ -35,51 +74,93 @@ function DetailRow({ label, value, accent }: { label: string; value: string; acc
   );
 }
 
-function ObjectDetail({ type, item }: { type: ObjectType; item: DemoObjectItem }) {
+function NumberedRows({ rows }: { rows: string[] }) {
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="border-b border-[var(--border)] px-3 py-1.5">
-        <span className="font-mono text-[11px] text-[var(--text)]">{item.name}</span>
+    <ol>
+      {rows.map((row, index) => (
+        <li
+          key={`${index}-${row}`}
+          className="flex items-baseline gap-2 border-b border-[var(--border)] px-3 py-1.5"
+        >
+          <span className="w-4 shrink-0 font-mono text-[9px] text-[var(--text-subtle)]">
+            #{index + 1}
+          </span>
+          <span className="min-w-0 truncate font-mono text-[11px] text-[var(--accent)]">{row}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function ObjectDetail({ type, item }: { type: ObjectType; item: DemoObjectItem }) {
+  // A trigger has a definition; a function has a source. The application draws
+  // the same distinction, and so does its label.
+  const definition = type === "triggers" ? "Definition" : "Source";
+
+  return (
+    <div
+      role="group"
+      aria-label="Object detail"
+      // The detail scrolls; a scroll region a keyboard cannot enter hides its
+      // own content from a visitor who does not use a pointer.
+      tabIndex={0}
+      className="min-h-0 flex-1 overflow-y-auto outline-none"
+    >
+      <div className="flex items-baseline gap-1.5 border-b border-[var(--border)] px-3 py-1.5">
+        <span className="min-w-0 truncate font-mono text-[11px] text-[var(--text)]">
+          {item.name}
+        </span>
         {item.signature && (
-          <span className="ml-1 font-mono text-[10px] text-[var(--text-muted)]">
+          <span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">
             {item.signature}
           </span>
         )}
       </div>
 
+      <SectionHeading>{FIELD_SECTION[type]}</SectionHeading>
       {item.detail.map((row) => (
-        <DetailRow
-          key={row.label}
-          label={row.label}
-          value={row.value}
-          accent={row.accent}
-        />
+        <DetailRow key={row.label} label={row.label} value={row.value} accent={row.accent} />
       ))}
 
+      {item.arguments && item.arguments.length > 0 && (
+        <>
+          <SectionHeading aside={`${item.arguments.length} total`}>Arguments</SectionHeading>
+          {item.arguments.map((argument, index) => (
+            <div
+              key={argument.name}
+              className="flex items-baseline gap-2 border-b border-[var(--border)] px-3 py-1.5"
+            >
+              <span className="w-4 shrink-0 font-mono text-[9px] text-[var(--text-subtle)]">
+                #{index + 1}
+              </span>
+              <span className="font-mono text-[11px] text-[var(--accent)]">{argument.name}</span>
+              <span className="text-[10px] text-[var(--text-subtle)]">:</span>
+              <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                {argument.type}
+              </span>
+            </div>
+          ))}
+        </>
+      )}
+
       {item.labels && item.labels.length > 0 && (
-        <div className="px-3 py-2">
-          <p className="text-[9px] uppercase tracking-wide text-[var(--text-subtle)]">
-            Labels · {item.labels.length}
-          </p>
-          <ol className="mt-1 space-y-0.5">
-            {item.labels.map((label, index) => (
-              <li key={label} className="flex gap-2 text-[11px]">
-                <span className="w-4 text-[9px] text-[var(--text-subtle)]">#{index + 1}</span>
-                <span className="font-mono text-[var(--text)]">{label}</span>
-              </li>
-            ))}
-          </ol>
+        <>
+          <SectionHeading aside={`${item.labels.length} labels`}>Values</SectionHeading>
+          <NumberedRows rows={item.labels} />
+        </>
+      )}
+
+      {item.note && (
+        <div className="border-b border-[var(--border)] px-3 py-2">
+          <p className="mb-1 text-[10px] text-[var(--text-muted)]">Comment</p>
+          <p className="text-[11px] leading-relaxed text-[var(--text)]">{item.note}</p>
         </div>
       )}
 
       {item.source && (
         <>
-          <div className="border-y border-[var(--border)] px-3 py-1.5">
-            <span className="text-[9px] uppercase tracking-wide text-[var(--text-subtle)]">
-              Source · {objectTypeLabels[type]}
-            </span>
-          </div>
-          <pre className="whitespace-pre-wrap break-all p-3 font-mono text-[10px] leading-relaxed text-[var(--text)]">
+          <SectionHeading aside={item.language ?? "SQL"}>{definition}</SectionHeading>
+          <pre className="whitespace-pre-wrap break-words p-3 font-mono text-[10px] leading-relaxed text-[var(--text)]">
             {item.source}
           </pre>
         </>
@@ -106,8 +187,26 @@ export default function ObjectsPanel() {
       className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row"
     >
       <div className="flex max-h-48 shrink-0 flex-col overflow-hidden border-b border-[var(--border)] md:max-h-none md:w-56 md:border-b-0 md:border-r">
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-2">
-          <span className="text-[11px] font-medium text-[var(--text-muted)]">Objects</span>
+        <div className="flex shrink-0 items-center gap-1 border-b border-[var(--border)] px-2 py-1.5">
+          <select
+            aria-label="Object type"
+            value={type}
+            onChange={(event) => {
+              const next = event.target.value as ObjectType;
+              setType(next);
+              // A new type is a new list, so the selection starts on its first
+              // object rather than on a name the list no longer contains.
+              setSelected(demoObjects[next][0]?.name ?? "");
+              setFilter("");
+            }}
+            className="min-w-0 flex-1 rounded border border-[var(--border)] bg-[var(--canvas)] px-1.5 py-1 text-[10px] font-medium text-[var(--text)] outline-none"
+          >
+            {objectTypes.map((option) => (
+              <option key={option} value={option}>
+                {objectTypeLabels[option]}
+              </option>
+            ))}
+          </select>
           <button
             type="button"
             aria-label={searching ? "Close object search" : "Search objects"}
@@ -116,7 +215,7 @@ export default function ObjectsPanel() {
               setSearching((previous) => !previous);
               setFilter("");
             }}
-            className={`flex h-5 w-5 items-center justify-center rounded ${
+            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded ${
               searching
                 ? "text-[var(--accent)]"
                 : "text-[var(--text-muted)] hover:text-[var(--text)]"
@@ -124,25 +223,6 @@ export default function ObjectsPanel() {
           >
             <Search size={11} />
           </button>
-        </div>
-
-        <div className="shrink-0 border-b border-[var(--border)] px-3 py-1.5">
-          <select
-            aria-label="Object type"
-            value={type}
-            onChange={(event) => {
-              const next = event.target.value as ObjectType;
-              setType(next);
-              setSelected(demoObjects[next][0]?.name ?? "");
-            }}
-            className="w-full rounded border border-[var(--border)] bg-[var(--canvas)] px-1.5 py-1 text-[10px] text-[var(--text)] outline-none"
-          >
-            {objectTypes.map((option) => (
-              <option key={option} value={option}>
-                {objectTypeLabels[option]}
-              </option>
-            ))}
-          </select>
         </div>
 
         {searching && (
@@ -158,32 +238,42 @@ export default function ObjectsPanel() {
           </div>
         )}
 
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <ul
+          role="list"
+          aria-label={`${objectTypeLabels[type]} in the demo`}
+          className="min-h-0 flex-1 overflow-y-auto"
+        >
           {shown.length === 0 && (
-            <p className="px-3 py-2 text-[11px] text-[var(--text-muted)]">No object matches.</p>
+            <li className="px-3 py-2 text-[11px] text-[var(--text-muted)]">No object matches.</li>
           )}
           {shown.map((item) => (
-            <button
-              key={item.name}
-              type="button"
-              aria-label={item.name}
-              aria-current={current?.name === item.name ? "true" : undefined}
-              onClick={() => setSelected(item.name)}
-              className={`flex w-full items-baseline gap-1.5 px-3 py-1 text-left ${
-                current?.name === item.name
-                  ? "bg-[var(--surface-raised)] text-[var(--accent)]"
-                  : "text-[var(--text)] hover:bg-[var(--surface-raised)]"
-              }`}
-            >
-              <span className="min-w-0 flex-1 truncate font-mono text-[10px]">{item.name}</span>
-              {item.signature && (
-                <span className="shrink-0 text-[9px] text-[var(--text-subtle)]">
-                  {item.signature}
-                </span>
-              )}
-            </button>
+            <li key={item.name}>
+              <button
+                type="button"
+                aria-label={item.name}
+                aria-current={current?.name === item.name ? "true" : undefined}
+                onClick={() => setSelected(item.name)}
+                className={`flex w-full items-baseline gap-1.5 px-3 py-1 text-left ${
+                  current?.name === item.name
+                    ? "bg-[var(--surface-raised)] text-[var(--accent)]"
+                    : "text-[var(--text)] hover:bg-[var(--surface-raised)]"
+                }`}
+              >
+                <span className="min-w-0 flex-1 truncate font-mono text-[10px]">{item.name}</span>
+                {item.signature && (
+                  <span className="shrink-0 text-[9px] text-[var(--text-subtle)]">
+                    {item.signature}
+                  </span>
+                )}
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
+
+        {/* What the visitor just selected, announced rather than silently moved. */}
+        <p role="status" aria-live="polite" className="sr-only">
+          {current ? `${SINGULAR[type]} ${current.name} selected` : "No object selected"}
+        </p>
       </div>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
