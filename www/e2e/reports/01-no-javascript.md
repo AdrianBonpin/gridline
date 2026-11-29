@@ -6,6 +6,11 @@ offer visible with equal weight"), 31 ("text and layout immediately").
 **Verdict: PASS**, and it is a real browser observation — JavaScript was actually
 off, not simulated by reading the HTML.
 
+*Re-run after the download section became one list of rows per platform with the
+detected build promoted by the page's script. With scripting off there is no
+promotion to make, so the served rows are the whole section — this flow is what
+holds that parity.*
+
 ## How JavaScript was actually disabled
 
 `agent_browser` exposes no JavaScript switch. Chromium itself has one, and
@@ -62,35 +67,41 @@ document.querySelectorAll('[data-build-offer][data-emphasised]').length === 0
 | Section | Present | Height (px) | Text (chars) |
 | :--- | :---: | ---: | ---: |
 | `#nav` | yes | 69 | 43 |
-| `#hero` (incl. the Demo Replica) | yes | 1458 | 860 |
-| `#download` (the Build Offer) | yes | 1796 | 2488 |
-| `#features` | yes | 1870 | 2543 |
-| `#timeline` | yes | 4858 | 4271 |
-| `#oss` | yes | 506 | 285 |
-| `#faq` | yes | 1372 | 922 |
+| `#hero` (incl. the Demo Replica) | yes | 1592 | 752 |
+| `#download` (the Build Offer) | yes | 1707 | 2272 |
+| `#features` | yes | 1998 | 2673 |
+| `#timeline` | yes | 2998 | 4281 |
+| `#oss` | yes | 506 | 289 |
+| `#faq` | yes | 1372 | 924 |
 
-Whole-page text: **11,662 characters**; document height 12,342 px.
+Whole-page text: **11,980 characters**; document height 10,994 px.
 
 **Build Offers — all six, equal weight** (no `data-emphasised` on any of them):
 
 | Offer | Visible | Height | `href` |
 | :--- | :---: | ---: | :--- |
-| `offer-macos-aarch64` | yes | 190 | `…/download/v0.9.2/Gridline_0.9.2_aarch64.dmg` |
-| `offer-macos-x64` | yes | 190 | `…/download/v0.9.2/Gridline_0.9.2_x64.dmg` |
-| `offer-windows-x64` | yes | 210 | `…/download/v0.9.2/Gridline_0.9.2_x64-setup.exe` |
-| `offer-linux-deb` | yes | 190 | `…/download/v0.9.2/Gridline_0.9.2_amd64.deb` |
-| `offer-linux-rpm` | yes | 190 | `…/download/v0.9.2/Gridline-0.9.2-1.x86_64.rpm` |
-| `offer-linux-appimage` | yes | 190 | `…/download/v0.9.2/Gridline_0.9.2_amd64.AppImage` |
+| `offer-macos-aarch64` | yes | 89 | `…/download/v0.9.2/Gridline_0.9.2_aarch64.dmg` |
+| `offer-macos-x64` | yes | 90 | `…/download/v0.9.2/Gridline_0.9.2_x64.dmg` |
+| `offer-windows-x64` | yes | 110 | `…/download/v0.9.2/Gridline_0.9.2_x64-setup.exe` |
+| `offer-linux-deb` | yes | 89 | `…/download/v0.9.2/Gridline_0.9.2_amd64.deb` |
+| `offer-linux-rpm` | yes | 90 | `…/download/v0.9.2/Gridline-0.9.2-1.x86_64.rpm` |
+| `offer-linux-appimage` | yes | 90 | `…/download/v0.9.2/Gridline_0.9.2_amd64.AppImage` |
+
+Every one of them is a `<li>` row in its platform's `[data-build-offer-list]`, and no
+row carries `data-emphasised`, a promoted class or an extra attribute: with no
+script, nothing on the page can say which build is "for this machine". The section
+is 1707 px tall instead of the 1796 px the card grid took, with the same six builds
+and the same filenames.
 
 The macOS and Linux "Which chip? / Which package?" switches are plain in-page
 links in this mode (they are rendered, not hidden and not disabled).
 
 **Panels in the served markup — 9 `role="region"` regions, all with text:**
 
-`Home panel` (375 chars, hero) · `Query editor panel` (672, feature showcase) ·
-`Changes panel` (161, feature showcase) · `Home panel` (375) ·
-`Explorer panel` (851) · `Query editor panel` (672) · `Changes panel` (161) ·
-`Objects panel` (494) · `Tools panel` (311) — the last six are the pinned
+`Home panel` (261 chars, hero) · `Query editor panel` (746, feature showcase) ·
+`Changes panel` (190, feature showcase) · `Home panel` (261) ·
+`Explorer panel` (818) · `Query editor panel` (746) · `Changes panel` (190) ·
+`Objects panel` (554) · `Tools panel` (588) — the last six are the feature
 timeline's six static steps.
 
 7 tour stop buttons, 11 FAQ items, 6 timeline steps: all present in the served
@@ -98,12 +109,16 @@ HTML, so a visitor with no script gets the demonstration and every answer.
 
 ## The only hidden elements, and why they are not a violation
 
-Nine descendants of the content sections compute to `display:none`:
+Four descendants of the content sections compute to `display:none`, and none of
+them is content:
 
 - 1 `<style>` and 2 Astro runtime `<script>` elements — never rendered content.
-- 6 `<span class="md:hidden">` short labels inside the Demo Replica's rail. They
-  are the *narrow-viewport* labels; at ≥768 px those buttons show the icon plus an
-  `aria-label` instead. Responsive, not script-dependent, and labelled either way.
+- 1 `<span class="theme-icon-sun hidden">` inside the navigation. It is the
+  light-mode half of the theme toggle, which the theme block un-hides when the
+  page is in light mode; in dark mode (and with scripts off, which never leaves
+  dark) the moon half is the icon served. A two-glyph state swap on a button that
+  is `aria-label`led either way, not hidden content — the same judgement
+  `no-js-visibility.test.ts` records for the class-versus-attribute distinction.
 
 Nothing is hidden *in anticipation of* a script. The old failure mode (content at
 `opacity: 0` until an animation library loads) is gone: the sweep found no
@@ -112,4 +127,5 @@ Nothing is hidden *in anticipation of* a script. The old failure mode (content a
 ## Screenshots
 
 - [`../screenshots/01-no-javascript-build-offers-1440.jpg`](../screenshots/01-no-javascript-build-offers-1440.jpg)
-  — six offers, no emphasis, every filename and link present.
+  — six rows under three platform headings, nothing promoted, every filename and
+  link present.

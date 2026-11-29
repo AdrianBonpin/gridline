@@ -263,6 +263,28 @@ describe("the offers themselves", () => {
     expect(offersForPlatform("linux")).toHaveLength(3);
   });
 
+  it("gives every build a name to answer to in its platform's switch", () => {
+    // The switch is the one control that promotes another build of the same
+    // platform, so its label is what a visitor reads there: the two Mac chips by
+    // name, the three Linux packages by the format the file is in.
+    const expected: Record<string, string> = {
+      "macos-aarch64": "Apple Silicon",
+      "macos-x64": "Intel",
+      "windows-x64": "Windows",
+      "linux-deb": ".deb",
+      "linux-rpm": ".rpm",
+      "linux-appimage": "AppImage",
+    };
+    for (const offer of BUILD_OFFERS) {
+      expect(offer.switchLabel, `${offer.id} has no switch label`).toBe(expected[offer.id]);
+    }
+    // Within a platform the labels are distinct, so none of them is ambiguous.
+    for (const platform of BUILD_PLATFORM_ORDER) {
+      const labels = offersForPlatform(platform).map((offer) => offer.switchLabel);
+      expect(new Set(labels).size, `${platform}'s switch labels collide: ${labels.join(", ")}`).toBe(labels.length);
+    }
+  });
+
   it("names both macOS architectures as the two that exist", () => {
     const mac = offersForPlatform("macos");
     const text = mac.map((offer) => `${offer.label} ${offer.title} ${offer.detail}`).join(" ");

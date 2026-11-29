@@ -68,6 +68,13 @@ export interface BuildOffer {
   /** Mono label above the title: the platform and the distinguishing token. */
   label: string;
   title: string;
+  /**
+   * The name this build answers to in its platform's switch, where the choice
+   * is between files rather than between machines: the two Mac chips by name
+   * ("Apple Silicon" / "Intel"), the three Linux packages by format (".deb" /
+   * ".rpm" / "AppImage"). The rows beside the switch carry the long names.
+   */
+  switchLabel: string;
   /** One line naming the machine this file is for (prose, no markup). */
   detail: string;
   /** One line naming what to do with the file once it is downloaded. */
@@ -89,6 +96,7 @@ export const BUILD_OFFERS: readonly BuildOffer[] = [
     platform: "macos",
     choice: "aarch64",
     label: "macOS · aarch64",
+    switchLabel: "Apple Silicon",
     title: "Apple Silicon",
     detail: "Any Apple M-series Mac, M1 and later.",
     hint: "Open the disk image and drag Gridline to Applications.",
@@ -99,6 +107,7 @@ export const BUILD_OFFERS: readonly BuildOffer[] = [
     platform: "macos",
     choice: "x64",
     label: "macOS · x64",
+    switchLabel: "Intel",
     title: "Intel",
     detail: "Any Intel Mac, Core or Xeon.",
     hint: "Open the disk image and drag Gridline to Applications.",
@@ -109,6 +118,7 @@ export const BUILD_OFFERS: readonly BuildOffer[] = [
     platform: "windows",
     choice: "x64",
     label: "Windows · x64",
+    switchLabel: "Windows",
     title: "Windows 10 or newer",
     detail: "The x64 installer; an MSI package is on the same release.",
     hint: "Run the installer. No separate runtime is needed.",
@@ -119,6 +129,7 @@ export const BUILD_OFFERS: readonly BuildOffer[] = [
     platform: "linux",
     choice: "deb",
     label: "Linux · .deb",
+    switchLabel: ".deb",
     title: "Debian, Ubuntu and derivatives",
     detail: "x86_64, glibc 2.35 or newer.",
     hint: "sudo apt install ./the downloaded file",
@@ -129,6 +140,7 @@ export const BUILD_OFFERS: readonly BuildOffer[] = [
     platform: "linux",
     choice: "rpm",
     label: "Linux · .rpm",
+    switchLabel: ".rpm",
     title: "Fedora, RHEL, openSUSE",
     detail: "x86_64, glibc 2.35 or newer.",
     hint: "sudo dnf install the downloaded file",
@@ -139,6 +151,7 @@ export const BUILD_OFFERS: readonly BuildOffer[] = [
     platform: "linux",
     choice: "appimage",
     label: "Linux · AppImage",
+    switchLabel: "AppImage",
     title: "Any other x86_64 distribution",
     detail: "A portable image, glibc 2.35 or newer.",
     hint: "chmod +x the downloaded file, then run it",

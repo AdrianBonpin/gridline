@@ -6,7 +6,12 @@ emphasises `.deb` with the other two beside it), 15 (an undeterminable platform 
 every build), 16 (no-JS parity — see flow 1).
 
 **Verdict: PASS** in all seven runs. In every run **all six offers stayed present,
-visible and linked**; the only thing the script changes is which one is emphasised.
+visible and linked**; the only thing the script changes is which one is promoted.
+
+*Re-run after the download section was relaid out from three equal-weight card
+groups into one list of rows per platform with the detected build promoted to the
+top of the column as the page's single card. The runs, viewports and emulation are
+unchanged; the measurements below are from that re-run.*
 
 ## Engine and viewports
 
@@ -44,24 +49,28 @@ default user agent and `MacIntel` are genuine.
 2. `set viewport`, `reload`.
 3. Read `navigator.platform`, the section's `data-build-offer-state`, the id of
    every `[data-emphasised]` offer, the count of offers, whether each is laid out
-   and has an `href`, the `aria-current` switch, and the hero download CTA.
-4. For the Intel and RPM runs: `find role link click --name <switch>`, `wait 400`,
-   read the same again.
+   and has an `href`, the order of the platform groups, the first row of each
+   group, the `aria-current` switch, and the hero download CTA.
+4. For the Intel and RPM runs: click the switch by its own hook
+   (`agent_browser click '[data-build-choice="x64"]'` / `…="rpm"`), `wait 400`, read
+   the same again. Click the selector, not `find role link --name Intel`: the
+   macOS rows' links name their chip too, so a name lookup can land on the row
+   instead of the switch and leave the state unchanged.
 
 ## Results
 
 | Run | `navigator.platform` | State | Emphasised | Offers present & visible | Switch `aria-current` |
 | :--- | :--- | :--- | :--- | :---: | :--- |
 | Windows | `Win32` | `windows` | `offer-windows-x64` | **6 / 6** | none |
-| macOS | `MacIntel` | `macos` | `offer-macos-aarch64` | **6 / 6** | `aarch64` |
-| macOS → Intel switch | `MacIntel` | `macos:x64` | `offer-macos-x64` | **6 / 6** | `x64` |
-| Linux | `Linux x86_64` | `linux` | `offer-linux-deb` | **6 / 6** | `deb` |
-| Linux → RPM switch | `Linux x86_64` | `linux:rpm` | `offer-linux-rpm` | **6 / 6** | `rpm` |
+| macOS | `MacIntel` | `macos` | `offer-macos-aarch64` | **6 / 6** | `Apple Silicon` |
+| macOS → Intel switch | `MacIntel` | `macos:x64` | `offer-macos-x64` | **6 / 6** | `Intel` |
+| Linux | `Linux x86_64` | `linux` | `offer-linux-deb` | **6 / 6** | `.deb` |
+| Linux → RPM switch | `Linux x86_64` | `linux:rpm` | `offer-linux-rpm` | **6 / 6** | `.rpm` |
 | Mobile (iPhone UA) | `iPhone` | `mobile` | *none* | **6 / 6** | none |
 | Unknown UA | `""` | `unknown` | *none* | **6 / 6** | none |
 
-No run emphasised more than one offer. `mobile` and `unknown` emphasised none, which
-is the spec's "never guesses wrong at me".
+No run promoted more than one offer. `mobile` and `unknown` promoted none and kept the
+served group order, which is the spec's "never guesses wrong at me".
 
 ### The Intel switch, in detail
 
@@ -76,13 +85,39 @@ script as an in-page link) moved the emphasis from Apple Silicon to Intel:
   "aarchVisible": true,
   "aarchHref": "…/download/v0.9.2/Gridline_0.9.2_aarch64.dmg",
   "x64Href": "…/download/v0.9.2/Gridline_0.9.2_x64.dmg",
-  "switchesCurrent": ["x64"]
+  "switchesCurrent": ["Intel"],
+  "firstRowInMacos": "offer-macos-x64"
 }
 ```
 
-The Apple Silicon card keeps its own link, its own filename and its place in the
-grid — the emphasis moved, nothing was replaced or hidden. `aria-current="true"`
-moved to the switch that is now the current one.
+The Apple Silicon build keeps its own link and its own filename — it becomes the
+first row of the macOS list, not a hidden alternative. `aria-current="true"` moved
+to the switch that is now the current one, and focus moved to the promoted build
+itself (the fragment target), so a keyboard visitor lands on what they asked for.
+
+### The promotion is a DOM move, so reading order is visual order
+
+Measured on the same builds, before and after a switch:
+
+| Probe | macOS | Windows | Linux | Mobile / unknown |
+| :--- | :--- | :--- | :--- | :--- |
+| Group order (`data-build-offer-group`) | `macos, windows, linux` | `windows, macos, linux` | `linux, macos, windows` | `macos, windows, linux` (served) |
+| First row of the detected group | `macos-aarch64` (→ `macos-x64` after the switch) | `windows-x64` | `linux-deb` (→ `linux-rpm`) | — |
+| Promoted card height | 249 px | 249 px | 249 px | rows only, 89–110 px |
+| A row's height | 90 px | 90 px | 90 px | 89–110 px |
+| Offers in the section | 6 | 6 | 6 | 6 |
+
+The card is **2.8× the height of a row** and is the first thing in the section. No
+`order`/`transform` is involved: the group and the row are moved in the DOM, and a
+`scrollIntoView`-free `insertBefore` only happens when the node is not already
+first, so re-applying a choice never moves the node a visitor is standing on.
+
+Keyboard reachability, measured in the same run: every `[data-build-choice]` is an
+`<a href="#offer-…">` with `tabIndex === 0`, `element.focus()` lands on it, `Enter`
+activates it (state `macos:x64` after pressing `Enter` on `Intel`), and within every
+group the switch comes **after** the rows it switches between. The section's
+focusable order matches its painted order: no focusable sits above the one before
+it.
 
 ### The hero download CTA follows the same decision
 
@@ -92,34 +127,30 @@ moved to the switch that is now the current one.
 | macOS / Linux | `/#download` (to the section, because no architecture or package can be guessed) |
 | Mobile / unknown | `…/releases` (the honest destination) |
 
-### macOS and Linux emphasis is Safari-free of architecture guessing
+### No state claims an architecture or a package the browser did not report
 
 Nothing in any state claims an architecture the browser reported: macOS shows both
 `aarch64` and `x64` in every state and only moves which one is highlighted; Linux
 shows `.deb`, `.rpm` and the AppImage in every state.
 
-## One layout observation from this flow (reported, not fixed)
+## The nav-overlap observation from the first run — now fixed
 
-Clicking a switch is an in-page anchor to the offer card, and the fixed nav
-(69 px, `position: fixed`) covers the top of the card that was jumped to: after the
-Intel switch, `#offer-macos-x64` sits at `top: 0` with `scroll-margin-top: 0px`, so
-69 px of it — including the "Intel" title — are behind the nav. The same applies to
-the Linux package switches and to the hero's `#download` jump.
+The first run of this flow recorded a defect it deliberately did not fix: jumping to
+an offer (the switch is an in-page anchor) left the top of the card behind the 69 px
+fixed navigation bar, because `scroll-margin-top` was `0px` on the offer cards.
 
-It is visible in
-[`03-macos-intel-switch-1440.jpg`](../screenshots/03-macos-intel-switch-1440.jpg),
-where the nav band crosses the two macOS cards. It is a real defect but it is not
-this ticket's to fix: the correction is `scroll-margin-top` on the offer cards and
-the section anchors, which is a **declared-scale** value (`scroll-mt-*` is already
-in `www/src/lib/designScale.ts`'s spacing prefix list) and therefore a design
-decision on the ticks that govern the Build Offer section — a wider change than an
-evidence ticket should make unasked. Reported to the maintainer instead of accepted
-silently.
+The relayout fixed it as part of the section's own change: `.build-offer` now
+carries `scroll-margin-top: 8rem` (a declared spacing step, `32`). Measured after
+the RPM switch, `#offer-linux-rpm` sits at `top: 123px` — clear of the 69 px nav,
+whose bottom edge is at `69` — with `scroll-margin-top: 128px` computed. The same
+run measured the Intel switch: `#offer-macos-x64` at `top: 128px`. The defect is
+gone, not worked around.
 
 ## Screenshots
 
 - [`../screenshots/03-macos-intel-switch-1440.jpg`](../screenshots/03-macos-intel-switch-1440.jpg)
-  — the Intel switch applied: `FOR THIS MACHINE` on the Intel card, Apple Silicon
-  still present with its own link.
+  — the Intel switch applied: `FOR THIS MACHINE` on the promoted Intel card, Apple
+  Silicon still present as the next row with its own link.
 - [`../screenshots/03-mobile-no-emphasis-390.jpg`](../screenshots/03-mobile-no-emphasis-390.jpg)
-  — an iPhone user agent: six offers, single column, nothing emphasised.
+  — an iPhone user agent at 390 px: every build a row, nothing promoted, in the
+  order the page served.

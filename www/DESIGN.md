@@ -469,11 +469,24 @@ colour and its own spacing steps — and nothing that is not declared.
   `xl`, padding step 6, the replica inset on `--canvas` at the same radius. The steps are an ordered
   list laid out as a grid: two columns from `md` up, one below it, `gap` step 8. No step is pinned,
   sticky, or taller than its content, so the walk is read at a glance rather than scrolled through.
-- **Build Offer** (`.build-offer`): a Surface that may also be the emphasised one. The served markup
-  never emphasises anything — every offer weighs the same — and the script adds `data-emphasised` to the
-  one offer a visitor's Detected Build names: `--primary` hairline, `--surface-elevated` fill, the
-  `--shadow-lift` shadow, and a mono `xs` / `tracking-label` / `--accent` marker. Emphasis is a state,
-  never a different layout, and it is never applied by hiding the alternatives.
+- **Build Offer** (`.build-offer`): one row in a platform's list — mono `xs` / `tracking-label` label,
+  a `base` semibold title, one `sm` line naming the machine and what to do with the file, and the file
+  name in mono `xs` — separated from the next row by a hairline rather than boxed, so a platform reads
+  as a list and not as a grid of equals. The served markup never promotes anything: with scripts
+  blocked, or for a visitor the browser cannot identify, every build is a row of equal weight. The one
+  offer a visitor's Detected Build names is then **promoted** into the page's single card — its
+  platform group moves to the top of the column, the offer moves to the top of its platform's list, and
+  the same markup is set as a `--surface-elevated` panel with a `--primary` hairline, radius `2xl`,
+  padding step 6 (step 8 from `md`), the `--shadow-lift` shadow, a serif `3xl`/`4xl` title, the file
+  name as a `--primary` / `--on-primary` pill, and a mono `xs` / `tracking-label` / `--accent` marker.
+  Both moves are **DOM moves**, never CSS `order`, so the reading order and the focus order are the
+  visual order; and nothing is hidden, because the alternatives stay exactly where they were as rows,
+  one click each.
+- **Build Offer switch** (`.build-offer-switch`): the one control that promotes another build of the
+  same platform — the two Mac chips by name, the three Linux packages by format (`.deb` / `.rpm` /
+  `AppImage`), never a promoted row's long title. Its choices are ordinary in-page links to the rows
+  they name, so they work with scripts blocked; the one in force carries `aria-current` and `--accent`.
+  It is read after the builds it switches between.
 - **FAQ row** (`.faq-item`): `--surface`, hairline, radius `xl`; the summary is padding step 4 / step 5,
   the body step 6. The chevron turns with the `base` duration.
 - **Navigation link** (`.nav-link`): `--text-muted`, `--text` on hover, and a 1px accent underline that

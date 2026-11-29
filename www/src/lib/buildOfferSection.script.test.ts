@@ -92,6 +92,33 @@ function emphasised(window: Window): string[] {
   );
 }
 
+/** The platform groups, in the order the document now reads them. */
+function groupOrder(window: Window): string[] {
+  return [...window.document.querySelectorAll("[data-build-offer-group]")].map(
+    (group) => group.getAttribute("data-build-offer-group") ?? "",
+  );
+}
+
+/** The group the page has promoted, if any. */
+const detectedGroup = (window: Window) =>
+  window.document
+    .querySelector("[data-build-offer-group][data-build-offer-detected]")
+    ?.getAttribute("data-build-offer-group") ?? null;
+
+/** The first build of one platform's list: the one the page sets as its card. */
+function firstOfferIn(window: Window, platform: string): string {
+  const group = window.document.querySelector(`[data-build-offer-group="${platform}"]`);
+  const offer = group?.querySelector("[data-build-offer]");
+  return offer?.getAttribute("data-build-offer") ?? "";
+}
+
+/** Every offer's `data-build-offer-group` ancestor, so a moved offer is still listed. */
+function listedOffers(window: Window): string[] {
+  return [...window.document.querySelectorAll("[data-build-offer-list] [data-build-offer]")].map(
+    (offer) => offer.getAttribute("data-build-offer") ?? "",
+  );
+}
+
 const WINDOWS: Browser = {
   platform: "Win32",
   userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
@@ -188,6 +215,126 @@ describe.skipIf(!built && !required)("the served page and script emphasise one b
     intel.click();
     expect(visitorState(window)).toBe("windows");
     expect(emphasised(window)).toEqual(["windows-x64"]);
+  });
+
+  describe("the detected platform takes the top slot, and every other build stays a row", () => {
+    // The layout change this file has to hold: the detected platform's group is
+    // moved to the top of the section, and the one build the resolver chose is
+    // moved to the top of its own list. Both are DOM moves rather than CSS
+    // `order`, so the reading order a keyboard follows is the order a visitor
+    // sees. Nothing is hidden and nothing is dropped.
+    const SERVED_ORDER = ["macos", "windows", "linux"];
+
+    it("puts a Windows visitor's installer first, above the other platforms", () => {
+      const window = visit(WINDOWS);
+
+      expect(detectedGroup(window)).toBe("windows");
+      expect(groupOrder(window)[0]).toBe("windows");
+      expect(firstOfferIn(window, "windows")).toBe("windows-x64");
+      expect(listedOffers(window)).toHaveLength(6);
+    });
+
+    it("puts a Mac visitor's Apple Silicon image first, with the Intel build next", () => {
+      const window = visit(MACOS);
+
+      expect(detectedGroup(window)).toBe("macos");
+      expect(groupOrder(window)[0]).toBe("macos");
+      expect(firstOfferIn(window, "macos")).toBe("macos-aarch64");
+      // The other architecture is the next row, not a hidden alternative.
+      const rows = [...window.document.querySelectorAll('[data-build-offer-list] [data-build-offer]')];
+      expect(rows[1]?.getAttribute("data-build-offer")).toBe("macos-x64");
+    });
+
+    it("puts a Linux visitor's .deb first, with the other two packages beside it", () => {
+      const window = visit(LINUX);
+
+      expect(detectedGroup(window)).toBe("linux");
+      expect(groupOrder(window)[0]).toBe("linux");
+      expect(firstOfferIn(window, "linux")).toBe("linux-deb");
+      expect(listedOffers(window)).toHaveLength(6);
+    });
+
+    it("promotes whichever build the visitor picks, keeping it the first row", () => {
+      const window = visit(LINUX);
+      (window.document.querySelector('[data-build-choice="appimage"]') as HTMLElement).click();
+
+      expect(visitorState(window)).toBe("linux:appimage");
+      expect(firstOfferIn(window, "linux")).toBe("linux-appimage");
+      expect(groupOrder(window)[0]).toBe("linux");
+      // The build it displaced is still a row in the same list.
+      expect(listedOffers(window)).toContain("linux-deb");
+      expect(listedOffers(window)).toContain("linux-rpm");
+      expect(listedOffers(window)).toHaveLength(6);
+    });
+
+    it("gives a browser it cannot identify no promotion at all, in the served order", () => {
+      for (const browser of [IPHONE, ANDROID, IPAD_DESKTOP_MODE, UNKNOWN]) {
+        const window = visit(browser);
+
+        expect(detectedGroup(window), "an unidentified visitor was given a platform").toBeNull();
+        expect(groupOrder(window), "an unidentified visitor's platforms were reordered").toEqual(SERVED_ORDER);
+        expect(listedOffers(window)).toHaveLength(6);
+        // Every row keeps the position it was served in.
+        const served = visit({ platform: "", userAgent: "" });
+        expect(listedOffers(window)).toEqual(listedOffers(served));
+      }
+    });
+
+    it("keeps every alternative in the page, so emphasis never narrows the offer", () => {
+      for (const browser of [WINDOWS, MACOS, LINUX, IPHONE, UNKNOWN]) {
+        const window = visit(browser);
+        const links = [...window.document.querySelectorAll("[data-build-offer]")] as HTMLAnchorElement[];
+
+        expect(links).toHaveLength(6);
+        for (const link of links) {
+          expect(link.getAttribute("href"), `${link.id} lost its link`).toContain("/download/v");
+          expect(link.closest("[data-build-offer-list]"), `${link.id} was taken out of its list`).not.toBeNull();
+        }
+      }
+    });
+  });
+
+  describe("the switch is a keyboard-reachable in-page control", () => {
+    const switches = (window: Window) =>
+      [...window.document.querySelectorAll("[data-build-choice]")] as HTMLAnchorElement[];
+
+    it("is a real link to the build it names, reachable with a keyboard", () => {
+      const window = visit(MACOS);
+      const controls = switches(window);
+
+      expect(controls.length, "the section has no switch").toBeGreaterThan(0);
+      for (const control of controls) {
+        const choice = control.getAttribute("data-build-choice") ?? "";
+        const target = control.getAttribute("href") ?? "";
+
+        expect(control.tagName, `the ${choice} switch is not a link`).toBe("A");
+        expect(target.startsWith("#"), `the ${choice} switch is not an in-page link`).toBe(true);
+        expect(
+          window.document.querySelector(target),
+          `the ${choice} switch points at an id the page does not serve`,
+        ).not.toBeNull();
+
+        // A keyboard can land on it, and the target is what it names.
+        control.focus();
+        expect(window.document.activeElement, `the ${choice} switch takes no focus`).toBe(control);
+        expect(control.tabIndex, `the ${choice} switch is out of the tab order`).toBe(0);
+      }
+    });
+
+    it("comes after the builds it switches between, in every platform that has one", () => {
+      const window = visit(LINUX);
+
+      for (const group of [...window.document.querySelectorAll("[data-build-offer-group]")]) {
+        const list = group.querySelector("[data-build-offer-list]");
+        const control = group.querySelector("[data-build-choice]");
+        if (!list || !control) continue;
+        const position = list.compareDocumentPosition(control);
+        expect(
+          (position & 4) !== 0,
+          `the ${group.getAttribute("data-build-offer-group")} switch is read before the builds it names`,
+        ).toBe(true);
+      }
+    });
   });
 
   describe("the nav and hero buttons follow the same detection", () => {

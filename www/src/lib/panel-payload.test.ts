@@ -129,6 +129,14 @@ const budgetFor = (id: PanelId): number =>
  *   it this project owns), or take a decision to raise the spec's budget in the
  *   open. It is not to lower this floor without saying so, and it is not to buy
  *   bytes back by dropping the app fidelity the replica exists to show.
+ * - **The download section's re-layout cost this graph 336 B Node / 338 B Bun**,
+ *   and it is charged here rather than waved through: the promotion is a DOM move
+ *   in `landing.js` (the file went from 3,395 / 3,392 B to 3,731 / 3,730 B), not a
+ *   new dependency, and the section's markup and stylesheet are served HTML and
+ *   CSS, which this budget does not count. Measured after it landed: **90,074 B
+ *   under Node and 90,882 B under Bun** against 92,160 B — 2,086 B and 1,278 B
+ *   free, so the 64 B floor still holds with room, and the visualizer amendment
+ *   above is untouched.
  */
 const REQUIRED_HEADROOM_BYTES = 64;
 

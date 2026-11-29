@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { JSDOM } from "jsdom";
 import {
   BUILD_OFFERS,
   BUILD_OFFER_STATES,
+  BUILD_PLATFORM_ORDER,
   RELEASES_URL,
   buildOfferUrl,
   emphasisStatesByOffer,
@@ -329,5 +331,149 @@ describe.skipIf(!built && !required)("the served download section needs no scrip
     expect(section).toContain("A browser cannot tell");
     expect(section.toLowerCase()).not.toContain("works on every distro");
     expect(section.toLowerCase()).not.toContain("any distribution is supported");
+  });
+});
+
+// --- the served layout -------------------------------------------------------
+
+/**
+ * The section's *shape*, judged on the served markup: **one row per build, in
+ * one list per platform, weighted alike.**
+ *
+ * The download section was three groups of equal-weight cards, which made a
+ * visitor read nine-ish offers to find the file for their own machine. The
+ * layout now is one list of rows per platform, and the one build a visitor's
+ * platform names is *promoted* — moved to the top of its list, its platform to
+ * the top of the section, and set as the page's single card. Promotion is the
+ * script's work and nothing else: these assertions hold the other half of that
+ * bargain, that the served page promotes nothing and still lists every build.
+ */
+describe.skipIf(!built && !required)("the served section is one list of builds per platform", () => {
+  /** The name each platform group is headed with. */
+  const PLATFORM_NAMES = { macos: "macOS", windows: "Windows", linux: "Linux" } as const;
+
+  const dom = new JSDOM(builtHtml || "<!doctype html><html><body></body></html>");
+  const document_ = dom.window.document;
+  const section = document_.querySelector("[data-build-offer-section]");
+
+  /** Every build offer the served page renders, as elements. */
+  const rows = () => [...(section ? section.querySelectorAll("[data-build-offer]") : [])];
+  const groups = () => [...(section ? section.querySelectorAll("[data-build-offer-group]") : [])];
+
+  /** Attributes that describe *which* build this is, rather than how it weighs. */
+  const IDENTITY_ATTRIBUTES = new Set([
+    "id",
+    "href",
+    "class",
+    "data-build-offer",
+    "data-offer-platform",
+    "data-emphasis-in",
+  ]);
+
+  it("renders every build as one list item in its own platform's list", () => {
+    expect(section, "the served page has no Build Offer section").not.toBeNull();
+    expect(rows(), "the served page does not render every build").toHaveLength(BUILD_OFFERS.length);
+
+    for (const row of rows()) {
+      const id = row.getAttribute("data-build-offer");
+      expect(row.tagName, `${id} is not a link`).toBe("A");
+      // A row, not a card in a grid: the link is the whole of one list item.
+      expect(row.parentElement?.tagName, `${id} is not a list item`).toBe("LI");
+      const list = row.parentElement?.parentElement;
+      expect(list?.tagName, `${id} does not sit in a list`).toBe("UL");
+      expect(list?.hasAttribute("data-build-offer-list"), `${id}'s list is not marked as one`).toBe(true);
+      expect(row.parentElement?.querySelectorAll("a"), `${id} shares its row with another link`).toHaveLength(1);
+
+      // The list belongs to the platform the offer belongs to.
+      const group = list?.closest("[data-build-offer-group]");
+      expect(group, `${id} is not inside a platform group`).not.toBeNull();
+      expect(group?.getAttribute("data-build-offer-group"), `${id} is listed under another platform`).toBe(
+        row.getAttribute("data-offer-platform"),
+      );
+    }
+  });
+
+  it("serves every build with the same markup, so none is served as the chosen one", () => {
+    // Promotion is the page's script's work, and it has to be the *only* thing
+    // that distinguishes one build from another: a served class, attribute or
+    // wrapper that singled one out would be a highlight a no-script visitor
+    // (and a visitor whose script failed) keeps forever.
+    const classes = rows().map((row) => row.getAttribute("class"));
+    expect(new Set(classes).size, `builds are served with different classes: ${classes.join(" | ")}`).toBe(1);
+
+    const extras = new Set(
+      rows().flatMap((row) =>
+        [...row.attributes]
+          .map((attribute) => attribute.name)
+          // Astro's own style scoping tag is uniform across the section.
+          .filter((name) => !IDENTITY_ATTRIBUTES.has(name) && !name.startsWith("data-astro-cid-")),
+      ),
+    );
+    expect([...extras], "a build is served with an attribute the others do not carry").toEqual([]);
+
+    for (const attribute of ["data-emphasised", "aria-current", "data-build-offer-state", "data-build-offer-detected"]) {
+      expect(
+        section?.querySelector(`[${attribute}]`),
+        `the served section carries \`${attribute}\`, which only the script may set`,
+      ).toBeNull();
+    }
+  });
+
+  it("serves the platforms in their fixed order, each with a heading and its builds", () => {
+    expect(groups().map((group) => group.getAttribute("data-build-offer-group"))).toEqual([
+      ...BUILD_PLATFORM_ORDER,
+    ]);
+
+    for (const group of groups()) {
+      const platform = group.getAttribute("data-build-offer-group");
+      const offered = [...group.querySelectorAll("[data-build-offer]")].map((row) =>
+        row.getAttribute("data-build-offer"),
+      );
+      expect(offered, `${platform} does not list exactly its own builds`).toEqual(
+        BUILD_OFFERS.filter((offer) => offer.platform === platform).map((offer) => offer.id),
+      );
+      // Each platform is named, so the list beneath the promoted build says
+      // whose files it holds.
+      const heading = group.querySelector("h3");
+      expect(heading, `${platform} has no heading`).not.toBeNull();
+      expect((heading?.textContent ?? "").trim(), `${platform} is headed with another name`).toBe(
+        PLATFORM_NAMES[platform as keyof typeof PLATFORM_NAMES],
+      );
+    }
+  });
+
+  it("names the builds a visitor has to choose between, in the group that owns them", () => {
+    const textOf = (platform: string) =>
+      (groups().find((group) => group.getAttribute("data-build-offer-group") === platform)?.textContent ?? "")
+        .replace(/\s+/g, " ");
+
+    // Both Mac architectures, named as the two that exist.
+    expect(textOf("macos")).toContain("Apple Silicon");
+    expect(textOf("macos")).toContain("Intel");
+    expect(textOf("macos")).toContain("aarch64");
+    expect(textOf("macos")).toContain("x64");
+
+    // All three Linux packages, each named, so the .deb is first among equals
+    // rather than the only one a visitor can find.
+    expect(textOf("linux")).toContain(".deb");
+    expect(textOf("linux")).toContain(".rpm");
+    expect(textOf("linux")).toContain("AppImage");
+  });
+
+  it("names the choice in the switch: the two Mac chips, the three Linux formats", () => {
+    const switchLabels = (platform: string) => {
+      const group = groups().find((candidate) => candidate.getAttribute("data-build-offer-group") === platform);
+      return [...(group?.querySelectorAll("[data-build-choice]") ?? [])].map((link) =>
+        (link.textContent ?? "").trim(),
+      );
+    };
+
+    // A Mac visitor chooses between the two chips that exist, by name.
+    expect(switchLabels("macos")).toEqual(["Apple Silicon", "Intel"]);
+    // A Linux visitor chooses between the three packages, by format: `.deb` is
+    // first, and the `.rpm` and the AppImage are the same one control away.
+    expect(switchLabels("linux")).toEqual([".deb", ".rpm", "AppImage"]);
+    // Windows publishes one build, so it has nothing to switch between.
+    expect(switchLabels("windows")).toEqual([]);
   });
 });

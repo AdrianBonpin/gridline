@@ -144,7 +144,7 @@ The user agents used for the recorded run:
 | macOS | *(none — the host is a real Mac, so the default UA/platform is genuine)* | *(none)* | `macos` → `offer-macos-aarch64` |
 | macOS, Intel | as macOS, then click the `Intel` switch | *(none)* | `macos:x64` → `offer-macos-x64` |
 | Linux | `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36` | `linux.js` | `linux` → `offer-linux-deb` |
-| Linux, RPM | as Linux, then click the `Fedora, RHEL, openSUSE` switch | `linux.js` | `linux:rpm` → `offer-linux-rpm` |
+| Linux, RPM | as Linux, then click the `.rpm` switch | `linux.js` | `linux:rpm` → `offer-linux-rpm` |
 | Mobile | `Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1` | `iphone.js` | `mobile` → nothing emphasised |
 | Unknown | `Mozilla/5.0 (compatible; AcmeFeedReader/2.1; +https://example.invalid/bot)` | `unknown.js` | `unknown` → nothing emphasised |
 
@@ -165,10 +165,12 @@ JS
 ```
 
 The Intel switch is an ordinary in-page link (`data-build-choice="x64"`), so click
-it like a visitor:
+it like a visitor — by its own hook, because the macOS row links name their chip too
+(`find role link --name Intel` can land on the row and leave the state unchanged):
 
 ```bash
-agent_browser find role link click --name Intel
+agent_browser click '[data-build-choice="x64"]'
+agent_browser click '[data-build-choice="rpm"]'
 ```
 
 **Every alternative must stay present and visible in every run** — that is the
