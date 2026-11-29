@@ -20,13 +20,22 @@ import { fileURLToPath } from "node:url";
  * anything out; a browser flow found it, and this is the guard that keeps it
  * found.
  *
- * The rule asserted: **every `lg:col-span-*` grid item also declares `min-w-0`**.
- * It is a source rule with a browser-measured justification rather than a
- * restatement of the implementation: the class is the only thing that makes the
- * measurement come out at `scrollWidth === clientWidth`.
+ * **The grid the hazard lives in has moved, and so has the anchor.** The landing
+ * page has one multi-track grid left that holds replica panels — the feature
+ * timeline's two-column `<ol>` — because the feature section stopped staging its
+ * own panels (it points at the Guided Tour instead). So the guard names that grid
+ * and its card directly rather than scanning for `lg:col-span-*` classes, which
+ * no component declares any more: an anchor that matches nothing is a vacuous
+ * guard, and a vacuous guard reports safety it never checked. The general
+ * `col-span` sweep stays for the next grid that spans columns, without pretending
+ * it is the anchor.
  */
 const SOURCE_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const COMPONENTS = join(SOURCE_ROOT, "src", "components");
+
+/** The timeline's grid, and the card that fills one of its tracks. */
+const TIMELINE = readFileSync(join(COMPONENTS, "sections", "TimelineSection.astro"), "utf8");
+const TIMELINE_CARD = readFileSync(join(COMPONENTS, "timeline", "TimelineStep.astro"), "utf8");
 
 /** Every `.astro`/`.tsx` file under `src/components`, relative to `www/src`. */
 function componentFiles(directory: string): string[] {
@@ -35,6 +44,12 @@ function componentFiles(directory: string): string[] {
     if (entry.isDirectory()) return componentFiles(path);
     return /\.(astro|tsx)$/.test(entry.name) ? [path] : [];
   });
+}
+
+/** The class attribute of the first element in a source whose opening tag matches. */
+function classesOf(source: string, openTag: RegExp): string {
+  const tag = openTag.exec(source)?.[0] ?? "";
+  return /class="([^"]*)"/.exec(tag)?.[1] ?? "";
 }
 
 /** A grid item that spans columns on the `lg` breakpoint. */
@@ -59,16 +74,36 @@ function gridItemsMissingMinWidth(): Finding[] {
 }
 
 describe("grid tracks cannot stretch the page past the viewport", () => {
-  it("finds the spanning grid items at all", () => {
+  it("finds the replica grid and its card, so a pass is not an empty read", () => {
     // A regex that matched nothing would make this file vacuous, and a vacuous
     // guard is worse than none: it reports safety it never checked.
-    const spanning = componentFiles(COMPONENTS).flatMap((file) => [
-      ...readFileSync(file, "utf8").matchAll(COL_SPAN),
-    ]);
+    const grid = classesOf(TIMELINE, /<ol\b[^>]*\bclass="[^"]*"[^>]*>/);
+    expect(grid, "the timeline's steps are no longer a grid container").toMatch(/(?:^|\s)grid(?:\s|$)/);
+    expect(grid, "the timeline's grid is no longer two columns on a wide viewport").toMatch(
+      /\bmd:grid-cols-2\b/,
+    );
+
+    const card = classesOf(TIMELINE_CARD, /<li\b[^>]*\bclass="[^"]*"[^>]*>/);
     expect(
-      spanning.length,
-      "no `lg:col-span-*` grid item was found under www/src/components, so this check proves nothing",
-    ).toBeGreaterThan(0);
+      card,
+      "no grid item holding a replica panel was found under www/src/components, so this check " +
+        "proves nothing",
+    ).not.toBe("");
+  });
+
+  it("requires the grid item that holds a replica panel to declare min-w-0", () => {
+    // The measured defect this holds: a replica panel's min-content width (522px
+    // at the narrowest layouts) is wider than one timeline column, and a grid
+    // item's automatic minimum size *is* that width — so without `min-w-0` the
+    // track stretches and the document scrolls sideways.
+    const card = classesOf(TIMELINE_CARD, /<li\b[^>]*\bclass="[^"]*"[^>]*>/);
+    expect(
+      card.split(/\s+/),
+      "the card that holds a replica panel does not declare `min-w-0`. Its automatic minimum " +
+        "size is then the panel's min-content width, which stretches the column past the viewport " +
+        "on a narrow screen and gives the page a horizontal scrollbar (measured: 546 px of " +
+        "document at a 390 px viewport). Add `min-w-0`.",
+    ).toContain("min-w-0");
   });
 
   it("requires every spanning grid item to also declare min-w-0", () => {

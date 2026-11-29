@@ -2,45 +2,22 @@
 /**
  * The feature section: the page's central claim, then what proves it.
  *
- * Ticket 14 owns this section. It states the argument once — everything the paid
- * apps lock behind a subscription is in the free app — and makes the query →
- * edit → stage story its **evidence**, not one card among six. The remaining
- * capabilities are native `<details>` rows underneath, so a visitor reads the
- * one they care about instead of scanning a grid of equals.
+ * It states the argument once — everything the paid apps lock behind a
+ * subscription is in the free app — and names the one story that shows how the
+ * app behaves as its **evidence**. The story itself is told elsewhere and this
+ * section points at it: the Guided Tour in the hero *demonstrates* it
+ * interactively, the timeline below *illustrates* it one capability at a time.
+ * Restating it here as three numbered beats beside two more copies of the
+ * demo's panels made the page say the same thing a third time, so what remains
+ * is the reference plus the one line a reader needs to know what the argument
+ * rests on. Nothing is claimed here that the tour does not actually do.
  *
- * The demonstration is the Guided Tour's own panel components, rendered once at
- * build time (`components/timeline/staticPanels.ts`, `staticWorkspace.ts`) and
- * marked `inert`: they are illustrations of the real thing, and the interactive
- * copy is in the hero above. There is no second copy of a panel's markup here.
+ * The remaining capabilities are native `<details>` rows underneath, so a
+ * visitor reads the one they care about instead of scanning a grid of equals.
  *
  * The `#features` anchor is the one the navigation and the footer link to, and
  * it has to keep resolving with scripts blocked.
  */
-import { staticPanelOf } from "../timeline/staticPanels";
-import { staticOnSelectStop, staticWorkspace } from "../timeline/staticWorkspace";
-
-const QueryEvidence = staticPanelOf("query");
-const ChangesEvidence = staticPanelOf("changes");
-const queryScene = staticWorkspace("query");
-const stagedScene = staticWorkspace("staged");
-
-const beats = [
-  {
-    id: "run",
-    title: "Run the statement",
-    body: "Write SQL and run it with ⌘↵. The rows are that statement's own answer; a statement the demo cannot answer says so instead of inventing a result.",
-  },
-  {
-    id: "edit",
-    title: "Edit a cell",
-    body: "Double-click a cell the application would let you write. A primary key, a generated column, or a view never opens an editor at all, so a write only ever starts where it can finish.",
-  },
-  {
-    id: "stage",
-    title: "Watch it wait",
-    body: "The edit enters the changes queue with its previous and new values. Nothing is written to anything until you apply the queue.",
-  },
-] as const;
 
 const capabilities = [
   {
@@ -100,85 +77,27 @@ const capabilities = [
       </h2>
       <p class="mt-6 text-lg leading-relaxed text-[var(--text-muted)]">
         No paywall, no seat count, no tab limit, no saved-query cap. The free app is the whole app:
-        every connection type, every editor, every export. The rest of this page is the evidence.
+        every connection type, every editor, every export.
       </p>
     </div>
 
     <!--
-      `min-w-0` on both tracks is load-bearing, not tidying. A grid item's
-      automatic minimum size is its *min-content* width, so the replica beside
-      the copy (a 522px min-content panel at the narrowest widths) stretched
-      both tracks past the viewport and gave the whole page a horizontal
-      scrollbar below ~546px — a phone visitor could pan the layout sideways.
-      Measured in Chrome 148 at a 390px viewport: without it
-      `documentElement.scrollWidth` is 546 against a 390px client width, with it
-      the tracks are 342px and the document is 390px.
+      The argument's evidence, named once and pointed at rather than re-staged.
+
+      The hairline above and below is this block's whole weight: it is a
+      statement of what the section rests on, not a component of its own. It
+      carries no panel, no beat list and no id — the demonstration is the Guided
+      Tour's job (`components/hero/`), the per-capability illustration is the
+      timeline's (`components/timeline/`), and both are already on the page.
     -->
-    <div class="mt-16 grid gap-12 lg:mt-20 lg:grid-cols-12 lg:items-start">
-      <div class="min-w-0 lg:col-span-5">
-        <p class="font-mono text-xs uppercase tracking-label text-[var(--text-muted)]">The evidence</p>
-        <h3 class="mt-3 font-serif text-3xl leading-display md:text-4xl">
-          Run a query. Edit a cell. Watch it wait.
-        </h3>
-        <p class="mt-5 text-base leading-relaxed text-[var(--text-muted)]">
-          One story shows how the whole app behaves: reading is immediate, writing is deliberate,
-          and you can see the difference before anything happens.
-        </p>
-
-        <ol class="mt-8 list-none space-y-6 p-0">
-          {
-            beats.map((beat, index) => (
-              <li class="flex gap-4" data-anchor-beat={index + 1}>
-                <span
-                  aria-hidden="true"
-                  class="mt-1 font-mono text-xs text-[var(--accent)]"
-                >
-                  0{index + 1}
-                </span>
-                <div>
-                  <h4 class="text-base font-semibold">{beat.title}</h4>
-                  <p class="mt-1 text-sm leading-relaxed text-[var(--text-muted)]">{beat.body}</p>
-                </div>
-              </li>
-            ))
-          }
-        </ol>
-      </div>
-
-      <div class="min-w-0 lg:col-span-7">
-        <figure class="m-0">
-          {/* `@container`: the evidence below is a panel served into this box,
-              so the box is what the panel measures itself against (see
-              `timeline/TimelineStep.astro` for why). At 1440px this track is
-              697px, comfortably past the 576px (`@xl`) a pane split asks for. */}
-          <div
-            class="flex flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--canvas)] @container"
-            inert
-            aria-hidden="true"
-          >
-            <QueryEvidence
-              workspace={queryScene}
-              onSelectStop={staticOnSelectStop}
-              replicaId="anchor-query"
-            />
-          </div>
-          <div
-            class="mt-5 flex flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--canvas)] @container"
-            inert
-            aria-hidden="true"
-          >
-            <ChangesEvidence
-              workspace={stagedScene}
-              onSelectStop={staticOnSelectStop}
-              replicaId="anchor-changes"
-            />
-          </div>
-          <figcaption class="mt-4 font-mono text-xs leading-relaxed text-[var(--text-subtle)]">
-            A static copy of the Guided Tour's query editor and changes queue. Walk the live tour
-            above to type, edit, apply, or revert.
-          </figcaption>
-        </figure>
-      </div>
+    <div class="mx-auto mt-12 max-w-measure border-y border-[var(--border)] py-8 text-center">
+      <p class="font-mono text-xs uppercase tracking-label text-[var(--text-muted)]">The evidence</p>
+      <p class="mt-4 text-lg leading-relaxed text-[var(--text-muted)]">
+        The Guided Tour above walks through the one story that shows how the whole app behaves: a
+        statement run and answered, a cell edited, and that edit waiting in the changes queue until
+        you apply it. Reading is immediate, writing is deliberate, and you can see the difference
+        before anything is written.
+      </p>
     </div>
 
     <div class="mt-20 lg:mt-28">

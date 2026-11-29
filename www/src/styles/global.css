@@ -256,9 +256,10 @@ html.light {
  * A copy that cannot be scrolled must not hold content that could only be
  * reached by scrolling it.
  *
- * The feature timeline and the Features section serve the tour's own panels
- * `inert` (`timeline/TimelineStep.astro`, `sections/FeatureSection.astro`): a
- * picture of the application, not a second set of live controls. `inert` takes
+ * The feature timeline serves the tour's own panels `inert`
+ * (`timeline/TimelineStep.astro`): a picture of the application, not a second set
+ * of live controls. (The Features section serves no panel: it points at the tour
+ * instead of staging a third copy of it.) `inert` takes
  * pointer input, so an `overflow-x: auto` region inside a copy is a scroller
  * nobody can scroll — whatever sits past its right edge is cut, and no gesture,
  * key or scrollbar gets it back. Measured in Chrome 148 at a 390px viewport: the

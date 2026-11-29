@@ -13,13 +13,17 @@ import {
  * **An `inert` copy cannot be scrolled, so nothing in it may be reachable only by
  * scrolling — and `overflow: hidden` alone is not the fix.**
  *
- * The feature timeline (`timeline/TimelineStep.astro`) and the Features section
- * (`sections/FeatureSection.astro`) serve the Guided Tour's own panels
- * `inert`+`aria-hidden`: a picture of the application, not a second set of live
- * controls. `inert` takes pointer input, so an `overflow-x: auto` region inside a
+ * The feature timeline (`timeline/TimelineStep.astro`) serves the Guided Tour's
+ * own panels `inert`+`aria-hidden`: a picture of the application, not a second set
+ * of live controls. `inert` takes pointer input, so an `overflow-x: auto` region inside a
  * copy is a scroller nobody can use — no drag, no shift-wheel, no scrollbar, and
  * no keyboard. Whatever sits past its right edge is cut, and the copy silently
  * shows less than it has.
+ *
+ * The Features section (`sections/FeatureSection.astro`) used to serve two more
+ * copies; it no longer serves any, because the demonstration is the hero's and the
+ * per-capability illustration is the timeline's. The rules below are unchanged
+ * and still apply to every copy the page serves.
  *
  * That cutting is the defect the maintainer reported ("text clipping on Objects"),
  * and hiding the overflow does not fix it: a hidden overflow on content that does
@@ -323,9 +327,11 @@ const declares = (candidates: Rule[], property: string, values: RegExp) =>
 
 describe.skipIf(!built && !required)(`the served copies cannot be scrolled (${BUILD_HINT})`, () => {
   it("finds the inert copies and their scrollers, so a pass is not an empty read", () => {
-    // Eight copies: the six timeline steps plus the Features section's two
-    // evidence panels. A pass that read no copy would prove nothing.
-    expect(inertCopies(served).length, "no inert copy in the served page").toBeGreaterThanOrEqual(8);
+    // Six copies: one per timeline step. The Features section used to add two
+    // (its evidence pair); it now points at the Guided Tour instead of staging
+    // the demo a third time, so the timeline's steps are the page's only static
+    // copies — and every one of them still has to be checkable here.
+    expect(inertCopies(served).length, "no inert copy in the served page").toBeGreaterThanOrEqual(6);
     expect(scrollers.length, "no scroller in any inert copy").toBeGreaterThan(0);
   });
 
