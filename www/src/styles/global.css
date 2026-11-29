@@ -12,6 +12,14 @@
  * the application's design system, not the website's. See the file's own header.
  */
 @import "./replica.css";
+/*
+ * The themes-and-accents showcase's palette: the desktop application's ten accent
+ * presets and its two theme palettes, painted into three miniature app windows.
+ * Declared as an exemption in DESIGN.md for the same reason `replica.css` is —
+ * its values are the application's — and it writes colour only: layout, spacing,
+ * radii and the picker's states are here, in the site's own tokens.
+ */
+@import "./app-preview.css";
 
 /*
  * Metrically matched fallback faces (DESIGN.md → Typography, "Metrically
@@ -193,6 +201,32 @@ html.light {
   .section-animate.is-revealed > * {
     animation: none;
   }
+}
+
+/*
+ * The themes-and-accents showcase (`sections/ThemeShowcase.astro`).
+ *
+ * Its *palette* is the application's and lives in `app-preview.css`, which
+ * DESIGN.md declares exempt; its interaction states are site chrome, so they are
+ * written here, from the site's own tokens. The picker is a radio group whose
+ * inputs are `sr-only`: the label is what a visitor sees and what a keyboard
+ * focuses through the radios behind it.
+ *
+ * The selected accent is marked by a hairline ring drawn *outside* the swatch and a
+ * small size change rather than by its fill: the ring is the site's own text
+ * colour, so it reads against every one of the ten presets and in both themes,
+ * and a visitor who cannot separate two presets can still see which one is
+ * theirs. Keyboard focus is a second, inner hairline, so "selected" and
+ * "focused" never look the same.
+ */
+.app-palette input:checked + label {
+  outline: 1px solid var(--text);
+  outline-offset: 2px;
+  transform: scale(1.1);
+}
+
+.app-palette input:focus-visible + label {
+  border-color: var(--text);
 }
 
 /*

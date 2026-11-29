@@ -24,6 +24,7 @@ import Layout from "../layouts/Layout.astro";
 import HeroSection from "../components/sections/HeroSection.astro";
 import BuildOfferSection from "../components/sections/BuildOfferSection.astro";
 import FeatureSection from "../components/sections/FeatureSection.astro";
+import ThemeShowcase from "../components/sections/ThemeShowcase.astro";
 import TimelineSection from "../components/sections/TimelineSection.astro";
 import OpenSourceSection from "../components/sections/OpenSourceSection.astro";
 import FaqSection from "../components/sections/FaqSection.astro";
@@ -89,6 +90,10 @@ const jsonLd = [
   <HeroSection version={version} />
   <BuildOfferSection version={version} />
   <FeatureSection />
+  {/* Supporting detail for the features block: the app's themes and accents. A
+      minor showcase that continues the section above it rather than opening one
+      of its own, and it ships no JavaScript (native radios + CSS only). */}
+  <ThemeShowcase />
   <TimelineSection />
   <OpenSourceSection />
   <FaqSection />
