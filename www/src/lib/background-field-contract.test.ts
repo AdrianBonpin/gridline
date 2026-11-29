@@ -226,7 +226,22 @@ describe.skipIf(!built && !required)("the field is served as decoration", () => 
     // Nothing waits for the field: no `<noscript>` undo, and no attribute on
     // the canvas reserves space before the script measures it, so a blocked or
     // failed script leaves the page exactly as served.
-    expect(html, "the page carries a <noscript> fallback for the field").not.toMatch(/<noscript[\s>]/i);
+    //
+    // The page does serve one `<noscript>` rule, and it is not this: it hides the
+    // navigation's theme toggle, the one control whose whole behaviour is
+    // JavaScript, and it is reviewed rule by rule in `no-js-visibility.test.ts`
+    // (only `#theme-toggle{display:none}` is allowed to appear in a `<noscript>`
+    // on this site). So the assertion here is the field's own: no fallback for the
+    // field, named or addressed, and nothing that draws one.
+    const noscriptBlocks = [
+      ...html.matchAll(/<noscript\b[^>]*>([\s\S]*?)<\/noscript>/gi),
+    ].map((match) => match[1]);
+    for (const block of noscriptBlocks) {
+      expect(
+        block,
+        "the page carries a <noscript> fallback for the field, so something waits for its script",
+      ).not.toMatch(/background[-_]?field|canvas/i);
+    }
     const canvasTag = /<canvas\b[^>]*>/i.exec(fieldMarkup(html))?.[0] ?? "";
     expect(canvasTag, "the canvas reserves space in the markup").not.toMatch(
       /\b(?:width|height)="\d+"/i,

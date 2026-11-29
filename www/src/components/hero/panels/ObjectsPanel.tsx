@@ -273,8 +273,23 @@ function SyntaxCode({ source }: { source: string }) {
   const gutter = String(lines.length).length;
 
   return (
-    <div className="overflow-x-auto overscroll-x-none">
-      <pre className="text-xs leading-6 font-mono whitespace-pre w-max min-w-full">
+    // In the app the source scrolls sideways, and in the live replica it still
+    // does — a scroller is a control a visitor uses. A served copy cannot (it is
+    // `inert`), so two marker classes say what the block is and `global.css` gives
+    // them a rule that applies *only* inside a copy:
+    //
+    // - `replica-scroller` on the frame — "this is the app's horizontal
+    //   scroller". A served copy (the timeline card, the Features evidence) is
+    //   `inert` and therefore cannot scroll, so the 205px this frame held past
+    //   its edge at 390px were simply cut. In a copy the frame stops scrolling.
+    // - `replica-wraps` on the block — "this text may break to fit". A copy wraps
+    //   the line instead of hiding its end, which is the readable half of the
+    //   trade: 12 numbered lines stay 12 numbered lines.
+    //
+    // Both classes do nothing in the replica itself, where the block is the
+    // app's: `w-max` inside `whitespace-pre`, scrolled.
+    <div className="replica-scroller overflow-x-auto overscroll-x-none">
+      <pre className="replica-wraps text-xs leading-6 font-mono whitespace-pre w-max min-w-full">
         {lines.map((line, index) => (
           <div key={index} className="flex hover:bg-surface/30">
             <span
@@ -400,8 +415,14 @@ function ObjectDetail({ type, item }: { type: ObjectType; item: DemoObjectItem }
         {/* The signature wraps below `md` instead of truncating: a phone window
             is 342px wide, and `get_user_orders(uid int4, …)` cut at the comma
             says nothing about the object it is naming. Above `md` the app's
-            single-line truncation is kept. */}
-        <div className="text-lg font-semibold text-text font-mono min-w-0 truncate max-md:whitespace-normal max-md:overflow-visible">
+            single-line truncation is kept. `w-full` is the one addition, and it
+            is what makes `truncate` a truncation rather than an overflow: with a
+            width of `auto` this box is its own text's min-content width, and a
+            nowrap signature longer than the pane (a served copy's detail pane is
+            280px at a 768px viewport) grew the header 11px past it — a horizontal
+            overflow in a region that only a pointer can scroll. At its own size
+            the two forms draw the same glyphs; narrower, this one ellipsises. */}
+        <div className="text-lg font-semibold text-text font-mono min-w-0 w-full truncate max-md:whitespace-normal max-md:overflow-visible">
           {item.name}
           {item.signature}
         </div>
@@ -411,7 +432,14 @@ function ObjectDetail({ type, item }: { type: ObjectType; item: DemoObjectItem }
         </p>
       </div>
 
-      <div style={{ overflowX: "auto", width: "100%" }}>
+      {/* The detail's content column: the app's horizontal scroller, because a
+          field row or a long signature can be wider than the pane. It is a class
+          rather than the inline `style` it used to be (`overflow-x: auto` in an
+          attribute no stylesheet can outrank) so that a served copy can be told
+          what it actually is: `replica-scroller`, a scroller an `inert` copy
+          cannot scroll, which `global.css` turns back into a fitting box. The
+          computed style in the live replica is unchanged. */}
+      <div className="replica-scroller overflow-x-auto w-full">
         <SectionHeader label={FIELD_SECTION[type]} />
         <FieldRows rows={item.detail} labelWidth={labelWidth} />
 

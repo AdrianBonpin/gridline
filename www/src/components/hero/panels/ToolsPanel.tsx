@@ -284,7 +284,7 @@ export default function ToolsPanel() {
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-auto">
+      <div className="replica-scroller flex-1 overflow-auto">
         {/* Toolbar header */}
         <div className="flex items-center justify-between border-b border-border px-4 py-2">
           <div className="flex min-w-0 items-center gap-2">
@@ -422,11 +422,28 @@ export default function ToolsPanel() {
               and the only thing that can overflow a line is a token too long to
               fit one (the connection URL), which the `overflow-x-auto` underneath
               lets a reader scroll to instead of hiding. Copy still reads the
-              whole string: the spaces between the tokens are text nodes. */}
-          <pre className="overflow-x-auto text-xs text-text bg-surface-raised p-3 whitespace-pre-wrap break-words font-mono leading-relaxed">
+              whole string: the spaces between the tokens are text nodes.
+
+              The two marker classes carry what a *served copy* has to do about
+              that, and both are inert in the replica (`global.css`,
+              `src/lib/inert-copies.test.ts`): `replica-scroller` on the frame,
+              because a copy is `inert` and cannot scroll the 134px the URL held
+              past its edge at 390px; `replica-wraps` on the URL token alone,
+              because a copy breaks that one token rather than cutting it. The
+              other tokens keep `whitespace-nowrap` in a copy too — they fit, and
+              a flag that broke after its hyphens would read worse than it does. */}
+          <pre className="replica-scroller overflow-x-auto text-xs text-text bg-surface-raised p-3 whitespace-pre-wrap break-words font-mono leading-relaxed">
             {command.split(" ").map((token, index) => (
               <span key={index}>
-                <span className="whitespace-nowrap">{token}</span>{" "}
+                <span
+                  className={
+                    token.includes("://")
+                      ? "whitespace-nowrap replica-wraps"
+                      : "whitespace-nowrap"
+                  }
+                >
+                  {token}
+                </span>{" "}
               </span>
             ))}
           </pre>

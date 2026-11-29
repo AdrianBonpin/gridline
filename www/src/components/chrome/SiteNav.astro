@@ -35,6 +35,19 @@
  * bottom of this file, inlined (`is:inline`) so it is not part of the page's
  * bundled JavaScript: an open menu over the page a visitor just navigated to is
  * the one thing a CSS-only disclosure cannot fix on its own.
+ *
+ * **The theme toggle is the one control here that cannot work without a script.**
+ * It is a `<button>` whose whole behaviour is `landing.js` (flip the `light`
+ * class, store the choice); with scripting unavailable it is a button that does
+ * nothing, which is the inert control this project's own tour tests fail a panel
+ * for. So a `<noscript>` rule removes it (`<noscript>` below, reviewed by
+ * `src/lib/no-js-visibility.test.ts`) and leaves every other control in place —
+ * because every other control works with no script at all: the four destinations
+ * are anchors with real `href`s, and the menu is a native `<details>`. The
+ * distinction that matters is **content versus control**: content is never hidden
+ * in anticipation of a script (the rule the whole page is built on), while a
+ * control that cannot function without one is a claim the page cannot keep. The
+ * comment at the rule states it in full.
  */
 ---
 
@@ -52,6 +65,35 @@
         <a href="https://github.com/AdrianBonpin/gridline" target="_blank" rel="noopener" class="nav-link">GitHub</a>
         <a href="/#download" data-download data-download-label class="nav-link">Download</a>
       </div>
+
+      <!--
+        The toggle is removed when scripting is unavailable, because without a
+        script it cannot do the one thing it exists to do.
+
+        This is **not** an exception to the page's visibility rule, it is the
+        other side of it. The rule is that *content* is never hidden in
+        anticipation of a script (`global.css`'s "base state is the visible
+        state", and `src/lib/no-js-visibility.test.ts` behind it): a visitor whose
+        script never runs must still read the page. A control is not content. One
+        that provably cannot function without a script is a lie about what the
+        page can do, and the lie is worse than the absence — the Guided Tour's own
+        tests fail a panel for rendering an inert control. So the honest state for
+        a scriptless visitor is a navigation with no theme switch, and a rule that
+        can only ever apply in that state is the way to serve it.
+
+        The scope is the whole of the claim: `#theme-toggle`, nothing else. The
+        four destinations are anchors and the phone menu is a `<details>`, both of
+        which work with no script, so neither is touched. `<style is:inline>`
+        keeps the rule inside the `<noscript>` the browser only parses as markup
+        when scripting is off — Astro does not hoist or bundle it.
+      -->
+      <noscript>
+        <style is:inline>
+          #theme-toggle {
+            display: none;
+          }
+        </style>
+      </noscript>
 
       <!--
         One control for every width. `p-3` around a `text-sm` glyph is 44×44: the

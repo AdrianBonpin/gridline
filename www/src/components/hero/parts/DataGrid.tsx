@@ -32,8 +32,11 @@ import { abbreviateType, columnReadOnlyReason, type DemoColumn } from "../demoDa
  * its columns — so the scroller's extent follows from them at either step. The
  * **served** copies then change the rule again: they are `inert`, and an inert
  * subtree takes no pointer input, so a horizontal scroller there would hold
- * columns nobody could reach. They show the columns that fit instead (also
- * `global.css`).
+ * columns nobody could reach. The grid box therefore carries the `replica-scroller`
+ * marker, and a copy lays the row out to fit instead: two whole columns, a third
+ * once the grid itself is 28rem wide, the rest dropped whole rather than sliced
+ * (`global.css` → "the grid in a copy"). That rule is not in a media query, because
+ * a copy is as wide as its card and not as wide as the window.
  *
  * Three departures, stated:
  *
@@ -173,7 +176,7 @@ export default function DataGrid({
       <div
         role="grid"
         aria-label={label}
-        className="overflow-auto h-full outline-none"
+        className="replica-scroller overflow-auto h-full outline-none"
         style={{ overscrollBehavior: "none" }}
       >
         <div className="sticky top-0 z-10">

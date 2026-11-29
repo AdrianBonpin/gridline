@@ -85,6 +85,9 @@ const startTag = (html: string, pattern: RegExp): string => pattern.exec(html)?.
 /** The `class` attribute of a start tag. */
 const classOf = (tag: string): string => /class="([^"]*)"/.exec(tag)?.[1] ?? "";
 
+/** The page without its comments: a comment may quote markup that is not served. */
+const withoutComments = (html: string) => html.replace(/<!--[\s\S]*?-->/g, "");
+
 describe.skipIf(!built && !required)(`the phone's navigation (${BUILD_HINT})`, () => {
   for (const page of PAGES) {
     describe(page.route, () => {
@@ -150,6 +153,50 @@ describe.skipIf(!built && !required)(`the phone's navigation (${BUILD_HINT})`, (
         // and `px-4` widens a ~13px glyph to ~45px. (DESIGN.md declares both steps.)
         expect(classes).toContain("py-3");
         expect(classes).toContain("px-4");
+      });
+
+      it("hides the theme toggle when scripts are unavailable, and only the toggle", () => {
+        // Reachability cut two ways on a phone: the toggle used to have no box at
+        // all (`hidden md:flex`), and now that it has one it is still the nav's
+        // only control whose behaviour is entirely `landing.js`. A scriptless
+        // visitor gets a button that cannot switch anything, which is the inert
+        // control the tour's own tests fail a panel for.
+        //
+        // So the served page carries a `<noscript>` rule that removes it. What a
+        // stylesheet assertion can establish is that the rule targets the toggle
+        // and nothing else — and that the nav's other controls need no script, so
+        // none of them is hidden with it:
+        //   · the four destinations are anchors with real `href`s (a browser was
+        //     checked with scripting disabled: they still navigate);
+        //   · the phone menu is a native `<details>` (the test above serves it,
+        //     and the disclosure's script only *closes* it after a click);
+        //   · `data-download` upgrades the Download label and href from
+        //     `landing.js`, and without it the anchor is still `/#download`.
+        const served = withoutComments(html);
+        const blocks = [...served.matchAll(/<noscript\b[^>]*>([\s\S]*?)<\/noscript>/gi)].map(
+          (match) => match[1],
+        );
+        const css = blocks
+          .flatMap((block) => [...block.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)])
+          .map((style) => style[1])
+          .join("\n");
+
+        expect(css, `the built ${page.route} serves no <noscript> rule at all`).not.toBe("");
+        // The selectors the rule names: the toggle, and nothing a reader needs.
+        const selectors = [...css.matchAll(/([^{}]+)\{/g)]
+          .map((match) => match[1].trim())
+          .filter(Boolean);
+        expect(selectors, "the <noscript> rule does not name the theme toggle").toEqual([
+          "#theme-toggle",
+        ]);
+        expect(css).toMatch(/display:\s*none/);
+
+        // A rule that names a control the page does not serve would hide nothing
+        // (and a rule that named a section would hide content).
+        expect(nav).toContain('id="theme-toggle"');
+        expect(selectors.some((selector) => /^#(features|download|faq)$|\.nav-|\.section-/.test(selector))).toBe(
+          false,
+        );
       });
     });
   }
