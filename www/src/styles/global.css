@@ -5,6 +5,57 @@
 @import "@fontsource/space-mono/700.css";
 
 /*
+ * Metrically matched fallback faces (DESIGN.md → Typography, "Metrically
+ * matched fallbacks").
+ *
+ * The @fontsource packages ship `font-display: swap` and no `optional`
+ * variant, so the display face arrives after first paint on a slow link and the
+ * hero reflows when it does — measured at 50 px on a cold 4G mobile load (CLS
+ * 0.091). Replacing the swap is a typography decision, not the evidence
+ * ticket's to make; matching the *fallback's* metrics is, because it keeps the
+ * declared typography exactly as it is and makes the swap move nothing.
+ *
+ * Each face below is a local font wearing the web font's measurements:
+ * `size-adjust` scales the fallback until its advance widths average the same,
+ * and the metric overrides put its baseline where the web font's baseline sits,
+ * so a line breaks at the same word before and after the swap. The numbers are
+ * measurements of the two files at 100 px, taken in the page, and
+ * `designScale.test.ts` asserts these declarations against DESIGN.md.
+ */
+@font-face {
+  font-family: "Literata Fallback";
+  src: local("Georgia"), local("Times New Roman");
+  font-style: normal;
+  font-weight: 200 900;
+  size-adjust: 105.66%;
+  ascent-override: 111.68%;
+  descent-override: 29.34%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Outfit Fallback";
+  src: local("Arial"), local("Helvetica"), local("Liberation Sans");
+  font-style: normal;
+  font-weight: 100 900;
+  size-adjust: 98.15%;
+  ascent-override: 101.88%;
+  descent-override: 26.49%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Space Mono Fallback";
+  src: local("Courier New"), local("Liberation Mono");
+  font-style: normal;
+  font-weight: 400 700;
+  size-adjust: 101.98%;
+  ascent-override: 109.82%;
+  descent-override: 35.3%;
+  line-gap-override: 0%;
+}
+
+/*
  * `e2e/` is documentation and measurement harness, never site source, so it is
  * not a Tailwind source either.
  *
@@ -32,9 +83,9 @@
 }
 
 :root {
-  --font-serif: "Literata Variable", Georgia, serif;
-  --font-sans: "Outfit Variable", system-ui, sans-serif;
-  --font-mono: "Space Mono", ui-monospace, monospace;
+  --font-serif: "Literata Variable", "Literata Fallback", Georgia, serif;
+  --font-sans: "Outfit Variable", "Outfit Fallback", system-ui, sans-serif;
+  --font-mono: "Space Mono", "Space Mono Fallback", ui-monospace, monospace;
 
   --bg: #0a0a0a;
   --surface: rgba(255, 255, 255, 0.04);

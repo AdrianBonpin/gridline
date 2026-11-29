@@ -21,7 +21,14 @@
  *
  * It measures four profiles twice each (a repeat, so a flaky single number is
  * visible as one), plus one diagnostic profile with every `.woff2` blocked — the
- * control that shows whether CLS comes from font swap.
+ * control that shows whether CLS comes from font swap, and the reading to compare
+ * a "the fonts stopped loading" fix against.
+ *
+ * Every run also records a **font proof**: `document.fonts.check` per family and
+ * the width of one string in the web font against the same string in the
+ * metric-matched fallback. A fix for the swap that quietly stopped loading the
+ * fonts would report a perfect CLS and mean nothing; two *equal* widths would say
+ * the fallback is what rendered.
  *
  * Usage, from `www/` with a preview server already serving `dist`:
  *
@@ -216,14 +223,41 @@ async function measure(cdp, name, profile) {
   })()`);
 
   const afterScroll = await read("JSON.parse(JSON.stringify(window.__perf))");
-  const finalState = await read(
-    "JSON.parse(JSON.stringify({" +
-      "hydrated: !document.querySelector('astro-island').hasAttribute('ssr')," +
-      "scriptRequests: performance.getEntriesByType('resource').filter((e) => e.initiatorType === 'script').length," +
-      "scriptTransferBytes: performance.getEntriesByType('resource').filter((e) => e.initiatorType === 'script').reduce((total, e) => total + (e.transferSize || 0), 0)," +
-      "fontRequests: performance.getEntriesByType('resource').filter((e) => /\\.woff2$/.test(e.name)).map((e) => ({ name: e.name.split('/').pop(), start: Math.round(e.startTime), end: Math.round(e.responseEnd) }))" +
-      "}))",
-  );
+  const finalState = await read(`JSON.parse(JSON.stringify({
+    hydrated: !document.querySelector('astro-island').hasAttribute('ssr'),
+    scriptRequests: performance.getEntriesByType('resource').filter((e) => e.initiatorType === 'script').length,
+    scriptTransferBytes: performance.getEntriesByType('resource').filter((e) => e.initiatorType === 'script').reduce((total, e) => total + (e.transferSize || 0), 0),
+    fontRequests: performance.getEntriesByType('resource').filter((e) => /\\.woff2$/.test(e.name)).map((e) => ({ name: e.name.split('/').pop(), start: Math.round(e.startTime), end: Math.round(e.responseEnd) })),
+    // Proof the web fonts are still the faces the page renders — a fix for a font
+    // swap that quietly stopped loading the font would measure "CLS 0" and mean
+    // nothing. \`check\` is the font-loading API's own answer; the widths compare
+    // the same string in the web font and in the metric-matched fallback, so two
+    // identical numbers would mean the fallback is what rendered.
+    fontProof: (() => {
+      const families = [
+        ['Literata Variable', 'Literata Fallback'],
+        ['Outfit Variable', 'Outfit Fallback'],
+        ['Space Mono', 'Space Mono Fallback'],
+      ];
+      const probe = document.createElement('span');
+      probe.textContent = 'The quick brown fox jumps over 1,234 lazy dogs';
+      probe.style.cssText = 'position:absolute;left:-9999px;top:0;font-size:100px;white-space:nowrap';
+      document.body.appendChild(probe);
+      const width = (family) => {
+        probe.style.fontFamily = '"' + family + '"';
+        return Math.round(probe.getBoundingClientRect().width * 100) / 100;
+      };
+      const proof = families.map(([family, fallback]) => ({
+        family,
+        fallback,
+        loaded: document.fonts.check('400 1em "' + family + '"'),
+        webFontWidth: width(family),
+        fallbackWidth: width(fallback),
+      }));
+      probe.remove();
+      return proof;
+    })(),
+  }))`);
 
   await cdp.send("Target.closeTarget", { targetId });
   return { name, profile: profile.label, loadWallClockMs, beforeScroll, afterScroll, finalState };

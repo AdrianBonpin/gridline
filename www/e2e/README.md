@@ -245,6 +245,17 @@ Profiles measured, twice each:
 | `desktop-4g` | 1440x900 | 150 ms RTT, 1.6/0.75 Mbps | 4x |
 | `desktop-unthrottled` | 1440x900 | none | 1x |
 
+This table is the *setup*; the numbers are the result, and they live in
+[`reports/06-performance.md`](./reports/06-performance.md) with the raw record in
+[`reports/performance.json`](./reports/performance.json), so the two cannot drift.
+
+Every run also records a **font proof** (`finalState.fontProof`), because the CLS
+budget was met by making the fallback face wear the web font's measurements rather
+than by stopping the fonts from loading: the proof is the font-loading API's own
+answer per family plus one string's width in the web font against the fallback's, and
+the `mobile-4g-fonts-blocked` control is what the same proof looks like when the font
+really did not arrive.
+
 Two things the method insists on, both learned the hard way:
 
 - **Discard one navigation first.** The first renderer in a brand-new profile

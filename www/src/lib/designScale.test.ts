@@ -9,9 +9,11 @@ import {
   findOffScaleValues,
   matchesGlob,
   parseDesignDocument,
+  parseFontFaces,
   parseFrameworkTheme,
   parseStylesheetTokens,
   verifyDeclaredSteps,
+  verifyFontFallbacks,
   verifyThemeTokens,
   type ValueUsage,
 } from "./designScale";
@@ -200,6 +202,82 @@ describe("the site uses only declared values", () => {
       found.map((problem) => problem.message),
       "a value outside the Declared Scale — declare it in www/DESIGN.md, or use a declared one",
     ).toEqual([]);
+  });
+});
+
+describe("the declared fallback faces are the faces the stylesheet writes", () => {
+  it("declares a metrically matched fallback for every web font", () => {
+    // Three families, three fallback faces, each named in its own stack. A face
+    // whose descriptors drifted from the document would be a font swap that
+    // reflows again, which is exactly what these faces exist to prevent.
+    expect(verifyFontFallbacks(scale, GLOBAL_CSS)).toEqual([]);
+    expect(Object.keys(scale.fontFallbacks).sort()).toEqual([
+      "Literata Fallback",
+      "Outfit Fallback",
+      "Space Mono Fallback",
+    ]);
+  });
+
+  it("reads the faces it claims to check, with their descriptors", () => {
+    const faces = parseFontFaces(GLOBAL_CSS);
+    expect(faces.map((face) => face.family).sort()).toEqual([
+      "Literata Fallback",
+      "Outfit Fallback",
+      "Space Mono Fallback",
+    ]);
+    const literata = faces.find((face) => face.family === "Literata Fallback");
+    expect(literata?.locals).toEqual(["Georgia", "Times New Roman"]);
+    expect(Object.keys(literata?.metrics ?? {}).sort()).toEqual([
+      "ascent-override",
+      "descent-override",
+      "line-gap-override",
+      "size-adjust",
+    ]);
+  });
+
+  it("reports a fallback whose written metrics disagree with the document", () => {
+    const doctored = GLOBAL_CSS.replace("size-adjust: 105.66%;", "size-adjust: 100%;");
+    const found = verifyFontFallbacks(scale, doctored).join("\n");
+    expect(found).toContain("size-adjust");
+    expect(found).toContain("100%");
+    expect(found).toContain("105.66%");
+    expect(found).toContain("global.css:");
+  });
+
+  it("reports a fallback the stylesheet no longer writes", () => {
+    const doctored = GLOBAL_CSS.replace(/@font-face \{\n  font-family: "Outfit Fallback";[\s\S]*?\n\}/, "");
+    expect(verifyFontFallbacks(scale, doctored).join("\n")).toContain(
+      'the stylesheet writes 0 @font-face rules for "Outfit Fallback"',
+    );
+  });
+
+  it("reports a face that prefers a different local family, or the same ones in a different order", () => {
+    const reordered = GLOBAL_CSS.replace(
+      'src: local("Georgia"), local("Times New Roman")',
+      'src: local("Times New Roman"), local("Georgia")',
+    );
+    expect(verifyFontFallbacks(scale, reordered).join("\n")).toContain("prefers");
+  });
+
+  it("reports a fallback the document declares but no stack names", () => {
+    // A declared face nothing renders is a decision that quietly stopped
+    // mattering; naming it in the stack is what makes the swap metric-matched.
+    // (The stylesheet's own stack is held to the document by the theme check.)
+    const lying = parseDesignDocument(DESIGN.replace('\\"Outfit Fallback\\", ', "")).scale;
+    expect(verifyFontFallbacks(lying, GLOBAL_CSS).join("\n")).toContain("no font stack");
+  });
+
+  it("reports an @font-face the document does not declare", () => {
+    const extra = `${GLOBAL_CSS}\n@font-face {\n  font-family: "Inter Fallback";\n  src: local("Arial");\n  size-adjust: 100%;\n}\n`;
+    const found = verifyFontFallbacks(scale, extra).join("\n");
+    expect(found).toContain("Inter Fallback");
+    expect(found).toContain("does not declare");
+  });
+
+  it("reports a fallback block that leaves a descriptor out", () => {
+    const doctored = DESIGN.replace('"line-gap-override": "0%"', '"line-gap-omitted": "0%"');
+    const { problems: found } = parseDesignDocument(doctored);
+    expect(found.join("\n")).toContain("line-gap-override");
   });
 });
 
@@ -399,6 +477,14 @@ describe("an off-scale value is caught, with its value and its location", () => 
       text: `.card:hover {\n  transform: translateY(-3px);\n}`,
       kind: "spacing",
       value: "-3px",
+      line: 2,
+    },
+    {
+      name: "a font family the document does not declare",
+      path: "www/src/styles/global.css",
+      text: `.card {\n  font-family: Comic Sans MS;\n}`,
+      kind: "font",
+      value: "comic sans ms",
       line: 2,
     },
     {
