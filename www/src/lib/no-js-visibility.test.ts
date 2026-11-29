@@ -388,12 +388,11 @@ export function hiddenByMarkup(html: string): HiddenMarkup[] {
  */
 const REVIEWED_HIDDEN_MARKUP: ReadonlyArray<{ found: string; reason: string }> = [] as const;
 
-// --- `<noscript>`: the one hiding rule only a scriptless visitor is served ---
+// --- `<noscript>`: the one rule only a scriptless visitor is served ---
 
 /**
- * The site serves two `<noscript>` blocks, and both hide something on purpose:
- * the navigation's theme toggle, and the Guided Tour's eight script-driven
- * controls.
+ * The site serves three `<noscript>` rules, and each one exists because a script
+ * cannot: two hide a control, one adds the surface the script would have added.
  *
  * That needs saying plainly, because it looks like the rule this whole file
  * exists to enforce. It is the opposite of it. The rule is about **content**:
@@ -408,15 +407,46 @@ const REVIEWED_HIDDEN_MARKUP: ReadonlyArray<{ found: string; reason: string }> =
  *
  * So a `<noscript>` rule is reviewed, not banned, and the review is exhaustive in
  * both directions: a rule outside this list fails, and an entry that stops being
- * served fails. Two things are never allowed in any entry:
+ * served fails. Three things are never allowed in any entry:
  *
- * - hiding content — that is the `opacity: 0` gate this file was written for; and
- * - *showing* anything — `<noscript><style>…display:block…</style></noscript>` is
- *   the shape Layout.astro used to carry to undo a hiding rule. A rule that only
- *   ever applies without a script cannot be a workaround for one that hid content
- *   from everyone else.
+ * - hiding content — that is the `opacity: 0` gate this file was written for;
+ * - *revealing* content — the `display: block` shape Layout.astro used to carry to
+ *   undo a hiding rule. A rule that only ever applies without a script cannot be a
+ *   workaround for one that hid content from everyone else; and
+ * - hiding a control that works: the two rules below remove exactly what cannot
+ *   function, and nothing else.
+ *
+ * Adding a **surface** is none of those three. The navigation's rule paints the
+ * bar's background for a visitor whose scroll can never be observed — it is not
+ * content (the wordmark and the four links are served visible in every state, with
+ * or without the rule), it is not a reveal (nothing was hidden from anyone), and
+ * it is not a control. It is legibility, which may not depend on a script. The look
+ * may: the bar has no surface at the top of the page, and that is why the surface
+ * has to be conditional on scripting at all.
  */
 const REVIEWED_NOSCRIPT_RULES = [
+  {
+    selector: "#nav",
+    declarations: [
+      "background-color:var(--bg)",
+      "background-image:linear-gradient(var(--surface), var(--surface))",
+    ],
+    reason:
+      "the navigation bar's surface (`chrome/SiteNav.astro`, the rule above the wordmark). At the top " +
+      "of the page the bar paints nothing by design, and `landing.js` adds `is-scrolled` on scroll, " +
+      "which is where the opaque surface comes from (`global.css` → \"The navigation's surface\"). " +
+      "Without a script that class is never added — observing the scroll is what a script is for — so " +
+      "the transparent rest state would be the bar's only state and the page's copy would read through " +
+      "the wordmark and the four links at every scroll position: the see-through bar measured before " +
+      "this route existed (`rgba(0, 0, 0, 0)`, `backdrop-filter: none`). What this rule adds is a " +
+      "**surface**, not content and not a control: the wordmark, the four links and the phone's " +
+      "`<details>` are served visible in every state, and no rule of this page hides anything from a " +
+      "scripted visitor to be undone here. `--bg` with the declared `--surface` tint is the pair the " +
+      "stylesheet's rest state used, and the composite is opaque — a tint with nothing under it would " +
+      "be the same see-through bar. The bar's background is the one thing that cannot be expressed in " +
+      "the served stylesheet, because the stylesheet cannot be conditional on scripting; " +
+      "`src/lib/page-chrome.test.ts` measures the composite on every served page",
+  },
   {
     selector: "#theme-toggle",
     declarations: ["display:none"],
@@ -508,7 +538,7 @@ const renderRule = (selector: string, declarations: readonly string[]) =>
 
 // --- assertions ------------------------------------------------------------
 
-describe("a `<noscript>` rule hides a control that cannot work, never content", () => {
+describe("a `<noscript>` rule hides a control that cannot work or serves the surface it would have", () => {
   const pages = servedPages();
   const blocks = pages.flatMap((page) =>
     noscriptBlocks(page.html).map((block) => ({ page: page.page, ...block })),
@@ -539,10 +569,11 @@ describe("a `<noscript>` rule hides a control that cannot work, never content", 
     }
   });
 
-  it("hides exactly the reviewed control, on every page, and reveals nothing", () => {
-    // The navigation is on every served page, so the rule is too: as a set, it is
-    // one reviewed rule, and each page that renders the nav has to serve it — a
-    // page where the toggle stayed visible would be the defect this closes.
+  it("serves exactly the reviewed rules, on the pages that need them, and reveals nothing", () => {
+    // The navigation is on every served page, so its two rules are too: as a set,
+    // they are reviewed once, and each page that renders the nav has to serve them
+    // — a page where the toggle stayed visible, or where the bar had no surface,
+    // is the defect this closes.
     const perPage = served.map((rule) => ({
       page: rule.page,
       rendered: renderRule(rule.selector, rule.declarations),
@@ -550,7 +581,7 @@ describe("a `<noscript>` rule hides a control that cannot work, never content", 
     const found = [...new Set(perPage.map((rule) => rule.rendered))].sort();
     expect(
       [...new Set(perPage.map((rule) => rule.page))].sort(),
-      "a served page renders the navigation without the reviewed `<noscript>` rule",
+      "a served page renders the navigation without its reviewed `<noscript>` rules",
     ).toEqual(pages.map((page) => page.page).sort());
     const reviewed = REVIEWED_NOSCRIPT_RULES.map((entry) =>
       renderRule(entry.selector, entry.declarations),
@@ -560,12 +591,13 @@ describe("a `<noscript>` rule hides a control that cannot work, never content", 
     // is no longer served (a stale exemption is how a review rots).
     expect(
       found,
-      "a `<noscript>` rule is served that has not been reviewed. Only a control that provably " +
-        "cannot work without a script may be hidden this way, and never content: see " +
-        "REVIEWED_NOSCRIPT_RULES.",
+      "a `<noscript>` rule is served that has not been reviewed. A rule may hide a control that " +
+        "provably cannot work without a script, or add the one surface a script would have added, and " +
+        "never content: see REVIEWED_NOSCRIPT_RULES.",
     ).toEqual(reviewed);
 
-    // And the shape of every served rule is a hiding state, not a reveal.
+    // And the shape of every served rule is a hiding state or a surface — never a
+    // reveal, and never a hiding state that is not one of the two reviewed values.
     for (const rule of served) {
       for (const declaration of rule.declarations) {
         const [property, value] = declaration.split(":");

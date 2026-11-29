@@ -9,14 +9,18 @@ import { BUILT_INDEX, BUILD_HINT, DIST, REQUIRE_BUILT_SITE, builtPage } from "./
  * Two properties this file owns, both of which a visual pass misses because both
  * fail in a state nobody photographs:
  *
- * 1. **The fixed navigation carries its own surface before any script runs.** It
- *    is `fixed`, so the moment a visitor scrolls it sits over the page's copy —
- *    and it used to have no background at all until `landing.js` added one. With
- *    scripting off it computed `rgba(0, 0, 0, 0)` with `backdrop-filter: none`,
- *    and the page's body text printed straight through the wordmark and the four
- *    links on every page. That is the page's own rule broken on its chrome: a
- *    reader must not need a script to be able to read. The base state is opaque
- *    in the stylesheet, and the script may only *add* to it.
+ * 1. **The navigation's surface appears when the page moves, and a visitor
+ *    without a script is served it anyway.** At the top of the page the bar paints
+ *    nothing — that is the look the design asks for. `landing.js` adds
+ *    `is-scrolled` once the page has scrolled, and that state is the opaque bar;
+ *    the stylesheet owns both halves, so the state that is switched on is a rule
+ *    rather than an inline style. The one state CSS cannot express is "scrolled",
+ *    because observing a scroll is what a script is for, so a scriptless visitor
+ *    is served the surface unconditionally by the navigation's reviewed
+ *    `<noscript>` rule — the origin of this property: with scripting off the bar
+ *    computed `rgba(0, 0, 0, 0)` with `backdrop-filter: none` and the page's body
+ *    text printed straight through the wordmark and the four links on every page.
+ *    **A look may depend on a script; legibility may not.**
  * 2. **`prefers-reduced-motion: reduce` means no motion, including the one the
  *    browser would animate for us.** The stylesheet asks for
  *    `scroll-behavior: smooth`, so an in-page jump (`#download`, `#features`,
@@ -126,10 +130,6 @@ const baseRules = rules.filter((rule) => rule.context.length === 0);
 const declared = (rule: CssRule, property: string) =>
   declarationsOf(rule.body).find((declaration) => declaration.property === property)?.value;
 
-/** Whether a colour value paints anything at all. */
-const paintsNothing = (value: string) =>
-  value === "transparent" || /^(?:rgba|hsla)\([^)]*[,/]\s*0\s*\)$/.test(value);
-
 /**
  * The theme tokens the served stylesheet declares, so "opaque" is a measurement
  * rather than a reading of the rule: `#nav`'s background is `var(--bg)`, and what
@@ -171,9 +171,12 @@ function alphaOf(value: string, depth = 0): number | null {
   const hex = /^#([0-9a-f]{3,8})$/.exec(colour);
   if (hex) {
     const digits = hex[1];
-    if (digits.length === 3 || digits.length === 4) return 1;
-    if (digits.length === 6) return 1;
+    // Four and eight digits are `#rgba` / `#rrggbbaa`, never opaque: the served
+    // stylesheet writes `transparent` back as `#0000`, which is exactly the
+    // alpha-0 surface this file has to be able to read.
+    if (digits.length === 4) return Number.parseInt(digits.slice(3), 16) / 255;
     if (digits.length === 8) return Number.parseInt(digits.slice(6), 16) / 255;
+    if (digits.length === 3 || digits.length === 6) return 1;
     return null;
   }
 
@@ -192,90 +195,124 @@ function alphaOf(value: string, depth = 0): number | null {
 
 const describeBuilt = describe.skipIf(!built && !required);
 
-describeBuilt("the navigation carries its surface without a script", () => {
+// --- the navigation's surface ---------------------------------------------
+
+/**
+ * The rules for one state of the bar: `#nav` alone, or `#nav` with the script's
+ * state class. An exact selector, so a descendant (`#nav-menu summary`) or a
+ * second component keying on the class is not read as the bar's own surface.
+ */
+function navRules(rules: CssRule[], state?: "is-scrolled"): CssRule[] {
+  const wanted = state === undefined ? "#nav" : `#nav.${state}`;
+  return rules.filter((rule) =>
+    rule.selector
+      .split(",")
+      .some((part) => part.trim().replace(/\s+/g, " ") === wanted),
+  );
+}
+
+/**
+ * The alpha of the tint a rule layers over its background: `--a` over `--a` and
+ * nothing else, so a gradient that fades or a literal colour cannot pass as a
+ * declared tint. `null` when the value is not that shape or does not resolve.
+ */
+function tintAlpha(value: string): number | null {
+  const stops = /^linear-gradient\(\s*var\((--[a-z0-9-]+)\),\s*var\((--[a-z0-9-]+)\)\s*\)$/.exec(
+    value.trim().toLowerCase(),
+  );
+  if (!stops || stops[1] !== stops[2]) return null;
+  return alphaOf(`var(${stops[1]})`);
+}
+
+/**
+ * How opaque the surface a rule paints is, from 0 (nothing) to 1 (opaque): the
+ * `background-color` and the tint over it, composited in the order they paint.
+ * `null` when the rule declares no background, or one that has no measurable
+ * alpha.
+ */
+function surfaceOpacity(rule: CssRule): number | null {
+  const layers: number[] = [];
+
+  const background = declared(rule, "background-color");
+  if (background !== undefined) {
+    const alpha = alphaOf(background);
+    if (alpha === null) return null;
+    layers.push(alpha);
+  }
+
+  const image = declared(rule, "background-image") ?? declared(rule, "background");
+  if (image !== undefined) {
+    const alpha = tintAlpha(image);
+    if (alpha === null) return null;
+    layers.push(alpha);
+  }
+
+  if (layers.length === 0) return null;
+  return Number((1 - layers.reduce((clear, layer) => clear * (1 - layer), 1)).toFixed(3));
+}
+
+describeBuilt("the navigation's surface appears when the page moves", () => {
   it("the build emitted a stylesheet, so a clean run is not an empty read", () => {
     expect(cssText, "the build emitted no stylesheet").not.toBe("");
     expect(baseRules.length, "the served stylesheet has no base-state rule").toBeGreaterThan(0);
   });
 
-  it("declares an opaque background for #nav in the base state", () => {
-    // The defect: with scripting off, `#nav` computed `rgba(0, 0, 0, 0)` — every
-    // one of these assertions was false — and the page's text read through the
-    // bar. A surface that depends on a script is the page's own rule broken on its
-    // chrome, so the base state has to paint, and it has to paint *opaque*: a
-    // translucent panel with nothing behind it is the same see-through bar.
-    const navRules = baseRules.filter((rule) =>
-      rule.selector.split(",").some((part) => /^#nav(?:\.|$|\s|:)/.test(part.trim())),
-    );
-    expect(navRules.length, "no base-state rule targets #nav").toBeGreaterThan(0);
+  it("paints nothing at the top of the page", () => {
+    // The look the design asks for: at rest the bar is chrome over the page, not a
+    // panel above it, so the hero runs behind it edge to edge.
+    const atRest = navRules(baseRules);
+    expect(atRest.length, "no base-state rule targets #nav").toBeGreaterThan(0);
 
-    const background = navRules
-      .map((rule) => declared(rule, "background-color"))
-      .filter((value): value is string => value !== undefined);
+    const surfaces = atRest
+      .map((rule) => surfaceOpacity(rule))
+      .filter((opacity): opacity is number => opacity !== null);
     expect(
-      background.length,
-      "#nav declares no background-color in its base state, so a scriptless visitor gets a " +
-        "transparent bar over the page's copy",
+      surfaces.length,
+      "#nav declares no background in its base state, so this check would pass while measuring " +
+        "nothing — declare the rest state explicitly",
     ).toBeGreaterThan(0);
 
-    for (const value of background) {
-      // A token, never a literal (DESIGN.md → Colour), and never a value that
-      // paints nothing at all.
-      expect(value, `#nav's base background is ${value}, which is not a token`).toMatch(
-        /^var\(--[a-z0-9-]+\)$/,
-      );
-      expect(paintsNothing(value), `#nav's base background paints nothing: ${value}`).toBe(false);
+    for (const opacity of surfaces) {
+      expect(
+        opacity,
+        `the navigation paints a ${opacity} surface at the top of the page — the rest state has to ` +
+          "paint nothing, so the hero is not cut by a band across it",
+      ).toBe(0);
     }
-
-    // The tint it layers over that background, if any: a declared token pair and
-    // nothing else. Read as the second layer, because the two together are what
-    // has to be opaque — a `--surface` (4% white) alone is precisely the
-    // translucent bar the script used to add.
-    const tints = navRules
-      .map((rule) => declared(rule, "background-image"))
-      .filter((value): value is string => value !== undefined);
-    const tintAlphas = tints.map((value) => {
-      const stops = /^linear-gradient\(\s*var\((--[a-z0-9-]+)\),\s*var\((--[a-z0-9-]+)\)\s*\)$/.exec(
-        value,
-      );
-      expect(stops, `#nav layers something other than a declared tint: ${value}`).not.toBeNull();
-      expect(stops?.[1], `#nav's tint is not one colour: ${value}`).toBe(stops?.[2]);
-      const alpha = alphaOf(`var(${stops?.[1] ?? ""})`);
-      expect(alpha, `#nav's tint ${value} does not resolve to a colour`).toBeTypeOf("number");
-      return alpha as number;
-    });
-
-    // Alpha compositing, in order: what the visitor sees behind the wordmark.
-    const baseAlpha = alphaOf(background[0]);
-    expect(baseAlpha, `#nav's base background ${background[0]} does not resolve to a colour`).toBeTypeOf(
-      "number",
-    );
-    const alpha = [baseAlpha as number, ...tintAlphas].reduce(
-      (clear, layer) => clear * (1 - layer),
-      1,
-    );
-    expect(
-      Number((1 - alpha).toFixed(3)),
-      `the navigation's base surface is ${(1 - alpha).toFixed(3)} opaque — a translucent bar is the ` +
-        "see-through defect this rule exists to close",
-    ).toBe(1);
   });
 
-  it("does not depend on the script's state class for that surface", () => {
-    // The script adds `is-scrolled`; the *base* state may not need it. If it did,
-    // a scriptless visitor would be back to a transparent bar the moment they
-    // scrolled.
-    const scrolled = baseRules.filter((rule) => rule.selector.includes("is-scrolled"));
-    expect(scrolled.length, "no rule declares the script's `is-scrolled` enhancement").toBeGreaterThan(
-      0,
-    );
-    for (const rule of scrolled) {
+  it("the state the script switches on is an opaque surface", () => {
+    // `landing.js` adds `is-scrolled` once the page has scrolled; that state is
+    // where the surface comes from, and it has to be opaque. A tint alone
+    // (`--surface-elevated`, 7% white) would be the translucent bar that is
+    // legible only by grace of whatever happens to be behind it.
+    const scrolled = navRules(baseRules, "is-scrolled");
+    expect(scrolled.length, "no rule declares the script's `is-scrolled` state").toBeGreaterThan(0);
+
+    // One selector, and it is the bar's own state: a descendant or a second
+    // component keying on the class would put the surface somewhere it was not
+    // reviewed.
+    for (const rule of baseRules.filter((rule) => rule.selector.includes("is-scrolled"))) {
       expect(rule.selector.replace(/\s+/g, " ").trim()).toMatch(/^#nav\.is-scrolled$/);
     }
 
-    // The scripted state may change the tint or the hairline, never remove a
-    // background the base state declared: `background: none` here would be the
-    // same transparent bar, one class later.
+    const surfaces = scrolled
+      .map((rule) => surfaceOpacity(rule))
+      .filter((opacity): opacity is number => opacity !== null);
+    expect(
+      surfaces.length,
+      "#nav.is-scrolled declares no background, so the surface never appears when the page moves",
+    ).toBeGreaterThan(0);
+    for (const opacity of surfaces) {
+      expect(
+        opacity,
+        `the scrolled navigation's surface is ${opacity} opaque — a translucent bar lets the page's ` +
+          "copy read through it",
+      ).toBe(1);
+    }
+
+    // The hairline is part of the state, and `none` anywhere on the surface would
+    // take the background away again, one declaration later.
     for (const rule of scrolled) {
       for (const declaration of declarationsOf(rule.body)) {
         if (!declaration.property.startsWith("background")) continue;
@@ -284,6 +321,47 @@ describeBuilt("the navigation carries its surface without a script", () => {
           `#nav.is-scrolled declares \`${declaration.property}: ${declaration.value}\`, which takes ` +
             "the surface away again",
         ).not.toBe("none");
+      }
+    }
+  });
+
+  it("a visitor without a script is served the surface on every page", () => {
+    // The one state the stylesheet cannot express: `is-scrolled` cannot be added
+    // without a script, and observing the scroll is what a script is for. So every
+    // served page carries a `<noscript>` rule giving the bar its surface — the
+    // reviewed rule in `chrome/SiteNav.astro`, reviewed again in
+    // `no-js-visibility.test.ts`.
+    const pages = readdirSync(DIST, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith(".html"))
+      .map((entry) => ({
+        page: entry.name,
+        html: readFileSync(join(entry.parentPath, entry.name), "utf8"),
+      }));
+    expect(pages.length, "the build emitted no HTML page").toBeGreaterThan(0);
+
+    for (const { page, html } of pages) {
+      // Comments are stripped first: the rule's own explanation names the tags it
+      // is not, and a reader that scanned comment text as markup would judge the
+      // prose instead of the page.
+      const blocks = [...html.replace(/<!--[\s\S]*?-->/g, "").matchAll(
+        /<noscript\b[^>]*>([\s\S]*?)<\/noscript>/gi,
+      )].map((match) =>
+        [...match[1].matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)]
+          .map((style) => style[1])
+          .join("\n"),
+      );
+      const noscriptRules = blocks.flatMap((block) => readCss(block));
+
+      const surfaces = navRules(noscriptRules)
+        .map((rule) => surfaceOpacity(rule))
+        .filter((opacity): opacity is number => opacity !== null);
+      expect(
+        surfaces.length,
+        `${page} serves no \`<noscript>\` surface for #nav, so a scriptless visitor scrolls into a ` +
+          "transparent bar over the page's copy",
+      ).toBeGreaterThan(0);
+      for (const opacity of surfaces) {
+        expect(opacity, `${page}: the scriptless navigation's surface is ${opacity} opaque`).toBe(1);
       }
     }
   });

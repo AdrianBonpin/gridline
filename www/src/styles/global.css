@@ -216,45 +216,55 @@ html.light {
 }
 
 /*
- * The navigation's surface, in the **base state** (`chrome/SiteNav.astro`).
+ * The navigation's surface: **none at the top of the page, opaque once the page
+ * has moved under the bar** (`chrome/SiteNav.astro`).
  *
- * A fixed bar is over the page's copy the moment a visitor scrolls, so it has to
- * carry a surface of its own before anything runs. It used to carry none:
- * `landing.js` added a translucent `--surface` and a backdrop blur on scroll, so
- * a visitor whose script was blocked, failed, or had not yet loaded got a fully
- * transparent bar, and the page's text printed straight through the wordmark and
- * the four links on every page — measured at 1440px with scripting off as
- * `rgba(0, 0, 0, 0)` with `backdrop-filter: none`. That is the page's own rule
- * broken on its chrome: nothing a reader needs may depend on a script.
+ * At rest the bar paints nothing, so the hero sits behind it edge to edge instead
+ * of a band cutting across the top of the page. That is the look the site had
+ * before the surface moved into the stylesheet, and it is the one the design
+ * wants: the navigation is chrome over the page, not a panel above it.
  *
- * So the rest state is opaque here, in CSS, and `landing.js` only *adds* a step
- * to it once the page has moved under the bar (`is-scrolled`). Two declarations,
- * not one: `--surface` is the declared 4% tint layered over the opaque `--bg`, so
- * the bar reads as a quiet surface rather than as a hole in the page, and the
- * composite is what makes it legible over the content that scrolled behind it.
- */
-#nav {
-  background-color: var(--bg);
-  background-image: linear-gradient(var(--surface), var(--surface));
-}
-
-/*
- * The enhancement, once the page has moved under the bar: the tint steps from
- * `--surface` to `--surface-elevated` and the hairline appears, which is the
- * separation the script used to draw by hand.
+ * `is-scrolled` (added by `landing.js` once `scrollY > 40`) is where the surface
+ * comes from: `--bg` with the declared `--surface-elevated` tint layered over it,
+ * plus the hairline. The tint alone would be a translucent bar — legible only by
+ * grace of what happens to be behind it — so the state declares the opaque `--bg`
+ * itself and the tint is a second layer over an already-opaque one.
  *
  * **Not a translucent blur, and that is the point.** The bar *was* glass while it
  * scrolled (`--surface` plus `backdrop-filter`), and glass is only legible because
  * of the blur: take the blur away — an engine that does not support it, or a build
- * that emits one of the two prefixed forms — and the same declaration is the
- * see-through bar this whole rule exists to prevent. Measured while trying it:
- * the CSS minifier re-emits a `@supports (backdrop-filter: …)` guard as
+ * that emits one of the two prefixed forms — and the same declaration is a
+ * see-through bar over the page's copy. Measured while trying it: the CSS minifier
+ * re-emits a `@supports (backdrop-filter: …)` guard as
  * `(-webkit-backdrop-filter: …) or (backdrop-filter: …)` and keeps only one of the
  * two declarations, so a browser that matches the guard can still be handed a tint
- * it cannot blur. A tint composited over the opaque base has no such failure mode:
- * it is legible wherever it renders, and it is still the script's to switch on.
+ * it cannot blur. A tint composited over the opaque `--bg` has no such failure
+ * mode: it is legible wherever it renders.
+ *
+ * **The script is what brings the surface, so a visitor without one is served it
+ * unconditionally** — the `<noscript>` rule in `chrome/SiteNav.astro`, which is
+ * the one state this file cannot express: scrolling cannot be observed without a
+ * script, and a scriptless visitor who scrolls the page would otherwise read the
+ * copy straight through the wordmark and the four links. `src/lib/page-chrome.test.ts`
+ * asserts both halves: this state paints an opaque surface, and every served page
+ * carries that `<noscript>` rule.
+ */
+#nav {
+  background-color: transparent;
+}
+
+/*
+ * The surface, once the page has moved under the bar: `--bg` and the declared
+ * `--surface-elevated` tint over it, plus the hairline.
+ *
+ * Both background declarations are this state's, not the base state's, because
+ * the base state paints nothing at all — see above. The nav's `transition-all`
+ * (in `chrome/SiteNav.astro`'s class list) fades the `background-color` in over
+ * the declared `base` duration; `background-image` from `none` is a discrete
+ * change, so the tint arrives with the state rather than over the transition.
  */
 #nav.is-scrolled {
+  background-color: var(--bg);
   background-image: linear-gradient(var(--surface-elevated), var(--surface-elevated));
   border-bottom-color: var(--border);
 }
