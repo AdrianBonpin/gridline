@@ -115,7 +115,7 @@ export default function ChangesPanel({ workspace, onSelectStop, replicaId }: Pan
             </div>
           ) : (
             <>
-              <div className="flex items-center justify-between px-3 py-2 border-b border-border">
+              <div className="replica-wraps-row flex items-center justify-between px-3 py-2 border-b border-border">
                 <span className="font-medium text-sm text-text">Pending Changes</span>
                 <div className="flex rounded-md border border-border overflow-hidden">
                   {(["visual", "sql"] as const).map((mode) => (
@@ -137,7 +137,7 @@ export default function ChangesPanel({ workspace, onSelectStop, replicaId }: Pan
                 </div>
               </div>
 
-              <div className="max-h-64 overflow-y-auto px-2 py-2 space-y-2">
+              <div className="replica-grows max-h-64 overflow-y-auto px-2 py-2 space-y-2">
                 {view === "visual" ? (
                   <ul className="space-y-2">
                     {changes.map((change) => (

@@ -464,6 +464,99 @@ html.light {
 }
 
 /*
+ * A copy loses nothing **vertically** either.
+ *
+ * The half above removed the horizontal scroll a copy cannot use. The vertical
+ * one was left, and it is the same defect with a different edge: the app bounds
+ * its list panes so a window shows a strip of rows and scrolls the rest —
+ * `max-h-32` over the Explorer's tree, `max-h-44` over the Queries list — and in
+ * a copy those `overflow-y-auto` regions cannot be scrolled at all. Measured in
+ * Chrome on the served page: the Explorer step's tree was a **74px window over
+ * 168px of content** (three of six tables, the fourth row cut flush against the
+ * tab strip), the Query step's history list **94px of 290px**, and the SQL
+ * editor **64px over 79px** of text, so the statement's last line was bisected by
+ * the results bar.
+ *
+ * A card is content-height, so in a copy every one of those regions grows to what
+ * it holds instead — whole rows, whole lines, never a bisected one. Three
+ * markers, declared by the panels that need them, inert outside a copy:
+ *
+ * - `.replica-grows` — a list pane the app caps to a strip of rows. In a copy the
+ *   cap is removed and the pane takes its content's height, so the tree shows all
+ *   six tables and the history list all of its entries.
+ * - `.replica-editor` — the code editor's frame (the app's `h-16` / `md:h-28`). In
+ *   a copy the frame takes its content's height and the `<textarea>` sizes itself
+ *   to its text (`field-sizing: content`), so a wrapped statement is whole.
+ * - `.replica-breaks` — a one-line label the app truncates. In a copy it wraps
+ *   instead, because the frame is a picture and a picture has room for a second
+ *   line: the Objects step's `get_user_orders(uid int4, text)` was ellipsised to
+ *   `get_user_orders(uid i…` at a card's 248px header.
+ *
+ * `.replica-shrinks` is the horizontal companion: a control group inside a row
+ * (`min-width: 0`) that would otherwise hold its longest word and push the row
+ * past the card's edge at a 320px viewport.
+ *
+ * `src/lib/inert-copies.test.ts` holds the served artifact to every one of them,
+ * with these numbers in its docstring.
+ */
+[inert] .replica-grows {
+  max-height: none;
+}
+
+[inert] .replica-editor {
+  height: auto;
+}
+
+[inert] .replica-editor textarea {
+  field-sizing: content;
+  overflow: hidden;
+}
+
+[inert] .replica-breaks {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+[inert] .replica-shrinks,
+[inert] .replica-shrinks > * {
+  min-width: 0;
+}
+
+/*
+ * A form row in the narrowest copies: the value drops below its label.
+ *
+ * `FormRow` is the app's two-column layout — a fixed `w-32` label cell beside the
+ * control — and at 220px (a 320px viewport) the room is gone: the Tools step's
+ * `Output file` row needs 218px for its 128px label and a whole `shop.dump` at
+ * `font-heading text-xs`, so the file name's last glyph sat 6px past the pane's
+ * edge, the one horizontal overflow left in a copy. A copy is a picture at a
+ * width the app never has to draw, so the row re-flows: the label takes its own
+ * line, the value takes the next one whole, and the divider between them goes
+ * (it marks nothing once the columns are stacked).
+ *
+ * The query asks the **container** (the panel wrapper every copy declares), not
+ * the viewport: only copies narrower than 240px take it — the ones a 320px
+ * viewport produces — while the 288–290px copies at 390/768 and the hero keep the
+ * app's side-by-side row. `src/lib/inert-copies.test.ts` asserts both halves.
+ */
+@container (width < 15rem) {
+  [inert] .replica-form-row {
+    flex-wrap: wrap;
+  }
+
+  /* The control's `min-w-0` is what lets it shrink *instead* of wrapping — and
+     a shrunken control clips its value. Its automatic minimum is the width of
+     the value it holds, which is exactly what makes the row re-flow. */
+  [inert] .replica-form-row > * {
+    min-width: auto;
+  }
+
+  [inert] .replica-form-row > .replica-form-label {
+    border-right-style: none;
+  }
+}
+
+/*
  * The rule that makes animation safe, stated once and applying to every
  * animated element: **the base state is the visible state.** Nothing in this
  * stylesheet hides content in anticipation of a script, so a visitor whose

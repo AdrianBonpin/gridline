@@ -184,6 +184,22 @@ export const TEXT_TIERS: readonly TextTier[] = [
  * repaints the replica, so only the tokens a *fix* can honestly own are gated:
  * the accent as text, and the editor's line numbers — both of which failed in the
  * dark theme and both of which now pass, by measurement, in both themes.
+ *
+ * **What that exemption still means, and what it does not.** The replica's palette
+ * is the app's and is judged by the app, but the literal steps it paints are not
+ * left unmeasured: `text-amber-300` for a SQL string, `text-blue-400` for a
+ * keyword, `text-emerald-400` for a type name and for the `Development` badge,
+ * `text-red-400` for a destructive hint do not move with the app's token switch
+ * (they resolve Tailwind's own `--color-<step>`, which the dark-first app never
+ * re-values), so `src/styles/replica.css` re-values them for the light theme and
+ * `src/lib/replica-theme.test.ts` measures every one against the app's three light
+ * surfaces — AA, 4.5:1, on each. The three translucent `--color-text-muted` steps
+ * are re-expressed at the alpha that reproduces their dark-theme contrast and
+ * checked the same way. So the point of the exemption above is which *authority*
+ * the values answer to — `desktop/src/index.css`, not this document — not whether
+ * anyone measures them. The wording changed because the replica used to paint the
+ * dark-theme palette on light surfaces, and that was a defect rather than a
+ * palette choice.
  */
 export const TEXT_SURFACES: readonly TextSurface[] = [
   { role: "the canvas", chain: ["--canvas"] },

@@ -116,6 +116,80 @@ html.light {
 }
 
 /*
+ * The light palette **in full**: the app's literal colour steps, re-valued for the
+ * light theme.
+ *
+ * The block above re-values the app's *tokens*, and most of the app is written in
+ * them (`bg-canvas`, `text-text-muted`, `border-border`). The rest of it is not:
+ * its syntax highlighting, its environment badges and its danger colours are
+ * Tailwind palette steps written literally — `text-blue-400` for a keyword,
+ * `text-amber-300` for a string literal, `text-emerald-400` for a type name and
+ * for the Development badge, `text-red-400` for a destructive hint. Those
+ * utilities resolve `var(--color-<step>)`, and the app never re-values the
+ * palette, because it is dark-first and its light theme was built by moving the
+ * *tokens*.
+ *
+ * On the app's light surfaces the dark-theme steps measure 1.39:1 (amber-300 on
+ * the canvas — a string literal that reads as a broken screenshot), 1.61:1 (the
+ * Development badge), 1.86–1.94:1 (emerald-400 type names) and 2.53:1 (blue-400
+ * keywords). That is the defect a whole-page review found: in the light theme the
+ * replica painted the dark palette on a white background.
+ *
+ * So the replica re-values those steps. The **hue family is kept** — a string
+ * literal is still amber, a keyword still blue — and the **lightness is chosen to
+ * clear WCAG AA (4.5:1)** on all three of the app's light surfaces (`#FAFAFA`
+ * canvas, `#FFFFFF` surface, `#F4F4F5` raised) *and* on the 20% chip tints the app
+ * paints the same steps over: measured 4.54:1 minimum, 6.4:1 typical. The dark
+ * theme is untouched — every declaration here is under `html.light`, so the same
+ * class strings paint exactly the values they painted before.
+ *
+ * Scoped to `.replica-theme`, the marker every replica instance carries (the hero's
+ * window and the six timeline cards — the page's only static copies, since the
+ * Features section points at the tour instead of staging a third one), so no site
+ * component can inherit a re-valued Tailwind step; and *inside* those instances
+ * the values are declared on the instance root, so they reach the panels without
+ * the panels knowing.
+ */
+html.light .replica-theme {
+  --color-amber-300: #92400e;
+  --color-amber-400: #92400e;
+  --color-blue-400: #1d4ed8;
+  --color-emerald-400: #047857;
+  --color-purple-400: #7e22ce;
+  --color-red-400: #b91c1c;
+  --color-red-500: #b91c1c;
+}
+
+/*
+ * The app's translucent text steps, re-expressed for the light theme.
+ *
+ * Its faintest labels are a *translucent* token — `text-text-muted/50` on a data
+ * grid's column types, `/60` on a flag chip, `/70` on a note row — and a
+ * translucent black over a light surface loses far more contrast than a
+ * translucent white over a dark one. The same percentages therefore measure
+ * 1.94 / 2.22 / 2.68:1 in light against 2.69 / 3.31 / 4.04:1 in dark.
+ *
+ * Each step is re-expressed at the percentage that **reproduces its dark-theme
+ * contrast** on the app's light surfaces (measured: 2.60–2.74, 3.07–3.28 and
+ * 4.28–4.42:1 against the dark theme's 2.53–2.71, 3.03–3.40 and 4.04–4.26:1), so
+ * the hierarchy the app draws is the same in both themes. The selectors are the
+ * utilities themselves, quoted rather than escaped: the app's class strings stay
+ * exactly as the app writes them and only the value they resolve to changes.
+ */
+html.light .replica-theme [class~="text-text-muted/50"] {
+  color: color-mix(in oklab, var(--color-text-muted) 70%, transparent);
+}
+
+html.light .replica-theme [class~="text-text-muted/60"],
+html.light .replica-theme [class~="placeholder:text-text-muted/60"]::placeholder {
+  color: color-mix(in oklab, var(--color-text-muted) 80%, transparent);
+}
+
+html.light .replica-theme [class~="text-text-muted/70"] {
+  color: color-mix(in oklab, var(--color-text-muted) 95%, transparent);
+}
+
+/*
  * The app's own text defaults, scoped to the replica's root (`ReplicaWindow` and
  * the static timeline steps render panels inside these). The app sets them on
  * `html, body`; a website cannot, so the replica's root carries them instead:

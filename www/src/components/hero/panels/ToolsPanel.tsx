@@ -114,8 +114,8 @@ const GHOST =
 /** `FormRow` from the app's `objects/formRow.tsx`. */
 function FormRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="border-b border-border flex flex-row items-stretch">
-      <div className="border-r border-border px-4 py-2 flex items-center w-32 shrink-0 sm:w-40">
+    <div className="replica-form-row border-b border-border flex flex-row items-stretch">
+      <div className="replica-form-label border-r border-border px-4 py-2 flex items-center w-32 shrink-0 @sm:w-40">
         <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
           {label}
         </span>

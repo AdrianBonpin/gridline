@@ -64,7 +64,7 @@ states stay here, in the site's tokens.
     },
     {
       "glob": "src/styles/replica.css",
-      "reason": "The Demo Replica's token layer: the desktop application's own `@theme` — its palette (--color-canvas, --color-surface, --color-surface-raised, --color-border, --color-border-hover, --color-text, --color-text-muted, --color-accent and its hover/muted shades), its type stack and its two animations — declared under the app's names so `www/src/components/hero/**` can be written in the class names the app writes (`bg-canvas`, `border-border`, `text-text-muted`, `font-heading`) and render the app's values rather than the website's, with nothing substituted. Its authority is desktop/src/index.css, not this document — and the app's values must not be restated as site scale, which is exactly why they live in a stylesheet of their own instead of in the site's @theme block. It declares no site token, and no site source outside the replica's own subtree reads any of its utilities. Two values are the app's but raised, and only where the app's own value fails WCAG AA for text the replica asks a visitor to read: --color-accent-muted (the accent as text — the app's own token for it, which the app derives rather than paints from the fill) and --color-editor-line-number (the editor's line numbers, #949499 in dark against the app's #5b5b5e, which is 2.92:1). Both are measured from this file by src/lib/textContrast.ts's replica table, and every value the app paints as a shape is untouched — see Text is held to WCAG AA."
+      "reason": "The Demo Replica's token layer: the desktop application's own `@theme` — its palette (--color-canvas, --color-surface, --color-surface-raised, --color-border, --color-border-hover, --color-text, --color-text-muted, --color-accent and its hover/muted shades), its type stack and its two animations — declared under the app's names so `www/src/components/hero/**` can be written in the class names the app writes (`bg-canvas`, `border-border`, `text-text-muted`, `font-heading`) and render the app's values rather than the website's, with nothing substituted. Its authority is desktop/src/index.css, not this document — and the app's values must not be restated as site scale, which is exactly why they live in a stylesheet of their own instead of in the site's @theme block. It declares no site token, and no site source outside the replica's own subtree reads any of its utilities. Two values are the app's but raised, and only where the app's own value fails WCAG AA for text the replica asks a visitor to read: --color-accent-muted (the accent as text — the app's own token for it, which the app derives rather than paints from the fill) and --color-editor-line-number (the editor's line numbers, #949499 in dark against the app's #5b5b5e, which is 2.92:1). Both are measured from this file by src/lib/textContrast.ts's replica table, and every value the app paints as a shape is untouched — see Text is held to WCAG AA. It also declares the replica's *light* palette: under `html.light`, scoped to `.replica-theme` (the marker every replica instance carries — the hero's window and the six timeline cards, so no site component can inherit a re-valued step), it re-values the seven literal Tailwind steps the app's markup paints (`--color-amber-300`, `--color-amber-400`, `--color-blue-400`, `--color-emerald-400`, `--color-purple-400`, `--color-red-400`, `--color-red-500`) and re-expresses the three translucent `--color-text-muted` steps. Those are the application's colours judged against the application's own light surfaces, and www/src/lib/replica-theme.test.ts holds the AA arithmetic."
     },
     {
       "glob": "src/styles/app-preview.css",
@@ -233,6 +233,23 @@ What that produced, and why the values are what they are:
   must not be "fixed" by inventing a value the app does not ship. The one place a replica panel reads
   a site token is `hero/panels/PanelSlot.tsx`'s "Loading <panel>…" placeholder, which this value
   covers (4.99 / 4.93 / 4.59:1 dark, 5.07 / 5.13 / 5.00:1 light).
+- **The replica's light palette re-values the app's literal colour steps, and that is a replica rule,
+  not a site scale.** The app's tokens switch with `html.light`; its *literal* palette steps do not —
+  `text-amber-300` for a SQL string, `text-blue-400` for a keyword, `text-emerald-400` for a type name
+  and for the `Development` badge, `text-red-400` for a destructive hint are written straight into its
+  markup, because the app is dark-first. On the app's light surfaces those dark-theme values measured
+  1.39:1, 1.61:1, 1.86:1 and 2.53:1 — a replica that painted them on `#FAFAFA` looked like a broken
+  screenshot. So `src/styles/replica.css` re-values those seven steps under `html.light` for every
+  replica instance (`.replica-theme`: the hero's window and the six timeline cards — the only static
+  copies the page serves), keeping each hue family and clearing AA (4.5:1) on all three of the app's
+  light surfaces and on the 20% chip tints the same steps are painted over: 6.79 / 6.42 / 5.25 / 4.99:1
+  against 13.68 / 7.49 / 10.21 in dark — as readable as dark, which is the point. The dark palette is
+  untouched, value for value, so the hero's dark pixels do not move. The three translucent text steps
+  (`/50`, `/60`, `/70` on `--color-text-muted`) are re-expressed at 70 / 80 / 95% in light, the alpha
+  that reproduces their dark ratio (2.68 / 3.10 / 4.28:1 against dark's 2.71 / 3.03 / 4.26:1), because
+  a translucent black loses far more contrast over a light surface than a translucent white does over
+  a dark one. Both halves are arithmetic on the served stylesheet, not a table: `www/src/lib/
+  replica-theme.test.ts` measures them and fails under the floors above.
 
 ```json design-scale
 {

@@ -110,7 +110,7 @@ export default function QueryEditor({
           {lines.length} {lines.length === 1 ? "line" : "lines"}
         </span>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2 replica-shrinks">
           <span className="rounded-md border border-border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide text-text-muted">
             {engine}
           </span>
@@ -128,7 +128,7 @@ export default function QueryEditor({
       <div
         role="group"
         aria-label="SQL editor"
-        className="flex h-16 shrink-0 overflow-hidden focus-within:ring-1 focus-within:ring-inset focus-within:ring-accent md:h-28"
+        className="replica-editor flex h-16 shrink-0 overflow-hidden focus-within:ring-1 focus-within:ring-inset focus-within:ring-accent md:h-28"
       >
         <div
           ref={gutter}

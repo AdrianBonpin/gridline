@@ -146,7 +146,15 @@ export default function TourIsland() {
 
   return (
     <div className="text-left" ref={chrome}>
-      <ReplicaWindow stopId={stopId} workspace={workspace} onSelectStop={selectStop} />
+      {/* The window measures itself against this box: its shape is "at least
+          16:9" — `min-height: calc(100cqw * 9 / 16)` on the frame (`ReplicaWindow`)
+          — and `cqw` needs a container to resolve against. The box is exactly as
+          wide as the frame, so the minimum height is the ratio of the frame's own
+          width; the tour's chrome below is outside it, and the panels inside the
+          frame declare their own container one level in. */}
+      <div className="@container">
+        <ReplicaWindow stopId={stopId} workspace={workspace} onSelectStop={selectStop} />
+      </div>
 
       <div className="mt-6 flex flex-col items-start gap-4 md:flex-row md:items-center md:justify-between">
         {/* Announced, not moved to: a change of stop is a change of text, so a

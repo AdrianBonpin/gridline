@@ -294,12 +294,15 @@ describe.skipIf(!built && !required)("the guided tour is in the served markup", 
     ).toEqual([]);
 
     // The replica window's shape is CSS on the served markup, so its space is
-    // reserved before any script runs: a ratio box cannot shift the page it is
-    // in when the island hydrates. A pixel height would reserve a different
-    // amount than the hydrated window takes.
+    // reserved before any script runs: the ratio floor (`min-height: 9/16 of the
+    // window's width`) and the phone floor are both classes in the served markup,
+    // so the window is at least as tall before hydration as after it. A height
+    // only a script could set would reserve a different amount, and the page would
+    // shift when the island arrived.
     expect(hero, "the replica window reserves no shape in the served markup").toContain(
-      "aspect-[16/9]",
+      "min-h-[calc(100cqw*9/16)]",
     );
+    expect(hero, "the replica window has no phone height floor").toContain("max-md:min-h-[34rem]");
   });
 
   it("names the tour for assistive technology without a script", () => {
