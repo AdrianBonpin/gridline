@@ -77,8 +77,8 @@ export default function SchemaTree({ tables, activeTable, searchQuery, onOpenTab
               </button>
               <Icon size={14} className="text-text-muted" />
               <span
-                className={`flex-1 text-left text-sm truncate group-hover:text-accent ${
-                  activeTable === table.name ? "text-accent" : "text-text"
+                className={`flex-1 text-left text-sm truncate group-hover:text-accent-muted ${
+                  activeTable === table.name ? "text-accent-muted" : "text-text"
                 }`}
               >
                 {table.name}

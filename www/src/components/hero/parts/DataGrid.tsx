@@ -18,7 +18,13 @@ import { abbreviateType, columnReadOnlyReason, type DemoColumn } from "../demoDa
  *   the active cell, an amber 2px outline while editing, and the app's own
  *   `animate-pending-ring` pulse on a cell waiting in the changes queue;
  * - a JSON cell is accent-tinted with a brace glyph, a foreign key cell carries
- *   the app's ↗ affordance, and NULL is italic `text-text-muted`.
+ *   the app's ↗ affordance, and NULL is italic `text-text-muted`. The tint is
+ *   `text-accent-muted` — the accent **as text**, the token the app uses for
+ *   accent-coloured words — and it is one value rather than the app's accent at
+ *   80% with a hover to the fill colour: that tint measures 2.81:1 on the app's
+ *   canvas and 3.52:1 in its light theme, and the fill it hovered to is 3.83:1, so
+ *   the row's own hover wash is the affordance left. The accent **fill**
+ *   (`bg-accent`, `ring-accent`, the key glyphs) is untouched.
  *
  * Everything the replica *does* is unchanged: a row is addressed by its primary
  * key, sorting is a real sort of the demo rows, a cell opens an editor that
@@ -157,7 +163,7 @@ export default function DataGrid({
       <div className="flex shrink-0 items-center gap-2 border-b border-border bg-surface-raised px-3 py-1.5 text-xs text-text-muted">
         <span className="tabular-nums">{rows.length} rows</span>
         {selectedRows.length > 0 && (
-          <span className="tabular-nums text-accent">{selectedRows.length} selected</span>
+          <span className="tabular-nums text-accent-muted">{selectedRows.length} selected</span>
         )}
         <span className="ml-auto truncate">
           {editable ? "Double-click a cell to stage an edit" : (readOnlyNote ?? "Read-only result")}
@@ -292,7 +298,7 @@ export default function DataGrid({
                         }
                       }}
                       className={`${COLUMN} relative px-3 py-2 font-heading text-xs truncate select-text border-r border-border self-stretch ${
-                        isJson ? "cursor-pointer text-accent/80 hover:text-accent" : ""
+                        isJson ? "cursor-pointer text-accent-muted" : ""
                       } ${isActive && !isEditing ? "bg-accent/10 ring-1 ring-inset ring-accent outline-none" : ""} ${
                         isEditing ? "outline outline-2 outline-amber-400 outline-offset-[-2px]" : ""
                       } ${pending !== undefined && !isEditing ? "animate-pending-ring" : ""}`}

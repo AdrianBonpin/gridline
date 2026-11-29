@@ -20,8 +20,14 @@
  * application's, and judging them against the website's scale would be judging
  * the app by the wrong authority.
  *
- * The `@theme` block below is the application's, from `desktop/src/index.css`,
- * verbatim: its palette, its type stack and its two animations.
+ * The `@theme` block below is the application's, from `desktop/src/index.css`, with
+ * two of its values raised for readability and one token added for the editor's
+ * gutter.
+ * The replica's text is text a visitor reads, so it is held to WCAG AA by
+ * `src/lib/textContrast.ts`'s replica table (`REPLICA_TEXT_TIERS`) exactly as the
+ * site's own text is — see `--color-accent-muted` and `--color-editor-line-number`
+ * below for what moved and why. Everything the app paints as a *shape* — the
+ * accent fill, its hover, borders, rings, the palette's neutrals — is untouched.
  */
 @theme {
   --color-canvas: #0A0A0B;
@@ -31,9 +37,30 @@
   --color-border-hover: #3F3F46;
   --color-text: #FAFAFA;
   --color-text-muted: #A1A1AA;
+  /* The accent **as a fill**, still the app's: `bg-accent`, `bg-accent/10`
+     (selected rows), `ring-accent`, `border-accent`, `accent-accent` (native
+     checkboxes) and the lucide glyphs the replica paints with `text-accent`. */
   --color-accent: #2563EB;
   --color-accent-hover: #1D4ED8;
-  --color-accent-muted: #60A5FA;
+  /* The accent **as text** — the app's `--color-accent-muted`, which
+     `desktop/src/index.css` derives as
+     `color-mix(in srgb, var(--color-accent) 70%, white)` and then writes for its
+     own 12px accent notes (`connections/GeneralTab.tsx`,
+     `connections/ProviderSetupGuide.tsx`, `ui/Toast.tsx`). Against the app's
+     `#2563EB` that mix resolves to exactly `#6692F1`, declared here literally
+     because a contrast check reads colour literals, not `color-mix`. The replica
+     used to paint 10–14px accent *labels* with `--color-accent` itself (the fill),
+     which is 3.83:1 on the app's canvas and 3.43:1 on its surface — under AA — so
+     the labels now use the token the app uses for accent text. 6.55 / 5.86 /
+     4.93:1 on the app's canvas / surface / raised surface in dark. */
+  --color-accent-muted: #6692F1;
+  /* The SQL editor's line numbers. `desktop/src/index.css`'s Monaco theme names
+     `editorLineNumber.foreground` `#5b5b5e` in the app's
+     `components/editor/QueryEditor.tsx` (and `SqlEditorField.tsx`), which is
+     2.92:1 on the app's canvas: present in the app, unreadable on the site. The
+     replica keeps that value in the light theme, where it reads 6.48:1, and paints
+     `#949499` (6.55 / 5.87 / 4.93:1) in dark. */
+  --color-editor-line-number: #949499;
   --font-family-heading: "Space Mono", monospace;
   --font-family-sans: "Outfit", sans-serif;
 
@@ -79,6 +106,13 @@ html.light {
   --color-border-hover: #D4D4D8;
   --color-text: #18181B;
   --color-text-muted: #71717A;
+  /* The app's accent (`#2563EB`) already reads as text here — 4.95 / 5.17 / 4.70:1
+     on the app's light surfaces — so the light theme's text accent *is* the
+     accent, and nothing about the light theme's accent changes. */
+  --color-accent-muted: #2563EB;
+  /* Unchanged from the app's Monaco theme: `#5b5b5e` reads 6.48 / 6.77 / 6.16:1
+     on the app's light surfaces, so only the dark value had to move. */
+  --color-editor-line-number: #5B5B5E;
 }
 
 /*

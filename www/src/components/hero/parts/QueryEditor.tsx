@@ -44,8 +44,13 @@ import DataGrid from "./DataGrid";
 /** The app's editor metrics: `fontSize: 13`, `fontFamily: "Space Mono"`. */
 const EDITOR_TEXT = "font-heading text-[13px] leading-relaxed";
 
-/** The app's `editorLineNumber.foreground` in its `gridline-sql` theme. */
-const GUTTER_TEXT = "text-[#5b5b5e]";
+/**
+ * The app's `editorLineNumber.foreground` in its `gridline-sql` theme, as a token
+ * rather than a literal: `--color-editor-line-number` (`replica.css`) keeps the
+ * app's `#5b5b5e` in the light theme and raises it in dark, where the app's value
+ * is 2.92:1 on the app's canvas. `src/lib/textContrast.test.ts` measures it.
+ */
+const GUTTER_TEXT = "text-editor-line-number";
 
 /** What the status line says in each state; the same node, different text. */
 function statusText(tab: QueryTab): string {
@@ -170,7 +175,7 @@ export default function QueryEditor({
           {tab.outcome?.kind === "unsupported" && !running && (
             <CircleAlert size={12} aria-hidden="true" className="shrink-0 text-amber-400" />
           )}
-          <span className={!running && tab.outcome?.kind === "rows" ? "text-accent" : undefined}>
+          <span className={!running && tab.outcome?.kind === "rows" ? "text-accent-muted" : undefined}>
             {statusText(tab)}
           </span>
           {stale && (
