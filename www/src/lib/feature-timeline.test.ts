@@ -166,6 +166,31 @@ describe.skipIf(!built && !required)("the feature section states the argument on
   });
 });
 
+describe.skipIf(!built && !required)("the evidence's copy reads as a sentence", () => {
+  const features = decodeEntities(stripComments(section(builtIndexHtml, "features")))
+    .replace(/\s+/g, " ");
+
+  it("serves the edit beat as a complete sentence", () => {
+    // Served wrong for a while: "Double-click a cell the application would let you
+    // write." — the relative clause was missing its "that", so "the application"
+    // read as the direct object of "Double-click a cell" and the sentence had no
+    // subject for "would let". Asserted on the served page, and asserted by *both*
+    // halves: the corrected sentence is present and the broken one is gone, so a
+    // future edit cannot quietly restore it.
+    const corrected =
+      "Double-click a cell that the application would let you write. A primary key, a generated " +
+      "column, or a view never opens an editor at all, so a write only ever starts where it can " +
+      "finish.";
+    expect(features, `the edit beat is not served as written: ${corrected}`).toContain(corrected);
+
+    expect(
+      features,
+      "the edit beat is served without its relative clause again: \"a cell the application would " +
+        "let you write\" reads as a sentence missing its \"that\"",
+    ).not.toMatch(/Double-click a cell the application\b/);
+  });
+});
+
 describe.skipIf(!built && !required)("every timeline step is in the served HTML, in order", () => {
   it("serves one step per data entry, in the data's order", () => {
     const timeline = decodeEntities(stripComments(section(builtIndexHtml, "timeline")));

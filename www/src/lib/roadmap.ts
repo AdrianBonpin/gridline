@@ -23,7 +23,7 @@
  * Inline Markdown is not here: `lib/inlineMarkdown.ts` renders it for this page and
  * for `/changelog`, and `renderRoadmapInline` below is this file's call into it.
  */
-import { escapeHtml, renderInlineMarkdown } from "./inlineMarkdown";
+import { BODY_LINK_CLASS, escapeHtml, renderInlineMarkdown } from "./inlineMarkdown";
 
 export type RoadmapGroupKind = "in-development" | "next-up" | "in-the-queue" | "planned";
 
@@ -289,17 +289,21 @@ function resolveHref(href: string): string {
 }
 
 /**
- * Inline markdown as HTML, with this file's own link resolution.
+ * Inline markdown as HTML, with this file's own link resolution and the site's
+ * one prose-link appearance.
  *
  * The renderer itself is `lib/inlineMarkdown.ts`, shared with `/changelog` (whose
  * highlights are Markdown too). This function is the roadmap's call into it: the
  * inline subset and the escaping are the shared module's, and what stays here is
- * the one thing that is the roadmap's — where a repository-relative link points.
- * The output is unchanged from when the renderer lived here, which
- * `roadmap.test.ts` still holds it to.
+ * the two things that are the roadmap's — where a repository-relative link points,
+ * and that a link in this page's body is drawn like every other link on the site
+ * (`BODY_LINK_CLASS`, the same class the changelog renders). The href resolution
+ * is unchanged from when the renderer lived here, which `roadmap.test.ts` holds it
+ * to; the class is new, and it is what makes `#153`, `AGENTS.md` and `ADR 0003`
+ * read as links instead of as prose.
  */
 export function renderRoadmapInline(text: string): string {
-  return renderInlineMarkdown(text, { resolveHref });
+  return renderInlineMarkdown(text, { resolveHref, linkClass: BODY_LINK_CLASS });
 }
 
 /**

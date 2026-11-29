@@ -124,6 +124,16 @@ Nothing is hidden *in anticipation of* a script. The old failure mode (content a
 `opacity: 0` until an animation library loads) is gone: the sweep found no
 `opacity: 0` and no `visibility: hidden` on any content.
 
+**Re-run note (the tour's own chrome).** The seven stop dots and the pause control
+the table above counts are now removed for a scriptless visitor, by a reviewed
+`<noscript>` rule (`[data-tour-controls]` — see `no-js-visibility.test.ts` and
+`sections/HeroSection.astro`): all eight are buttons whose only behaviour is the
+island's JavaScript, so with no script they are eight controls that provably cannot
+do what their labels say. They are still in the served HTML; the rule only stops
+them being painted. Everything this flow exists to prove is unchanged — the stop's
+description, the Demo Replica with every panel in it, and all six build offers are
+served and visible with JavaScript disabled.
+
 ## Screenshots
 
 - [`../screenshots/01-no-javascript-build-offers-1440.jpg`](../screenshots/01-no-javascript-build-offers-1440.jpg)

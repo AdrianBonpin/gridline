@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { ROADMAP_FILE_URL, roadmapSlug } from "./roadmap";
 import {
+  BUILT_CHANGELOG,
   BUILT_ROADMAP,
   BUILD_HINT,
   DIST,
@@ -246,6 +247,73 @@ describe.skipIf(!built && !required)("a long inline code span wraps instead of w
     expect(css, "the served stylesheet has no `.wrap-anywhere` rule").toMatch(
       /\.wrap-anywhere\s*\{\s*overflow-wrap:\s*anywhere\s*;?\s*\}/,
     );
+  });
+});
+
+describe.skipIf(!built && !required)("a link in the roadmap body is recognisable as a link", () => {
+  const served = stripComments(builtHtml);
+
+  /** The `main` region of a page, which is where body prose lives. */
+  const mainOf = (html: string) => /<main\b[\s\S]*?<\/main>/.exec(stripComments(html))?.[0] ?? "";
+
+  /** Every anchor start tag inside a page's `main`, in document order. */
+  const bodyAnchors = (html: string) =>
+    [...mainOf(html).matchAll(/<a\b[^>]*>/g)].map((match) => match[0]);
+
+  /** An anchor's `class` attribute, or `""`. */
+  const classOf = (tag: string) => /class="([^"]*)"/.exec(tag)?.[1] ?? "";
+
+  /**
+   * The treatment `/changelog` renders for a link inside a highlight: the anchors
+   * that sit in the `<li>` rows of its entries. Read from the served changelog
+   * page rather than restated here, so the two pages are held to *the same*
+   * appearance instead of to two strings this test also writes. (The changelog's
+   * "GitHub Releases" sentence and its footer links are not rendered prose and
+   * carry their own classes; the highlights are the Markdown-rendered ones.)
+   */
+  const changelogHighlights = builtPage(BUILT_CHANGELOG)
+    ? [
+        ...mainOf(readBuiltPage(BUILT_CHANGELOG))
+          .split("</li>")
+          .filter((chunk) => chunk.includes("<li>"))
+          .flatMap((chunk) => [...chunk.matchAll(/<a\b[^>]*>/g)].map((match) => match[0])),
+      ].map((tag) => classOf(tag))
+    : [];
+  const treatment = [...new Set(changelogHighlights)].filter(Boolean);
+
+  it("the changelog serves the treatment this page is compared against", () => {
+    // Without this the comparison below could be "everything equals nothing".
+    expect(treatment, "the changelog serves no rendered-prose link to compare against").toHaveLength(1);
+    expect(treatment[0]).toContain("underline");
+    expect(treatment[0]).toContain("var(--primary)");
+  });
+
+  it("paints every body link the way the changelog paints its own", () => {
+    // The defect: 41 of the page's 44 links sat at `rgb(95, 95, 95)` with
+    // `text-decoration: none`, so `#153`, `AGENTS.md` and `ADR 0003` read as prose.
+    // Every anchor in the body is a link, whichever renderer produced it — the
+    // page's own markup and the inline Markdown that turns the file's links into
+    // elements — so every one of them is judged.
+    const anchors = bodyAnchors(served);
+    expect(anchors.length, "the roadmap body serves no links at all").toBeGreaterThan(40);
+
+    const untreated = anchors.filter((tag) => classOf(tag) !== treatment[0]);
+    expect(
+      untreated.map((tag) => tag.slice(0, 120)),
+      "a link in the roadmap body is not drawn like the changelog's links (accent colour and an " +
+        "underline), so a reader cannot tell it from the sentence around it",
+    ).toEqual([]);
+  });
+
+  it("does not rely on colour alone to say 'link'", () => {
+    // WCAG 1.4.1: colour may not be the only means of distinguishing a link in
+    // body text. The underline is the second cue, and it is what a reader who
+    // cannot separate the accent from `--text-muted` actually sees.
+    for (const tag of bodyAnchors(served)) {
+      expect(classOf(tag), `a roadmap link has no underline: ${tag.slice(0, 120)}`).toContain(
+        "underline",
+      );
+    }
   });
 });
 

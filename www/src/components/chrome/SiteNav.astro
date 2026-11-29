@@ -36,6 +36,16 @@
  * bundled JavaScript: an open menu over the page a visitor just navigated to is
  * the one thing a CSS-only disclosure cannot fix on its own.
  *
+ * **The bar's own surface is the stylesheet's, not the script's.** It is `fixed`,
+ * so the moment a visitor scrolls it sits over the page's copy — and it used to
+ * have no background at all until `landing.js` added one, which meant a visitor
+ * whose script never ran read the page's text through the wordmark and the four
+ * links. The rest state is opaque in CSS (`global.css` → "The navigation's
+ * surface, in the base state") and the script only adds `is-scrolled`, which steps
+ * the tint up and draws the hairline once something is moving behind the bar. The
+ * class stays off this markup: a base surface written in the served stylesheet
+ * cannot be conditional on a script.
+ *
  * **The theme toggle is the one control here that cannot work without a script.**
  * It is a `<button>` whose whole behaviour is `landing.js` (flip the `light`
  * class, store the choice); with scripting unavailable it is a button that does

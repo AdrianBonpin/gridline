@@ -20,6 +20,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import Layout from "../layouts/Layout.astro";
+import { BODY_LINK_CLASS } from "../lib/inlineMarkdown";
 import { buildBreadcrumbJsonLd, buildTitle } from "../lib/seo";
 import {
   ROADMAP_FILE_URL,
@@ -71,12 +72,7 @@ const jsonLd = [
       <div class="mt-6 space-y-3 text-base leading-relaxed text-[var(--text-muted)]">
         <p>
           This page is built from{" "}
-          <a
-            href={ROADMAP_FILE_URL}
-            target="_blank"
-            rel="noopener"
-            class="text-[var(--primary)] hover:text-[var(--primary-hover)] underline"
-          >
+          <a href={ROADMAP_FILE_URL} target="_blank" rel="noopener" class={BODY_LINK_CLASS}>
             ROADMAP.md
           </a>{" "}
           in the repository: the site reads that file every time it is built, so editing the file is
@@ -141,15 +137,10 @@ const jsonLd = [
 
       <p class="mt-16 text-sm leading-relaxed text-[var(--text-muted)]">
         The roadmap is maintained in the repository, where the full file is{" "}
-        <a
-          href={ROADMAP_FILE_URL}
-          target="_blank"
-          rel="noopener"
-          class="text-[var(--primary)] hover:text-[var(--primary-hover)] underline"
-        >
+        <a href={ROADMAP_FILE_URL} target="_blank" rel="noopener" class={BODY_LINK_CLASS}>
           ROADMAP.md
         </a>. Release-by-release notes are on the{" "}
-        <a href="/changelog" class="text-[var(--primary)] hover:text-[var(--primary-hover)] underline">
+        <a href="/changelog" class={BODY_LINK_CLASS}>
           changelog
         </a>.
       </p>

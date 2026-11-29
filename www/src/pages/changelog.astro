@@ -1,18 +1,17 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import { changelogEntries } from "../data/changelog";
-import { renderInlineMarkdown } from "../lib/inlineMarkdown";
+import { BODY_LINK_CLASS, renderInlineMarkdown } from "../lib/inlineMarkdown";
 import { buildBreadcrumbJsonLd, buildTitle } from "../lib/seo";
 
 /**
  * How a link inside a highlight is drawn. The renderer only decides that
  * something *is* a link; the page owns its appearance, so this matches every
  * other link on the site (accent colour, underlined so it is identifiable as a
- * link rather than body text).
+ * link rather than body text). The classes themselves are `BODY_LINK_CLASS`, the
+ * one appearance `/roadmap` renders too.
  */
-const HIGHLIGHT_LINK = {
-  linkClass: "text-[var(--primary)] hover:text-[var(--primary-hover)] underline",
-};
+const HIGHLIGHT_LINK = { linkClass: BODY_LINK_CLASS };
 
 const site = "https://getgridline.app";
 const jsonLd = [

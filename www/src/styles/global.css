@@ -201,6 +201,50 @@ html.light {
 }
 
 /*
+ * The navigation's surface, in the **base state** (`chrome/SiteNav.astro`).
+ *
+ * A fixed bar is over the page's copy the moment a visitor scrolls, so it has to
+ * carry a surface of its own before anything runs. It used to carry none:
+ * `landing.js` added a translucent `--surface` and a backdrop blur on scroll, so
+ * a visitor whose script was blocked, failed, or had not yet loaded got a fully
+ * transparent bar, and the page's text printed straight through the wordmark and
+ * the four links on every page — measured at 1440px with scripting off as
+ * `rgba(0, 0, 0, 0)` with `backdrop-filter: none`. That is the page's own rule
+ * broken on its chrome: nothing a reader needs may depend on a script.
+ *
+ * So the rest state is opaque here, in CSS, and `landing.js` only *adds* a step
+ * to it once the page has moved under the bar (`is-scrolled`). Two declarations,
+ * not one: `--surface` is the declared 4% tint layered over the opaque `--bg`, so
+ * the bar reads as a quiet surface rather than as a hole in the page, and the
+ * composite is what makes it legible over the content that scrolled behind it.
+ */
+#nav {
+  background-color: var(--bg);
+  background-image: linear-gradient(var(--surface), var(--surface));
+}
+
+/*
+ * The enhancement, once the page has moved under the bar: the tint steps from
+ * `--surface` to `--surface-elevated` and the hairline appears, which is the
+ * separation the script used to draw by hand.
+ *
+ * **Not a translucent blur, and that is the point.** The bar *was* glass while it
+ * scrolled (`--surface` plus `backdrop-filter`), and glass is only legible because
+ * of the blur: take the blur away — an engine that does not support it, or a build
+ * that emits one of the two prefixed forms — and the same declaration is the
+ * see-through bar this whole rule exists to prevent. Measured while trying it:
+ * the CSS minifier re-emits a `@supports (backdrop-filter: …)` guard as
+ * `(-webkit-backdrop-filter: …) or (backdrop-filter: …)` and keeps only one of the
+ * two declarations, so a browser that matches the guard can still be handed a tint
+ * it cannot blur. A tint composited over the opaque base has no such failure mode:
+ * it is legible wherever it renders, and it is still the script's to switch on.
+ */
+#nav.is-scrolled {
+  background-image: linear-gradient(var(--surface-elevated), var(--surface-elevated));
+  border-bottom-color: var(--border);
+}
+
+/*
  * The navigation's phone layout (`chrome/SiteNav.astro`).
  *
  * The disclosure is a native `<details>`, so the menu opens with no script; these
@@ -538,6 +582,23 @@ html {
   color: var(--text);
   font-family: var(--font-sans);
   scroll-behavior: smooth;
+}
+
+/*
+ * A visitor who asked for less motion gets **no** animation, and that includes the
+ * one the browser would otherwise animate on their behalf: an in-page jump
+ * (`#download`, `#features`, `#faq`) travels the whole page under `smooth`, which
+ * is motion the stylesheet asked for. Everything else on the page already stood
+ * down under this preference (the tour never walks, its pause control is not
+ * rendered, the Background Field holds one frame, the entrance animation is
+ * `none`); this is the last thing that still moved. Written after the `html`
+ * rule above on purpose — same specificity, so the later declaration is the one
+ * that wins.
+ */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
 body {
