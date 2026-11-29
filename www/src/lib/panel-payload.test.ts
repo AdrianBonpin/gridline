@@ -297,6 +297,29 @@ describe.skipIf(!built && !required)("no deferred panel is in the initial script
     }
   });
 
+  it("keeps the demo content only a deferred panel reads out of the initial graph", () => {
+    // The demo's payload is split by *who reads it*, not by taste: the Home panel
+    // draws the saved connections and the tour's workspace hook draws the demo rows
+    // and the query catalogue, so that content is genuinely eager and stays in
+    // `hero/demoData.ts`. The object definitions (`hero/demoObjects.ts`) and the
+    // Queries panel's Saved list (`hero/demoSavedQueries.ts`) are read only by
+    // deferred panels, so they belong to those panels' chunks. Re-merging either one
+    // back into `demoData` would put it in this budget again while every other
+    // assertion here still passed — hence a marker from each module.
+    for (const [module, marker] of [
+      ["demoObjects", "get_user_orders"],
+      ["demoSavedQueries", "sq-admins"],
+    ] as const) {
+      const carriers = emitted.filter((url) => readChunk(DIST, url).includes(marker));
+      expect(carriers, `no built chunk carries the demo's ${module} payload`).toHaveLength(1);
+      expect(
+        initial.has(carriers[0]),
+        `${carriers[0]} is loaded before any interaction and carries the demo's ${module} payload, ` +
+          "so a deferred-only module has been pulled back into the page's initial graph",
+      ).toBe(false);
+    }
+  });
+
   it("keeps the eager panel in the island, so the served markup has a script behind it", () => {
     const marker = markerOf(EAGER_PANEL_IDS[0]);
     expect(

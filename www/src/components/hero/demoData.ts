@@ -1,6 +1,6 @@
 /**
- * The Demo Replica's content: the demo database, the queries it can answer, the
- * saved connections, and the non-table objects.
+ * The Demo Replica's content: the demo database, the queries it can answer, and
+ * the saved connections.
  *
  * Everything here is invented sample data that matches the application's own
  * demo database (`desktop/` seeds the same tables). There are no captured pixels
@@ -11,6 +11,14 @@
  * than a SQL engine. `resolveDemoQuery` matches a normalised statement against
  * this list and otherwise says the demo cannot answer it — the replica never
  * invents a result for a query it did not understand.
+ *
+ * **What lives here is what an eager module reads**, and that is the file's
+ * boundary: `panels/HomePanel.tsx` (the first painted stop, so its markup is the
+ * served HTML) draws the saved connections, folders and tags, and `tour/workspace.ts`
+ * — the tour's state hook, which is in the island's chunk — copies the demo rows
+ * and resolves statements against the catalogue. Content only a deferred panel
+ * reads lives in `demoObjects.ts` (the Objects panel) and `demoSavedQueries.ts`
+ * (the Queries panel) instead, so it is not part of the page's initial graph.
  */
 
 export interface DemoColumn {
@@ -525,204 +533,4 @@ export const environmentStyles: Record<string, { label: string; className: strin
     label: "Development",
     className: "bg-emerald-500/20 text-emerald-400 border-emerald-500/30",
   },
-};
-
-// ─── Queries: the saved list ────────────────────────────
-
-/**
- * The Queries panel's Saved tab.
- *
- * A saved query names a statement, the folder it was filed in, and its text —
- * `desktop/src/components/queries/QueriesPanel.tsx` renders exactly those three
- * things. Each row's text *is* a catalogue entry (by reference, so the statement
- * is written once), which is what makes loading one and running it an answer
- * rather than a refusal.
- */
-export interface DemoSavedQuery {
-  id: string;
-  name: string;
-  folder: string | null;
-  sql: string;
-}
-
-export const demoSavedQueries: DemoSavedQuery[] = [
-  { id: "sq-admins", name: "Admins", folder: "Reports", sql: demoQueries[0].sql },
-  {
-    id: "sq-catalogue",
-    name: "Product catalogue by price",
-    folder: "Reports",
-    sql: demoQueries[1].sql,
-  },
-  { id: "sq-status", name: "Orders per status", folder: null, sql: demoQueries[2].sql },
-];
-
-// ─── Objects ────────────────────────────────────────────
-
-/**
- * One non-table object, shaped the way the application's detail view reads it.
- *
- * The fields mirror `desktop/src/components/db-viewer/objects/ObjectDetail.tsx`:
- * a signature of `label: value` rows under the type's own section heading, the
- * positional arguments a function takes, the labels an enum carries, the
- * source or definition the type has, and (for an extension) its comment.
- */
-export interface DemoObjectItem {
-  name: string;
-  schema?: string;
-  /** The argument list, printed beside the name where the type has one. */
-  signature?: string;
-  /** A function's language, printed beside its source as the application does. */
-  language?: string;
-  detail: { label: string; value: string; mono?: boolean; accent?: boolean }[];
-  /** A function's arguments, in order, as the application lists them. */
-  arguments?: { name: string; type: string }[];
-  /** The definition the type has: a function body, a trigger's statement, DDL. */
-  source?: string;
-  /** An enum's labels, in their declared order. */
-  labels?: string[];
-  /** An extension's comment, printed as prose under its versions and schema. */
-  note?: string;
-}
-
-export type ObjectType = "functions" | "triggers" | "sequences" | "enums" | "extensions";
-
-export const objectTypes: ObjectType[] = [
-  "functions",
-  "triggers",
-  "sequences",
-  "enums",
-  "extensions",
-];
-
-export const objectTypeLabels: Record<ObjectType, string> = {
-  functions: "Functions",
-  triggers: "Triggers",
-  sequences: "Sequences",
-  enums: "Enums",
-  extensions: "Extensions",
-};
-
-export const demoObjects: Record<ObjectType, DemoObjectItem[]> = {
-  functions: [
-    {
-      name: "get_user_orders",
-      schema: "public",
-      signature: "(uid int4)",
-      language: "plpgsql",
-      detail: [
-        { label: "Returns", value: "SETOF orders", mono: true, accent: true },
-        { label: "Language", value: "plpgsql" },
-        { label: "Kind", value: "Function" },
-        { label: "Schema", value: "public", mono: true },
-      ],
-      arguments: [{ name: "uid", type: "int4" }],
-      source: `CREATE OR REPLACE FUNCTION public.get_user_orders(uid int4)
-RETURNS SETOF orders
-LANGUAGE plpgsql
-AS $function$
-BEGIN
-    RETURN QUERY
-    SELECT *
-    FROM orders
-    WHERE user_id = uid
-    ORDER BY created_at DESC;
-END;
-$function$;`,
-    },
-    {
-      name: "total_spent",
-      schema: "public",
-      signature: "(uid int4)",
-      language: "sql",
-      detail: [
-        { label: "Returns", value: "numeric", mono: true, accent: true },
-        { label: "Language", value: "sql" },
-        { label: "Kind", value: "Function" },
-        { label: "Schema", value: "public", mono: true },
-      ],
-      arguments: [{ name: "uid", type: "int4" }],
-      source: `CREATE FUNCTION public.total_spent(uid int4)
-RETURNS numeric
-LANGUAGE sql
-AS $function$
-  SELECT COALESCE(SUM(total), 0)
-  FROM orders
-  WHERE user_id = uid
-    AND status <> 'cancelled';
-$function$;`,
-    },
-  ],
-  triggers: [
-    {
-      name: "set_updated_at",
-      schema: "public",
-      detail: [
-        { label: "Table", value: "public.users", mono: true },
-        { label: "Event", value: "UPDATE" },
-        { label: "Timing", value: "BEFORE ROW" },
-        { label: "Status", value: "ENABLED" },
-        { label: "Schema", value: "public", mono: true },
-      ],
-      source: `CREATE TRIGGER set_updated_at
-BEFORE UPDATE ON users
-FOR EACH ROW
-EXECUTE FUNCTION set_updated_at();`,
-    },
-  ],
-  sequences: [
-    {
-      name: "users_id_seq",
-      schema: "public",
-      signature: "users.id",
-      detail: [
-        { label: "Current Value", value: "8", mono: true, accent: true },
-        { label: "Increment", value: "1", mono: true },
-        { label: "Start", value: "1", mono: true },
-        { label: "Min / Max", value: "1 / 9223372036854775807", mono: true },
-        { label: "Cycle", value: "No" },
-      ],
-    },
-    {
-      name: "orders_id_seq",
-      schema: "public",
-      signature: "orders.id",
-      detail: [
-        { label: "Current Value", value: "6", mono: true, accent: true },
-        { label: "Increment", value: "1", mono: true },
-        { label: "Start", value: "1", mono: true },
-        { label: "Min / Max", value: "1 / 9223372036854775807", mono: true },
-        { label: "Cycle", value: "No" },
-      ],
-    },
-  ],
-  enums: [
-    {
-      name: "user_role",
-      schema: "public",
-      detail: [{ label: "Schema", value: "public", mono: true }],
-      labels: ["admin", "editor", "viewer"],
-    },
-  ],
-  extensions: [
-    {
-      name: "pgcrypto",
-      schema: "public",
-      signature: "1.3",
-      detail: [
-        { label: "Version", value: "1.3", mono: true, accent: true },
-        { label: "Schema", value: "public", mono: true },
-      ],
-      note: "cryptographic functions",
-    },
-    {
-      name: "pg_stat_statements",
-      schema: "public",
-      signature: "1.10",
-      detail: [
-        { label: "Version", value: "1.10", mono: true, accent: true },
-        { label: "Schema", value: "public", mono: true },
-      ],
-      note: "track execution statistics of all SQL statements",
-    },
-  ],
 };

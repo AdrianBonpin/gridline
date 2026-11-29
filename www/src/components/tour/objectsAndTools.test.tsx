@@ -4,7 +4,8 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import TourIsland from "./TourIsland";
 import { waitForPanelToLoad } from "./panelLoad";
 import { TOUR_STOPS } from "./stops";
-import { demoConnections, demoObjects, objectTypeLabels, objectTypes } from "../hero/demoData";
+import { demoConnections } from "../hero/demoData";
+import { demoObjects, objectTypeLabels, objectTypes } from "../hero/demoObjects";
 
 /**
  * The two screens the demonstration could not show: Objects and Tools.
