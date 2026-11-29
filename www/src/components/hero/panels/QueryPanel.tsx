@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { Search, Star, Trash2, X } from "lucide-react";
-import { demoQueries, demoSavedQueries, type DemoSavedQuery } from "../demoData";
+import { demoQueries } from "../demoData";
+// The Saved tab's list lives in its own module so it reaches the browser with this
+// deferred panel's chunk, not with the page's initial graph.
+import { demoSavedQueries, type DemoSavedQuery } from "../demoSavedQueries";
 import TabBar from "../parts/TabBar";
 import { changesQueueIdOf } from "../parts/queueId";
 import TabWorkspace from "../parts/TabWorkspace";

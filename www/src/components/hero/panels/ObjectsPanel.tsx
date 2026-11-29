@@ -8,13 +8,15 @@ import {
   X,
 } from "lucide-react";
 import { PanelGlyph } from "./panelGlyphs";
+// The object definitions live in their own module so they reach the browser with
+// this deferred panel's chunk, not with the page's initial graph.
 import {
   demoObjects,
   objectTypeLabels,
   objectTypes,
   type DemoObjectItem,
   type ObjectType,
-} from "../demoData";
+} from "../demoObjects";
 
 /**
  * Objects: functions, triggers, sequences, enums and extensions.
