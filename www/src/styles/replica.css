@@ -1,0 +1,69 @@
+/*
+ * The Demo Replica's design tokens — the **desktop application's**, not the site's.
+ *
+ * The replica ports the application's own markup (`desktop/src/components/db-viewer/*`),
+ * and that markup is written in Tailwind utility names that only resolve against the
+ * app's `@theme` block: `bg-canvas`, `bg-surface`, `bg-surface-raised`, `border-border`,
+ * `hover:border-border-hover`, `text-text`, `text-text-muted`, `text-accent`,
+ * `bg-accent/10`, `font-heading`. None of those existed on the site, so a faithful port
+ * needs the app's token set to be present in the stylesheet the site ships.
+ *
+ * This file is that token set, and it is deliberately a stylesheet of its own:
+ *
+ * - **It is not the site's scale, so it is not written into the site's `@theme`.**
+ *   The site's own values (`global.css` → `--bg`, `--surface`, `--border`, `--text`,
+ *   `--accent`) are unchanged, and its sections keep them. These declarations use the
+ *   app's names (`--color-*`), which the site does not use, so adding them changes no
+ *   existing rule — they only make the app's class names resolve.
+ * - **`www/DESIGN.md` declares this file exempt**, beside `src/components/hero/**`,
+ *   with the reason that the replica's authority is the application rather than the
+ *   site. `www/src/lib/designScale.test.ts` therefore judges the site's scale and
+ *   leaves the app's alone.
+ *
+ * The values below are copied from `desktop/src/index.css` verbatim. The dark block is
+ * the application's `@theme`; the light block is its `:root.light` (the site toggles the
+ * same `.light` class on the root, so the replica follows the site's theme switch and
+ * both themes stay correct).
+ *
+ * ## One addition to the app's block
+ *
+ * `--font-heading` is declared in addition to `--font-family-heading`. Tailwind v4
+ * namespaces its theme keys (`--font-*` → `font-*`), so the app's `--font-family-heading`
+ * generates a `font-family-heading` utility, **not** the `font-heading` class the app's
+ * components actually write — that class would be a no-op and the text would render in
+ * the inherited body face. Declaring `--font-heading` makes the class the application
+ * writes resolve to the face the application names: Space Mono.
+ */
+
+@theme {
+  --color-canvas: #0A0A0B;
+  --color-surface: #18181B;
+  --color-surface-raised: #27272A;
+  --color-border: #27272A;
+  --color-border-hover: #3F3F46;
+  --color-text: #FAFAFA;
+  --color-text-muted: #A1A1AA;
+  --color-accent: #2563EB;
+  --color-accent-hover: #1D4ED8;
+  --color-accent-muted: #60A5FA;
+  --font-family-heading: "Space Mono", monospace;
+  --font-family-sans: "Outfit", sans-serif;
+
+  /* See "One addition to the app's block" above: the Tailwind entry for `font-heading`. */
+  --font-heading: "Space Mono", monospace;
+}
+
+/*
+ * Light theme, as the application's `:root.light`. The app resolves its accent
+ * hover/muted shades from the runtime accent; on the site the accent is a fixed
+ * token, so the app's declared values are used.
+ */
+:root.light {
+  --color-canvas: #FAFAFA;
+  --color-surface: #FFFFFF;
+  --color-surface-raised: #F4F4F5;
+  --color-border: #E4E4E7;
+  --color-border-hover: #D4D4D8;
+  --color-text: #18181B;
+  --color-text-muted: #71717A;
+}

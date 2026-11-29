@@ -8,17 +8,19 @@ import type { PanelProps } from "../../tour/types";
  *
  * This module is the panel's shell and it stays this small on purpose. Everything
  * the stop costs — `@xyflow/react`, React Flow's stylesheet, the card and
- * crow's-foot edge components, and even the summary line that counts the
- * relationships — lives behind the `lazy()` below, so it is fetched the first
- * time this panel is displayed and never with the hero. The hero's first-party
- * JavaScript is within a kilobyte of its budget; a static import of the library
- * would break it, which is why `visualizer/lazy-chunk.test.ts` measures the built
- * site rather than trusting the intent.
+ * crow's-foot edge components, the toolbar the app draws above the canvas and even
+ * the summary line that counts the relationships — lives behind the `lazy()` below,
+ * so it is fetched the first time this panel is displayed and never with the hero.
+ * The hero's first-party JavaScript is within a few kilobytes of its budget; a
+ * static import of the library would break it, which is why
+ * `visualizer/lazy-chunk.test.ts` measures the built site rather than trusting the
+ * intent.
  *
- * The rendering is not a picture of the application's diagram: it is React Flow
- * drawing the demo schema, with the cards where the application's layout library
- * put them (`visualizer/layout.ts`, computed at build time — ADR 0007). Ticket 16
- * confirms the pixels in a browser.
+ * The shell itself is the app's canvas: `bg-canvas`, the panel's own scroll frame,
+ * and the app's `text-sm text-text-muted` loading sentence. The chrome that needs
+ * the diagram (the toolbar, the legend, the canvas) is in the deferred chunk, so
+ * the two states a visitor can see — "loading schema…" and the diagram — are both
+ * drawn in the application's own type and colour.
  *
  * Two failure paths are handled here rather than left to chance:
  *
@@ -43,17 +45,19 @@ export default function VisualizerPanel(_props: PanelProps) {
     <section
       role="region"
       aria-label="Schema visualizer panel"
-      className="flex min-h-0 flex-1 flex-col overflow-hidden"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas"
     >
       <DiagramBoundary onRetry={retry}>
         <Suspense
           fallback={
+            // The app's own loading state, in the app's own words and type:
+            // `text-text-muted text-sm` in the middle of the canvas.
             <div
               role="status"
               data-schema-diagram-loading="true"
-              className="flex min-h-56 flex-1 items-center justify-center"
+              className="flex min-h-56 flex-1 items-center justify-center bg-canvas"
             >
-              <span className="text-[10px] text-[var(--text-subtle)]">Drawing the schema diagram…</span>
+              <span className="text-text-muted text-sm">Loading schema...</span>
             </div>
           }
         >

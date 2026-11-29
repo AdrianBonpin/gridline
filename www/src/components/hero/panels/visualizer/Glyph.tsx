@@ -14,7 +14,14 @@
  * free; these are the ones that were not.
  */
 
-export type GlyphName = "table" | "view" | "key" | "reference" | "chevron-up" | "chevron-down";
+export type GlyphName =
+  | "table"
+  | "view"
+  | "key"
+  | "reference"
+  | "chevron-up"
+  | "chevron-down"
+  | "rotate-ccw";
 
 /** Lucide's geometry, at its 24×24 viewBox and 2-unit stroke. */
 const PATHS: Record<GlyphName, string[]> = {
@@ -33,6 +40,7 @@ const PATHS: Record<GlyphName, string[]> = {
   reference: ["M5 12h14", "m12 5 7 7-7 7"],
   "chevron-up": ["m18 15-6-6-6 6"],
   "chevron-down": ["m6 9 6 6 6-6"],
+  "rotate-ccw": ["M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5"],
 };
 
 export function Glyph({ name, size }: { name: GlyphName; size: number }) {

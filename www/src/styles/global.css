@@ -3,6 +3,14 @@
 @import "@fontsource-variable/outfit";
 @import "@fontsource/space-mono/400.css";
 @import "@fontsource/space-mono/700.css";
+/*
+ * The Demo Replica's token layer: the desktop application's own `@theme` values,
+ * under the app's names, so the replica can port the app's markup class for class
+ * (`bg-canvas`, `border-border`, `text-text-muted`, `font-heading`, …). It declares
+ * `--color-*` properties the site does not use, so nothing above changes; the file
+ * itself is a declared exemption in DESIGN.md. See src/styles/replica.css.
+ */
+@import "./replica.css";
 
 /*
  * Metrically matched fallback faces (DESIGN.md → Typography, "Metrically

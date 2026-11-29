@@ -1,28 +1,64 @@
 import { useState, type ReactNode } from "react";
-import { ArrowLeftRight, Check, Copy, DatabaseBackup } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Check,
+  ChevronDown,
+  Copy,
+  HardDrive,
+  Upload,
+  type LucideIcon,
+} from "lucide-react";
 import { demoConnections, type DemoConnection } from "../demoData";
 
 /**
  * Tools: backup, restore and database-to-database sync, as three surfaces.
  *
- * The panel is the application's Tools view (`ToolsPage` + `BackupPage` +
- * `RestorePage` + `SyncPage`) at the width the replica has: an operation
- * switcher in the title position, then that operation's own option rows, then
- * the plan it would execute. The options are real state and the plan is
- * generated from them, against the demo connections the rest of the tour
- * shows — `shop production` and `shop staging`, not a string invented here.
+ * **A port of `desktop/src/components/db-viewer/ToolsPage.tsx` and the three
+ * pages it switches between** (`BackupPage`, `RestorePage`, `SyncPage`), plus the
+ * shared form chrome those pages are built from
+ * (`objects/formRow.tsx`: `FormRow`, `FormSectionHeader`, `inputClass`,
+ * `controlClass`). The previous version of this panel was styled from the site's
+ * palette; this one keeps the app's class strings.
  *
- * What is deliberately absent: the Start/Restore/Sync button. The application
- * shells out to the user's own `pg_dump`/`pg_restore` and writes a file the
- * visitor chooses in a native dialog; a marketing page can do neither, and a
- * button that does nothing is the inert control this ticket removes. What
- * replaces it is the honest one: the exact command, its options and the note
- * that the replica writes nothing.
+ * Kept verbatim:
  *
- * The plain-SQL restore rule is the application's, not a simplification: psql
- * runs a script as written, so it cannot drop objects before recreating them.
- * The clean option is therefore not rendered for that format — the reason is
- * on screen instead of a disabled checkbox.
+ * - the operation switcher's toolbar (`px-3 pt-3 pb-3 border-b border-border
+ *   shrink-0`) with the app's ghost control in the title position;
+ * - each page's own header (`flex items-center justify-between border-b
+ *   border-border px-4 py-2`) with its 14px accent icon, the `text-xs font-medium
+ *   text-text` title and the `text-[11px] text-text-muted` description;
+ * - the `FormRow` two-column layout — a `w-40` label cell in `text-[11px]
+ *   font-semibold uppercase tracking-wider text-text-muted` behind a `border-r
+ *   border-border`, and the control beside it — and `FormSectionHeader` for the
+ *   `Options` / `Connections` bands;
+ * - the app's `controlClass` on every select (`rounded bg-surface px-2 py-1
+ *   font-heading text-xs text-text`), its checkbox treatment (`bg-surface
+ *   border-border accent-accent w-4 h-4` beside a `--flag` code chip in
+ *   `bg-surface-raised`), and its `text-[11px] … text-text-muted/70` note rows;
+ * - the honesty rules the app encodes: plain SQL cannot be restored with
+ *   `--clean` (the control is not offered and the reason is on screen), and a
+ *   restore/sync runs in one transaction.
+ *
+ * What is absent, and why:
+ *
+ * - **Start / Restore / Sync.** They shell out to the visitor's own `pg_dump` /
+ *   `pg_restore` and write a file chosen in a native dialog; a marketing page can
+ *   do neither, and a button that does nothing is the inert control this demo must
+ *   not ship. In its place is the honest one: the exact command, its flags, and
+ *   the note that the replica writes nothing.
+ * - **Browse, the file-path inputs and the tool probes.** The app's path field is
+ *   read-only *because* a Rust File Grant authorizes the write; there is no grant
+ *   here, so the row names the file the plan would use instead of showing a field
+ *   the visitor cannot fill. `Using bundled pg_dump` is the state the app reports
+ *   on a machine with no system client, which is the state this replica is in.
+ * - **The destructive-confirmation block.** In the app it arms the Start button;
+ *   with no Start it would be a checkbox whose only effect is on itself.
+ * - **`Check again`** (the tool re-probe) — there is nothing to probe.
+ *
+ * The plain-SQL restore rule is the application's, not a simplification: psql runs
+ * a script as written, so it cannot drop objects before recreating them. The clean
+ * option is therefore not rendered for that format — the reason is on screen
+ * instead of a disabled checkbox.
  */
 
 type Tool = "backup" | "restore" | "sync";
@@ -31,25 +67,28 @@ type Format = "custom" | "plain" | "tar" | "directory";
 const TOOL_LABELS: Record<Tool, string> = {
   backup: "Backup",
   restore: "Restore",
-  sync: "DB sync",
+  sync: "DB Sync",
 };
 
+/** The app's own header descriptions. */
 const TOOL_DESCRIPTIONS: Record<Tool, string> = {
   backup: "Create a database backup via pg_dump",
   restore: "Restore a database from a backup file",
   sync: "Transfer data between databases via pipe",
 };
 
+const TOOL_ICONS: Record<Tool, LucideIcon> = {
+  backup: HardDrive,
+  restore: Upload,
+  sync: ArrowLeftRight,
+};
+
+/** The app's `BackupPage` / `RestorePage` format options, verbatim. */
 const FORMATS: { value: Format; label: string; file: string }[] = [
-  { value: "custom", label: "Custom archive", file: "shop.dump" },
+  { value: "custom", label: "Custom Archive", file: "shop.dump" },
   { value: "plain", label: "Plain SQL", file: "shop.sql" },
   { value: "tar", label: "Tarball", file: "shop.tar" },
   { value: "directory", label: "Directory", file: "shop.dir" },
-];
-
-const SCHEMAS = [
-  { value: "public", label: "public" },
-  { value: "all", label: "All schemas" },
 ];
 
 /** The demo connections these tools can address: the application's PG tools. */
@@ -60,18 +99,51 @@ const DEFAULT_TARGET = POSTGRES[1] ?? POSTGRES[0];
 const address = (connection: DemoConnection) =>
   `postgresql://demo@${connection.host}:5432/${connection.database}`;
 
+/** The app's `controlClass` (`objects/formRow.tsx`), unchanged. */
 const CONTROL =
-  "rounded border border-[var(--border)] bg-[var(--canvas)] px-1.5 py-0.5 text-[10px] text-[var(--text)] outline-none";
+  "min-w-0 flex-1 rounded bg-surface px-2 py-1 font-heading text-xs text-text outline-none placeholder:text-text-muted";
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+/** The app's ghost `SelectDropdown` variant, as a native select. */
+const GHOST =
+  "appearance-none bg-transparent pr-5 text-sm text-text-muted hover:text-text transition-colors outline-none cursor-pointer [&_option]:bg-surface [&_option]:text-text";
+
+/** `FormRow` from the app's `objects/formRow.tsx`. */
+function FormRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-1.5">
-      <span className="shrink-0 text-[10px] text-[var(--text-muted)]">{label}</span>
-      <span className="min-w-0 truncate text-right text-[10px] text-[var(--text)]">{children}</span>
+    <div className="border-b border-border flex flex-row items-stretch">
+      <div className="border-r border-border px-4 py-2 flex items-center w-32 shrink-0 sm:w-40">
+        <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
+          {label}
+        </span>
+      </div>
+      <div className="flex-1 min-w-0 flex flex-row items-center focus-within:outline focus-within:outline-2 focus-within:outline-amber-400/20 focus-within:outline-offset-[-2px]">
+        {children}
+      </div>
     </div>
   );
 }
 
+/** `FormSectionHeader` from the app's `objects/formRow.tsx`. */
+function FormSectionHeader({ label }: { label: string }) {
+  return (
+    <div className="border-b border-border px-4 py-2 flex items-center justify-between">
+      <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
+        {label}
+      </span>
+    </div>
+  );
+}
+
+/** The app's note row (`text-[11px] leading-relaxed text-text-muted/70`). */
+function Note({ children }: { children: ReactNode }) {
+  return (
+    <div className="border-b border-border px-4 py-2 text-[11px] leading-relaxed text-text-muted/70">
+      {children}
+    </div>
+  );
+}
+
+/** One option toggle, as the app renders it inside a `FormRow`. */
 function Toggle({
   label,
   flag,
@@ -84,27 +156,16 @@ function Toggle({
   onChange(checked: boolean): void;
 }) {
   return (
-    <label className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-1.5">
-      <span className="flex min-w-0 items-baseline gap-1.5 text-[10px] text-[var(--text-muted)]">
-        <span className="truncate">{label}</span>
-        <code className="shrink-0 text-[9px] text-[var(--text-subtle)]">{flag}</code>
-      </span>
+    <label className="flex w-full items-center gap-2.5 px-3 py-2 cursor-pointer group">
       <input
         type="checkbox"
         aria-label={label}
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
-        className="h-3 w-3 shrink-0 accent-[var(--accent)]"
+        className="bg-surface border-border accent-accent w-4 h-4 cursor-pointer"
       />
+      <code className="text-[11px] text-text-muted/60 bg-surface-raised px-1.5 py-0.5">{flag}</code>
     </label>
-  );
-}
-
-function Note({ children }: { children: string }) {
-  return (
-    <p className="border-b border-[var(--border)] px-3 py-2 text-[10px] leading-relaxed text-[var(--text-muted)]">
-      {children}
-    </p>
   );
 }
 
@@ -113,7 +174,7 @@ export default function ToolsPanel() {
   const [format, setFormat] = useState<Format>("custom");
   const [schema, setSchema] = useState("public");
   const [noOwner, setNoOwner] = useState(true);
-  const [clean, setClean] = useState(false);
+  const [clean, setClean] = useState(true);
   const [sourceId, setSourceId] = useState(DEFAULT_SOURCE.id);
   const [targetId, setTargetId] = useState(DEFAULT_TARGET.id);
   /** The command the button copied, so the feedback cannot describe a plan that changed. */
@@ -151,6 +212,7 @@ export default function ToolsPanel() {
     tool === "sync"
       ? `Sync plan: ${source.name} into ${target.name}`
       : `${TOOL_LABELS[tool]} plan: ${from.name}, ${chosenFormat.label.toLowerCase()}`;
+  const Icon = TOOL_ICONS[tool];
 
   const copy = () => {
     // The clipboard is not available in every context (an insecure origin, a
@@ -166,7 +228,7 @@ export default function ToolsPanel() {
       aria-label="Format"
       value={format}
       onChange={(event) => setFormat(event.target.value as Format)}
-      className={CONTROL}
+      className={`${CONTROL} mr-3`}
     >
       {FORMATS.map((option) => (
         <option key={option.value} value={option.value}>
@@ -181,13 +243,10 @@ export default function ToolsPanel() {
       aria-label="Schema"
       value={schema}
       onChange={(event) => setSchema(event.target.value)}
-      className={CONTROL}
+      className={`${CONTROL} mr-3`}
     >
-      {SCHEMAS.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
+      <option value="">All schemas</option>
+      <option value="public">public</option>
     </select>
   );
 
@@ -195,90 +254,105 @@ export default function ToolsPanel() {
     <section
       role="region"
       aria-label="Tools panel"
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas"
     >
-      <div className="flex shrink-0 items-center gap-2 border-b border-[var(--border)] px-3 py-2">
-        <DatabaseBackup size={12} className="shrink-0 text-[var(--accent)]" />
-        <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-[var(--text)]">
-          {TOOL_LABELS[tool]}
-        </span>
-        <select
-          aria-label="Tool"
-          value={tool}
-          onChange={(event) => setTool(event.target.value as Tool)}
-          className={`${CONTROL} shrink-0`}
-        >
-          {(Object.keys(TOOL_LABELS) as Tool[]).map((option) => (
-            <option key={option} value={option}>
-              {TOOL_LABELS[option]}
-            </option>
-          ))}
-        </select>
+      {/* Operation switcher toolbar */}
+      <div className="px-3 pt-3 pb-3 border-b border-border shrink-0">
+        <div className="relative inline-flex items-center">
+          <select
+            aria-label="Tool"
+            value={tool}
+            onChange={(event) => setTool(event.target.value as Tool)}
+            className={GHOST}
+          >
+            {(Object.keys(TOOL_LABELS) as Tool[]).map((option) => (
+              <option key={option} value={option}>
+                {TOOL_LABELS[option]}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            size={14}
+            aria-hidden="true"
+            className="pointer-events-none absolute right-0 text-text-muted"
+          />
+        </div>
       </div>
 
-      <p className="shrink-0 border-b border-[var(--border)] px-3 py-1.5 text-[10px] leading-relaxed text-[var(--text-muted)]">
-        {TOOL_DESCRIPTIONS[tool]}
-      </p>
+      {/* Content */}
+      <div className="flex-1 overflow-auto">
+        {/* Toolbar header */}
+        <div className="flex items-center justify-between border-b border-border px-4 py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <Icon size={14} className="text-accent shrink-0" />
+            <span className="text-xs font-medium text-text">{TOOL_LABELS[tool]}</span>
+            <span className="text-[11px] text-text-muted">{TOOL_DESCRIPTIONS[tool]}</span>
+          </div>
+        </div>
 
-      <div className="shrink-0">
         {tool === "backup" && (
           <>
-            <Row label="Format">{formatPicker}</Row>
-            <Row label="Output file">
-              <span className="font-mono">{file}</span>
-            </Row>
-            <Row label="Schema">{schemaPicker}</Row>
-            <Toggle label="No owner" flag="--no-owner" checked={noOwner} onChange={setNoOwner} />
-            <Row label="Connection">
-              <span className="font-mono">
-                {source.name} · {source.host}/{source.database}
-              </span>
-            </Row>
+            <FormRow label="Tool">
+              <span className="px-3 font-heading text-xs text-text">Using bundled pg_dump</span>
+            </FormRow>
+            <FormRow label="Format">{formatPicker}</FormRow>
+            <FormRow label="Output file">
+              <span className="px-3 font-heading text-xs text-text">{file}</span>
+            </FormRow>
+            <FormRow label="Schema">{schemaPicker}</FormRow>
+            <FormSectionHeader label="Options" />
+            <FormRow label="No owner">
+              <Toggle label="No owner" flag="--no-owner" checked={noOwner} onChange={setNoOwner} />
+            </FormRow>
           </>
         )}
 
         {tool === "restore" && (
           <>
-            <Row label="Format">{formatPicker}</Row>
-            <Row label="Backup file">
-              <span className="font-mono">{file}</span>
-            </Row>
-            <Row label="Schema">{schemaPicker}</Row>
+            <FormRow label="Tool">
+              <span className="px-3 font-heading text-xs text-text">
+                Using bundled {plain ? "psql" : "pg_restore"}
+              </span>
+            </FormRow>
+            <FormRow label="Format">{formatPicker}</FormRow>
+            <Note>
+              This restore runs in one transaction: if any statement fails, everything it applied is
+              rolled back and the target database is left unchanged. A dump that cannot be restored in
+              one transaction is refused first, and only runs after you accept that a failure can
+              leave the target partially applied.
+            </Note>
+            <FormRow label="Backup file">
+              <span className="px-3 font-heading text-xs text-text">{file}</span>
+            </FormRow>
+            <FormRow label="Schema">{schemaPicker}</FormRow>
+            <FormSectionHeader label="Options" />
             {plain ? (
               <Note>
-                Plain SQL runs as written, so psql cannot drop objects before it recreates them:
-                cleaning the target first is unavailable for this format. Use a custom archive.
+                Plain SQL restores run via psql, which cannot drop objects before it recreates them.
+                Use Custom Archive for clean restores.
               </Note>
             ) : (
-              <>
+              <FormRow label="Clean">
                 <Toggle
                   label="Clean the target first"
-                  flag="--clean --if-exists"
+                  flag="DROP before CREATE"
                   checked={clean}
                   onChange={setClean}
                 />
-                <Note>
-                  A restore runs as one transaction, so a failure rolls the target back instead of
-                  leaving it half-restored.
-                </Note>
-              </>
+              </FormRow>
             )}
-            <Row label="Connection">
-              <span className="font-mono">
-                {target.name} · {target.host}/{target.database}
-              </span>
-            </Row>
           </>
         )}
 
         {tool === "sync" && (
           <>
-            <Row label="Source">
+            <FormSectionHeader label="Connections" />
+            <FormRow label="Source">
               <select
                 aria-label="Source"
                 value={source.id}
                 onChange={(event) => setSourceId(event.target.value)}
-                className={CONTROL}
+                className={`${CONTROL} mr-3`}
               >
                 {POSTGRES.map((connection) => (
                   <option key={connection.id} value={connection.id}>
@@ -286,13 +360,13 @@ export default function ToolsPanel() {
                   </option>
                 ))}
               </select>
-            </Row>
-            <Row label="Target">
+            </FormRow>
+            <FormRow label="Target">
               <select
                 aria-label="Target"
                 value={target.id}
                 onChange={(event) => setTargetId(event.target.value)}
-                className={CONTROL}
+                className={`${CONTROL} mr-3`}
               >
                 {targets.map((connection) => (
                   <option key={connection.id} value={connection.id}>
@@ -300,49 +374,49 @@ export default function ToolsPanel() {
                   </option>
                 ))}
               </select>
-            </Row>
-            <Row label="Flow">
-              <span className="flex items-center gap-1.5 font-mono">
-                <span className="truncate">{source.name}</span>
-                <ArrowLeftRight size={9} className="shrink-0 text-[var(--accent)]" />
-                <span className="truncate">{target.name}</span>
-              </span>
-            </Row>
-            <Row label="Schema">{schemaPicker}</Row>
+            </FormRow>
+            <FormRow label="Flow">
+              <div className="flex items-center gap-3 px-3 py-2 text-[11px] text-text-muted">
+                <span className="font-medium text-text">{source.name}</span>
+                <ArrowLeftRight size={12} className="text-accent shrink-0" />
+                <span className="font-medium text-text">{target.name}</span>
+              </div>
+            </FormRow>
+            <FormRow label="Schema">{schemaPicker}</FormRow>
             <Note>
-              A sync restores into the target in one transaction: if it fails, everything it applied
-              is rolled back. The application asks you to confirm the overwrite first.
+              A PostgreSQL sync restores into the target in one transaction: if the restore fails,
+              everything it applied is rolled back and the target is left unchanged. The application
+              asks you to confirm the overwrite first.
             </Note>
           </>
         )}
-      </div>
 
-      <div className="min-h-0 flex-1 px-3 py-2">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[9px] uppercase tracking-wide text-[var(--text-subtle)]">
+        {/* The plan in words and in full, so the options are not a form that
+            promises an action it cannot take. */}
+        <div className="border-b border-border px-4 py-2 flex items-center justify-between gap-2">
+          <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
             Command Gridline would run
           </span>
           <button
             type="button"
             aria-label="Copy command"
             onClick={copy}
-            className="flex items-center gap-1 rounded px-1 text-[9px] text-[var(--text-muted)] hover:text-[var(--text)]"
+            className="flex items-center gap-1 text-[11px] text-text-muted hover:text-text transition-colors cursor-pointer"
           >
-            {copied ? <Check size={9} className="text-[var(--accent)]" /> : <Copy size={9} />}
+            {copied ? <Check size={12} className="text-accent" /> : <Copy size={12} />}
             <span aria-hidden="true">{copied ? "Copied" : "Copy"}</span>
           </button>
         </div>
 
-        <div role="group" aria-label="Command">
-          <pre className="mt-1 whitespace-pre-wrap break-all rounded border border-[var(--border)] bg-[var(--surface)] p-2 font-mono text-[10px] leading-relaxed text-[var(--text)]">
+        <div role="group" aria-label="Command" className="px-4 py-3">
+          <pre className="text-xs text-text bg-surface-raised p-3 whitespace-pre-wrap break-all font-mono leading-relaxed">
             {command}
           </pre>
+          <p className="mt-2 text-[11px] leading-relaxed text-text-muted/70">
+            This is the demonstration: the application runs these tools on your machine, against your
+            own connections. The replica shows the plan it would execute, and writes nothing.
+          </p>
         </div>
-
-        <p className="mt-2 text-[10px] leading-relaxed text-[var(--text-muted)]">
-          This is the demonstration: the application runs these tools on your machine, against your
-          own connections. The replica shows the plan it would execute, and writes nothing.
-        </p>
 
         {/* The plan in words, so a screen reader hears the change a pointer user sees. */}
         <p role="status" aria-live="polite" className="sr-only">

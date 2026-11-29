@@ -46,7 +46,8 @@ One path is exempt, and stays exempt only by being declared here — an exemptio
 file fails the suite, so it cannot quietly grow. It is deliberately narrow: the Demo Replica's own
 chrome belongs to the application, while the Guided Tour's chrome around it — the stop picker, the
 caption, the scripted next step — is page furniture and lives in `src/components/tour/**`, where this
-document governs it.
+document governs it. The replica's token layer is a second entry for the same reason: it carries the
+application's `@theme` values, not the site's.
 
 ```json design-scale
 {
@@ -54,7 +55,11 @@ document governs it.
   "exempt": [
     {
       "glob": "src/components/hero/**",
-      "reason": "The Demo Replica — the application window, its panels and the parts they share — reproduces the app's own chrome down to its 9px/10px/11px labels, its row heights and its amber selection state. Its authority is the desktop app: the replica is judged by whether it looks like the software, not by whether it looks like the website. It is not site chrome, and it does not cover the Guided Tour's own chrome: the stop picker, the caption and the scripted next step are page furniture, so they live in src/components/tour/** and this document governs them."
+      "reason": "The Demo Replica — the application window, its panels and the parts they share — is a port of the desktop app's own markup: it carries the app's token set (canvas/surface/surface-raised/border/text/text-muted/accent) and its type stack (Space Mono headings, Outfit body, no Literata), and reproduces the app's chrome down to its 9px/10px/11px labels, its row heights and its own selection state. Its authority is the desktop app: the replica is judged by whether it looks like the software, not by whether it looks like the website. It is not site chrome, and it does not cover the Guided Tour's own chrome: the stop picker, the caption and the scripted next step are page furniture, so they live in src/components/tour/** and this document governs them."
+    },
+    {
+      "glob": "src/styles/replica.css",
+      "reason": "The Demo Replica's token layer. It declares the desktop application's own @theme values (--color-canvas, --color-surface, --color-surface-raised, --color-border, --color-border-hover, --color-text, --color-text-muted, --color-accent and its hover/muted shades, plus the heading face) under the app's names, so the ported app markup resolves the class names the app writes and nothing else has to be substituted. Its authority is desktop/src/index.css, not this document — and the app's values must not be restated as site scale, which is exactly why they live in a stylesheet of their own instead of in the site's @theme block."
     }
   ]
 }

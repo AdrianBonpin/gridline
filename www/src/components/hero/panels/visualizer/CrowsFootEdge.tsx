@@ -3,28 +3,31 @@ import { BaseEdge, getSmoothStepPath, type EdgeProps } from "@xyflow/react";
 /**
  * A relationship, drawn as a crow's foot.
  *
- * This mirrors `desktop/src/components/db-viewer/CrowsFootEdge.tsx`: the path is
- * React Flow's own `getSmoothStepPath`, and the cardinality is drawn on the ends
- * rather than described in a label alone — a bar for "one", a three-pronged fork
- * for "many". In the demo schema every foreign key is many-to-one, so the foot
- * sits at the referencing column and the bar at the referenced one, which is the
- * same convention the application uses.
+ * **This is a port, not an interpretation.** It is
+ * `desktop/src/components/db-viewer/CrowsFootEdge.tsx` line for line: the same
+ * `getSmoothStepPath` call with the same `borderRadius`, the same `#3b82f6`
+ * default stroke (the app hard-codes the edge colour rather than reading the
+ * accent token), the same marker geometry (`S = 10`, `G = 4`, a 6-unit fork), the
+ * same 2-unit round-capped markers, and the same rule that the direction comes
+ * from `origRight` — the layout's own left/right decision — so dragging a card
+ * never flips a symbol from foot to bar.
  *
- * The direction comes from the edge's data (`origRight`), computed once by the
- * layout, and not from the current coordinates: dragging a card must not flip a
- * symbol from foot to bar.
+ * The only change is typing: the app reads `data` through `any`, this reads it
+ * through `CrowsFootData` because the site's TypeScript has no `any`.
  */
 
-const MARK_LENGTH = 10;
-const FORK_SPREAD = 6;
-const GAP = 4;
-
-const EDGE_COLOUR = "var(--accent)";
+/** The app's edge colour: `const C = "#3b82f6"`. */
+const C = "#3b82f6";
+/** The app's marker length: `const S = 10`. */
+const S = 10;
+/** The app's marker gap from the handle: `const G = 4`. */
+const G = 4;
 
 interface CrowsFootData {
-  startMarker?: "one" | "many";
-  endMarker?: "one" | "many";
+  startMarker?: string;
+  endMarker?: string;
   origRight?: boolean;
+  cardinality?: string;
   [key: string]: unknown;
 }
 
@@ -49,31 +52,24 @@ export function CrowsFootEdge({
     borderRadius: 8,
   });
 
-  const { startMarker, endMarker, origRight } = (data ?? {}) as CrowsFootData;
-  const right = origRight ?? targetX >= sourceX;
-  const colour = (style?.stroke as string | undefined) ?? EDGE_COLOUR;
+  const sm = (data ?? ({} as CrowsFootData)).startMarker as string | undefined;
+  const em = (data ?? ({} as CrowsFootData)).endMarker as string | undefined;
+  // The app's rule, kept as written: use the direction the layout decided, and
+  // only fall back to the current coordinates when there is no stored one.
+  const stored = (data ?? ({} as CrowsFootData)).origRight as boolean | undefined;
+  const right = stored !== undefined ? stored : targetX < sourceX ? false : true;
+  const sOff = right ? 1 : -1;
+  const tOff = right ? -1 : 1;
+  const sDir = right ? 1 : -1;
+  const tDir = right ? -1 : 1;
+
+  const edgeColor = (style as { stroke?: string } | undefined)?.stroke ?? C;
 
   return (
     <g>
-      <BaseEdge id={id} path={edgePath} style={{ stroke: colour, strokeWidth: 1.5, ...style }} />
-      {startMarker && (
-        <Mark
-          type={startMarker}
-          cx={sourceX + (right ? GAP : -GAP)}
-          cy={sourceY}
-          direction={right ? 1 : -1}
-          colour={colour}
-        />
-      )}
-      {endMarker && (
-        <Mark
-          type={endMarker}
-          cx={targetX + (right ? -GAP : GAP)}
-          cy={targetY}
-          direction={right ? -1 : 1}
-          colour={colour}
-        />
-      )}
+      <BaseEdge id={id} path={edgePath} style={{ stroke: edgeColor, strokeWidth: 1.5, ...style }} />
+      {sm && <Mark type={sm} cx={sourceX + sOff * G} cy={sourceY} dir={sDir} color={edgeColor} />}
+      {em && <Mark type={em} cx={targetX + tOff * G} cy={targetY} dir={tDir} color={edgeColor} />}
     </g>
   );
 }
@@ -82,35 +78,30 @@ function Mark({
   type,
   cx,
   cy,
-  direction,
-  colour,
+  dir,
+  color,
 }: {
-  type: "one" | "many";
+  type: string;
   cx: number;
   cy: number;
-  direction: number;
-  colour: string;
+  dir: number;
+  color: string;
 }) {
   if (type === "one") {
     return (
-      <line
-        x1={cx}
-        y1={cy - MARK_LENGTH}
-        x2={cx}
-        y2={cy + MARK_LENGTH}
-        stroke={colour}
-        strokeWidth={2}
-        strokeLinecap="round"
-      />
+      <line x1={cx} y1={cy - S} x2={cx} y2={cy + S} stroke={color} strokeWidth={2} strokeLinecap="round" />
     );
   }
-
-  const tip = cx + direction * MARK_LENGTH;
-  return (
-    <g>
-      <line x1={cx} y1={cy - FORK_SPREAD} x2={tip} y2={cy} stroke={colour} strokeWidth={2} strokeLinecap="round" />
-      <line x1={cx} y1={cy} x2={tip} y2={cy} stroke={colour} strokeWidth={2} strokeLinecap="round" />
-      <line x1={cx} y1={cy + FORK_SPREAD} x2={tip} y2={cy} stroke={colour} strokeWidth={2} strokeLinecap="round" />
-    </g>
-  );
+  if (type === "many") {
+    const sp = 6;
+    const tx = cx + dir * S;
+    return (
+      <g>
+        <line x1={cx} y1={cy - sp} x2={tx} y2={cy} stroke={color} strokeWidth={2} strokeLinecap="round" />
+        <line x1={cx} y1={cy} x2={tx} y2={cy} stroke={color} strokeWidth={2} strokeLinecap="round" />
+        <line x1={cx} y1={cy + sp} x2={tx} y2={cy} stroke={color} strokeWidth={2} strokeLinecap="round" />
+      </g>
+    );
+  }
+  return null;
 }
