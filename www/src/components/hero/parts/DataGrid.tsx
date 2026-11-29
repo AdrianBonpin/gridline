@@ -3,14 +3,39 @@ import { ArrowUpRight, Braces, Key } from "lucide-react";
 import { abbreviateType, columnReadOnlyReason, type DemoColumn } from "../demoData";
 
 /**
- * The replica's data grid: the same one the table view and the query result
- * use, because in the application they are the same grid.
+ * The replica's data grid, ported from `desktop/src/components/grid/VirtualDataGrid.tsx`.
  *
- * What is real here: a row is addressed by its primary key, a column sorts
- * through a real sort of the demo rows, and a cell opens a text editor that
- * hands the new value to the changes queue. A cell the application would refuse
- * to write — a primary key, a view, a result set — refuses the edit and prints
- * the reason, so the grid teaches the rule instead of accepting anything.
+ * What makes it look like the app rather than like a table on a website:
+ *
+ * - **Every cell is monospaced** (`font-heading`, `text-xs`) — the app renders
+ *   data in Space Mono, values and headers alike;
+ * - fixed 200px columns (`DEFAULT_COL_WIDTH`) with a horizontal scroll, not
+ *   equal-width flex columns: the app builds its header and body rows to one
+ *   explicit `totalWidth`, so the columns line up because they are positioned,
+ *   not because they share the space;
+ * - a 40px checkbox gutter, a sticky header on `bg-canvas`, `hover:bg-surface/50`
+ *   rows, `bg-accent/5` for a selected row, `bg-accent/10` + inset accent ring on
+ *   the active cell, an amber 2px outline while editing, and the app's own
+ *   `animate-pending-ring` pulse on a cell waiting in the changes queue;
+ * - a JSON cell is accent-tinted with a brace glyph, a foreign key cell carries
+ *   the app's ↗ affordance, and NULL is italic `text-text-muted`.
+ *
+ * Everything the replica *does* is unchanged: a row is addressed by its primary
+ * key, sorting is a real sort of the demo rows, a cell opens an editor that
+ * hands its value to the changes queue, and a cell the app would refuse (a
+ * primary key, a view, a result set) refuses the edit and prints the reason.
+ *
+ * Three departures, stated:
+ *
+ * 1. **The grid is a real ARIA grid.** The app's grid is a div with
+ *    `role="grid"` and no row/cell roles; the replica's rows and cells carry
+ *    theirs because the tour's keyboard path and its tests address them, and
+ *    because a grid a reader cannot navigate is not a grid.
+ * 2. **The header sorts.** The app sorts server-side from the table toolbar's
+ *    Sort menu; the replica has no server, so the header cell is the sort
+ *    control — the reason the tour can show a real descending sort.
+ * 3. **No row virtualizer.** The demo holds 8 rows, so `@tanstack/react-virtual`
+ *    would be payload for nothing; the marking is the app's.
  */
 
 export interface GridCellRef {
@@ -38,6 +63,11 @@ interface DataGridProps {
   onCommitEdit(cell: GridCellRef, value: string): void;
 }
 
+/** `desktop/src/components/grid/VirtualDataGrid.tsx` → DEFAULT_COL_WIDTH. */
+const COL_WIDTH = 200;
+/** The row-select gutter: the app's fixed 40px first column. */
+const GUTTER_WIDTH = 40;
+
 const rowKeyOf = (row: unknown[]) => String(row[0]);
 
 function cellText(value: unknown): string {
@@ -46,6 +76,8 @@ function cellText(value: unknown): string {
   if (typeof value === "object") return `{ ${Object.keys(value).length} keys }`;
   return String(value);
 }
+
+const isJsonType = (type: string) => type === "json" || type === "jsonb";
 
 export default function DataGrid({
   label,
@@ -70,6 +102,7 @@ export default function DataGrid({
 
   const rowKeys = rows.map(rowKeyOf);
   const allSelected = rowKeys.length > 0 && rowKeys.every((key) => selectedRows.includes(key));
+  const totalWidth = GUTTER_WIDTH + columns.length * COL_WIDTH;
 
   /**
    * The application's editing rule, asked per cell: a primary key is never an
@@ -102,10 +135,14 @@ export default function DataGrid({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center gap-3 border-b border-[var(--border)] px-3 py-1.5 text-[10px] text-[var(--text-muted)]">
+      {/* The app's result/toolbar strip: row count on the left, what the visitor
+          can do with the grid on the right. The app puts this above the grid in
+          `TableControls`; the replica keeps the line because it is where the
+          read-only rule is stated before a visitor tries to edit. */}
+      <div className="flex shrink-0 items-center gap-2 border-b border-border bg-surface-raised px-3 py-1.5 text-xs text-text-muted">
         <span className="tabular-nums">{rows.length} rows</span>
         {selectedRows.length > 0 && (
-          <span className="tabular-nums text-[var(--accent)]">{selectedRows.length} selected</span>
+          <span className="tabular-nums text-accent">{selectedRows.length} selected</span>
         )}
         <span className="ml-auto truncate">
           {editable ? "Double-click a cell to stage an edit" : (readOnlyNote ?? "Read-only result")}
@@ -115,63 +152,73 @@ export default function DataGrid({
       {refusal !== null && (
         <p
           role="status"
-          className="shrink-0 border-b border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-[10px] leading-relaxed text-[var(--text-muted)]"
+          className="shrink-0 border-b border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-500"
         >
-          <span className="text-[var(--accent)]">Not editable.</span> {refusal}
+          {refusal}
         </p>
       )}
 
-      <div role="grid" aria-label={label} className="min-h-0 flex-1 overflow-auto outline-none">
-        <div
-          role="row"
-          className="sticky top-0 z-10 flex items-stretch border-b border-[var(--border)] bg-[var(--canvas)]"
-        >
-          <div className="flex w-10 shrink-0 items-center justify-center border-r border-[var(--border)] py-1.5">
-            <input
-              type="checkbox"
-              aria-label="Select all rows"
-              checked={allSelected}
-              onChange={() =>
-                onSelectAll(allSelected ? [] : rowKeys.filter((key) => !selectedRows.includes(key)))
-              }
-              className="h-3 w-3 cursor-pointer accent-[var(--accent)]"
-            />
-          </div>
-          {columns.map((column, index) => (
+      <div
+        role="grid"
+        aria-label={label}
+        className="overflow-auto h-full outline-none"
+        style={{ overscrollBehavior: "none" }}
+      >
+        <div className="sticky top-0 z-10">
+          <div
+            role="row"
+            className="flex items-center border-b border-border bg-canvas"
+            style={{ width: totalWidth }}
+          >
             <div
-              key={column.name}
-              role="columnheader"
-              aria-sort={
-                sort?.col === index ? (sort.dir === "asc" ? "ascending" : "descending") : undefined
-              }
-              className="flex min-w-40 flex-1 items-stretch border-r border-[var(--border)]"
+              style={{ width: GUTTER_WIDTH, minWidth: GUTTER_WIDTH }}
+              className="px-2 py-2 flex items-center justify-center border-r border-border self-stretch"
             >
-              <button
-                type="button"
-                aria-label={`Sort by ${column.name}`}
-                onClick={() => onSort(index)}
-                className="flex w-full items-center gap-1 px-2 py-1.5 text-left"
-              >
-                {column.is_pk && <Key size={9} className="shrink-0 text-[var(--accent)]" />}
-                {column.is_fk && <ArrowUpRight size={9} className="shrink-0 text-[var(--accent)]" />}
-                <span className="truncate text-[10px] text-[var(--text)]">{column.name}</span>
-                <span className="truncate text-[9px] text-[var(--text-subtle)]">
-                  {abbreviateType(column.data_type)}
-                </span>
-                {sort?.col === index && (
-                  <span className="ml-auto shrink-0 text-[9px] text-[var(--accent)]">
-                    {sort.dir === "asc" ? "▲" : "▼"}
-                  </span>
-                )}
-              </button>
+              <input
+                type="checkbox"
+                aria-label="Select all rows"
+                checked={allSelected}
+                onChange={() =>
+                  onSelectAll(allSelected ? [] : rowKeys.filter((key) => !selectedRows.includes(key)))
+                }
+                className="w-3.5 h-3.5 rounded border-border cursor-pointer accent-accent"
+              />
             </div>
-          ))}
+            {columns.map((column, index) => (
+              <div
+                key={column.name}
+                role="columnheader"
+                aria-sort={
+                  sort?.col === index ? (sort.dir === "asc" ? "ascending" : "descending") : undefined
+                }
+                className="px-3 py-2 font-heading text-text-muted border-r border-border self-stretch"
+                style={{ width: COL_WIDTH, minWidth: COL_WIDTH }}
+              >
+                <button
+                  type="button"
+                  aria-label={`Sort by ${column.name}`}
+                  onClick={() => onSort(index)}
+                  className="truncate flex items-center gap-1 w-full text-left"
+                >
+                  {column.is_pk && <Key size={10} className="text-accent shrink-0" />}
+                  {column.is_fk && <Key size={10} className="text-amber-400 shrink-0" />}
+                  <span className="text-text text-xs">{column.name}</span>
+                  <span className="text-[10px] text-text-muted/50 shrink-0" title={column.data_type}>
+                    {abbreviateType(column.data_type)}
+                  </span>
+                  {sort?.col === index && (
+                    <span className="ml-auto shrink-0 text-[10px] text-accent">
+                      {sort.dir === "asc" ? "▲" : "▼"}
+                    </span>
+                  )}
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
 
         {rows.length === 0 ? (
-          <p className="px-3 py-8 text-center text-xs text-[var(--text-muted)]">
-            No rows in this result.
-          </p>
+          <div className="py-12 text-center text-sm text-text-muted">No rows in result set</div>
         ) : (
           rows.map((row) => {
             const rowKey = rowKeyOf(row);
@@ -181,17 +228,21 @@ export default function DataGrid({
                 key={rowKey}
                 role="row"
                 aria-selected={isSelected}
-                className={`flex items-stretch border-b border-[var(--border)] ${
-                  isSelected ? "bg-[var(--surface-raised)]" : ""
+                className={`flex items-center border-b border-border hover:bg-surface/50 ${
+                  isSelected ? "bg-accent/5" : ""
                 }`}
+                style={{ minWidth: totalWidth }}
               >
-                <div className="flex w-10 shrink-0 items-center justify-center border-r border-[var(--border)] py-1.5">
+                <div
+                  style={{ width: GUTTER_WIDTH, minWidth: GUTTER_WIDTH }}
+                  className="flex items-center justify-center border-r border-border self-stretch"
+                >
                   <input
                     type="checkbox"
                     aria-label={`Select row ${rowKey}`}
                     checked={isSelected}
                     onChange={() => onToggleRow(rowKey)}
-                    className="h-3 w-3 cursor-pointer accent-[var(--accent)]"
+                    className="w-3.5 h-3.5 rounded border-border cursor-pointer accent-accent"
                   />
                 </div>
                 {columns.map((column, index) => {
@@ -202,6 +253,7 @@ export default function DataGrid({
                   const isEditing = editing?.rowKey === rowKey && editing.col === index;
                   const isNull = value === null || value === undefined;
                   const readOnly = refusalFor(column) !== null;
+                  const isJson = isJsonType(column.data_type);
                   return (
                     <div
                       key={column.name}
@@ -220,9 +272,12 @@ export default function DataGrid({
                           beginEdit(row, cell);
                         }
                       }}
-                      className={`flex min-w-40 flex-1 items-center gap-1 border-r border-[var(--border)] px-2 py-1.5 ${
-                        isActive ? "ring-1 ring-inset ring-[var(--accent)]" : ""
-                      } ${editable ? "cursor-text" : ""}`}
+                      className={`relative px-3 py-2 font-heading text-xs truncate select-text border-r border-border self-stretch ${
+                        isJson ? "cursor-pointer text-accent/80 hover:text-accent" : ""
+                      } ${isActive && !isEditing ? "bg-accent/10 ring-1 ring-inset ring-accent outline-none" : ""} ${
+                        isEditing ? "outline outline-2 outline-amber-400 outline-offset-[-2px]" : ""
+                      } ${pending !== undefined && !isEditing ? "animate-pending-ring" : ""}`}
+                      style={{ width: COL_WIDTH, minWidth: COL_WIDTH }}
                     >
                       {isEditing ? (
                         <input
@@ -243,25 +298,28 @@ export default function DataGrid({
                           onBlur={() => {
                             if (editing) commit(cell);
                           }}
-                          className="w-full min-w-0 bg-transparent text-[11px] text-[var(--text)] outline-none"
+                          className="absolute inset-0 w-full bg-canvas px-2 text-xs text-text outline-none"
                         />
-                      ) : (
-                        <span
-                          className={`flex min-w-0 items-center gap-1 truncate text-[11px] ${
-                            isNull ? "italic text-[var(--text-subtle)]" : "text-[var(--text)]"
-                          } ${index === 0 ? "font-mono" : ""}`}
-                        >
-                          {typeof row[index] === "object" && row[index] !== null && (
-                            <Braces size={9} className="shrink-0 text-[var(--accent)]" />
-                          )}
+                      ) : isNull ? (
+                        <span className="italic text-text-muted">NULL</span>
+                      ) : isJson ? (
+                        <span className="inline-flex items-center gap-0.5">
+                          <Braces size={10} className="shrink-0" />
                           {cellText(value)}
                         </span>
+                      ) : column.is_fk ? (
+                        <span className="inline-flex items-center gap-1 min-w-0">
+                          <ArrowUpRight size={10} className="shrink-0 text-text-muted" />
+                          <span className="truncate">{cellText(value)}</span>
+                        </span>
+                      ) : (
+                        cellText(value)
                       )}
                       {pending !== undefined && !isEditing && (
                         <span
                           aria-hidden="true"
                           title="Staged change, waiting to be applied"
-                          className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]"
+                          className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-amber-500"
                         />
                       )}
                     </div>

@@ -22,7 +22,7 @@ export const TOUR_STOPS: readonly TourStop[] = [
     panel: "home",
     rail: true,
     caption:
-      "Every connection you have saved, grouped by folder, with the ones you star kept at the top.",
+      "Every connection you have saved, the folders you filed them in, and the ones you used last.",
   },
   {
     id: "explorer",

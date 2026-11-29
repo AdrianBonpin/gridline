@@ -6,16 +6,18 @@ import DataGrid from "./DataGrid";
 import QueryEditor from "./QueryEditor";
 
 /**
- * The tabbed workspace: one tab's content, whichever kind it is.
+ * The tabbed workspace: one tab's content, whichever kind it is. Ported from the
+ * app's `renderQueryWorkspace()` in `db-viewer/DbViewerScreen.tsx`.
  *
  * Shared by the Explorer and the Queries panel because in the application it is
  * the same workspace with a different sidebar — sharing it here is what keeps
  * the two panels from drifting apart. Each tab reads its own `TabView`, so the
  * selection the visitor made in one tab does not carry over to the next.
  *
- * A query tab is one component of its own (`QueryEditor`): the statement, its
- * run and its answer are that panel's whole subject, and the editor is where the
- * replica has to be most careful about what it claims.
+ * The empty state is the app's: a 32px table glyph centred in the remaining
+ * space, `gap-2 text-text-muted`, and the sentence the app shows when no tab is
+ * open. The replica adds the action that sentence names (a new query tab), so the
+ * empty state is not a dead end.
  */
 
 export default function TabWorkspace({ workspace }: { workspace: Workspace }) {
@@ -23,15 +25,15 @@ export default function TabWorkspace({ workspace }: { workspace: Workspace }) {
 
   if (!tab) {
     return (
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
-        <Table2 size={20} className="text-[var(--text-subtle)]" />
-        <p className="max-w-56 text-[11px] text-[var(--text-muted)]">
-          No tab is open. Pick a table from the tree, or start a query.
-        </p>
+      <div className="flex-1 flex flex-col items-center justify-center gap-2 text-text-muted">
+        <Table2 size={32} />
+        <span className="max-w-72 text-center text-sm">
+          Select a table from the tree to browse its data, or open a new query tab
+        </span>
         <button
           type="button"
           onClick={workspace.openQuery}
-          className="rounded border border-[var(--border)] px-2 py-1 text-[11px] text-[var(--text-muted)] hover:text-[var(--text)]"
+          className="rounded-md border border-border px-2.5 py-1 text-xs text-text-muted hover:text-text hover:bg-surface-raised transition-colors cursor-pointer"
         >
           New query tab
         </button>

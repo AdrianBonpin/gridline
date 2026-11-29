@@ -42,11 +42,11 @@ Site source under `www/`: every page, layout, component, data module and stylesh
 the first-party script in `www/public`. Third-party vendored bundles in `www/public/vendor/` are not
 site design and are not read.
 
-One path is exempt, and stays exempt only by being declared here — an exemption whose glob matches no
-file fails the suite, so it cannot quietly grow. It is deliberately narrow: the Demo Replica's own
-chrome belongs to the application, while the Guided Tour's chrome around it — the stop picker, the
-caption, the scripted next step — is page furniture and lives in `src/components/tour/**`, where this
-document governs it.
+Two paths are exempt, and stay exempt only by being declared here — an exemption whose glob matches no
+file fails the suite, so it cannot quietly grow. They are deliberately narrow: the Demo Replica's own
+chrome and the token layer it is written in belong to the application, while the Guided Tour's chrome
+around it — the stop picker, the caption, the scripted next step — is page furniture and lives in
+`src/components/tour/**`, where this document governs it.
 
 ```json design-scale
 {
@@ -55,6 +55,10 @@ document governs it.
     {
       "glob": "src/components/hero/**",
       "reason": "The Demo Replica — the application window, its panels and the parts they share — reproduces the app's own chrome down to its 9px/10px/11px labels, its row heights and its amber selection state. Its authority is the desktop app: the replica is judged by whether it looks like the software, not by whether it looks like the website. It is not site chrome, and it does not cover the Guided Tour's own chrome: the stop picker, the caption and the scripted next step are page furniture, so they live in src/components/tour/** and this document governs them."
+    },
+    {
+      "glob": "src/styles/replica.css",
+      "reason": "The replica's token layer: the desktop application's `@theme` (its palette, its type stack, its two animations) declared so `www/src/components/hero/**` can be written in the app's own class names — `bg-canvas`, `border-border`, `text-text-muted`, `font-heading` — and render the app's values rather than the website's. These are the application's declared values, not this website's, so the site's scale cannot judge them: a website value that disagrees with the app is exactly what this file exists to prevent. It declares no site token and no site source outside the replica's own subtree reads any of its utilities."
     }
   ]
 }

@@ -167,16 +167,32 @@ export function tableReadOnlyReason(name: string): string | null {
     : `${name} is a view. It has no row identity to write back to.`;
 }
 
-export function abbreviateType(type: string): string {
-  const map: Record<string, string> = {
-    int4: "int4",
-    int8: "int8",
-    text: "text",
-    numeric: "num",
-    timestamptz: "ts",
-    jsonb: "jsonb",
-  };
-  return map[type] ?? type;
+/**
+ * `desktop/src/lib/utils.ts` → `TYPE_ABBREV` + `abbreviateType`, verbatim.
+ *
+ * The app prints a column's abbreviated type beside its name, in the tree and in
+ * the grid header. The demo's PostgreSQL columns are already short (`int4`,
+ * `jsonb`), so most of the app's map passes them through unchanged — which is
+ * the point of porting the function instead of inventing a shorter label for the
+ * replica (`num`, `ts`), as an earlier revision did.
+ */
+const TYPE_ABBREV: Record<string, string> = {
+  integer: "int",
+  bigint: "int8",
+  smallint: "int2",
+  "character varying": "varchar",
+  character: "char",
+  "timestamp with time zone": "timestamptz",
+  "timestamp without time zone": "timestamp",
+  "time with time zone": "timetz",
+  "time without time zone": "time",
+  boolean: "bool",
+  "double precision": "float8",
+  real: "float4",
+};
+
+export function abbreviateType(dataType: string): string {
+  return TYPE_ABBREV[dataType.toLowerCase()] ?? dataType;
 }
 
 // ─── the queries the demo can answer ────────────────────
@@ -344,6 +360,8 @@ export interface DemoConnection {
   name: string;
   db_type: DemoDbType;
   host: string;
+  /** The port the card's mono line prints after the host, as the app does. */
+  port: number | null;
   database: string;
   environment: "Production" | "Staging" | "Development";
   /** `null` is the unfiled root of the connection tree. */
@@ -352,7 +370,40 @@ export interface DemoConnection {
   tags: string[];
 }
 
-export const demoFolders = ["Work", "Personal", "Client"] as const;
+/**
+ * A demo tag, shaped the way the app's `TagBadge` reads one: a name and the
+ * colour the badge is tinted with (`borderColor`/`color` at full strength and
+ * the same colour at 8% for the fill).
+ */
+export interface DemoTag {
+  name: string;
+  color: string;
+}
+
+export const demoTags: DemoTag[] = [
+  { name: "shop", color: "#2563EB" },
+  { name: "primary", color: "#22C55E" },
+  { name: "reports", color: "#8B5CF6" },
+  { name: "mysql", color: "#F59E0B" },
+  { name: "demo", color: "#06B6D4" },
+  { name: "work", color: "#EF4444" },
+  { name: "client", color: "#EC4899" },
+];
+
+export const tagByName = (name: string): DemoTag =>
+  demoTags.find((tag) => tag.name === name) ?? { name, color: "#2563EB" };
+
+/** A folder card, as the app's `ConnectionGrid` renders one. */
+export interface DemoFolder {
+  name: string;
+  tags: string[];
+}
+
+export const demoFolders: DemoFolder[] = [
+  { name: "Work", tags: ["work"] },
+  { name: "Personal", tags: [] },
+  { name: "Client", tags: ["client"] },
+];
 
 export const demoConnections: DemoConnection[] = [
   {
@@ -360,6 +411,7 @@ export const demoConnections: DemoConnection[] = [
     name: "shop production",
     db_type: "postgresql",
     host: "db.shop.example.com",
+    port: 5432,
     database: "shop",
     environment: "Production",
     folder: "Work",
@@ -371,6 +423,7 @@ export const demoConnections: DemoConnection[] = [
     name: "shop staging",
     db_type: "postgresql",
     host: "staging.shop.example.com",
+    port: 5432,
     database: "shop",
     environment: "Staging",
     folder: "Work",
@@ -382,6 +435,7 @@ export const demoConnections: DemoConnection[] = [
     name: "analytics",
     db_type: "postgresql",
     host: "analytics.example.com",
+    port: 5432,
     database: "warehouse",
     environment: "Production",
     folder: "Work",
@@ -393,6 +447,7 @@ export const demoConnections: DemoConnection[] = [
     name: "blog",
     db_type: "mysql",
     host: "blog.example.com",
+    port: 3306,
     database: "blog",
     environment: "Production",
     folder: "Client",
@@ -404,6 +459,7 @@ export const demoConnections: DemoConnection[] = [
     name: "scratch",
     db_type: "postgresql",
     host: "127.0.0.1",
+    port: 5432,
     database: "scratch",
     environment: "Development",
     folder: "Personal",
@@ -415,6 +471,7 @@ export const demoConnections: DemoConnection[] = [
     name: "local demo",
     db_type: "sqlite",
     host: "gridline-demo.sqlite",
+    port: null,
     database: "demo",
     environment: "Development",
     folder: "Personal",
@@ -426,6 +483,7 @@ export const demoConnections: DemoConnection[] = [
     name: "playground",
     db_type: "postgresql",
     host: "127.0.0.1",
+    port: 5432,
     database: "playground",
     environment: "Development",
     folder: null,
@@ -434,11 +492,69 @@ export const demoConnections: DemoConnection[] = [
   },
 ];
 
+/**
+ * The root strip's recent connections, most recent first.
+ *
+ * The app keeps this list in its store (`recordRecent` on open). The replica's is
+ * fixed demo data: a plausible working set, so the strip shows the shape the app
+ * shows — one row of chips above the folder grid — without inventing a visit
+ * history the visitor did not have.
+ */
+export const demoRecent: string[] = ["shop-prod", "local-demo", "analytics", "blog", "scratch"];
+
 export const dbTypeLabels: Record<DemoDbType, string> = {
   postgresql: "PostgreSQL",
   mysql: "MySQL",
   sqlite: "SQLite",
 };
+
+/**
+ * The environment badge's colours, verbatim from `desktop/src/lib/environment.ts`
+ * (`ENV_COLORS`) with the app's capitalised labels beside them.
+ */
+export const environmentStyles: Record<string, { label: string; className: string }> = {
+  production: {
+    label: "Production",
+    className: "bg-red-500/20 text-red-400 border-red-500/30",
+  },
+  staging: {
+    label: "Staging",
+    className: "bg-amber-500/20 text-amber-400 border-amber-500/30",
+  },
+  development: {
+    label: "Development",
+    className: "bg-emerald-500/20 text-emerald-400 border-emerald-500/30",
+  },
+};
+
+// ─── Queries: the saved list ────────────────────────────
+
+/**
+ * The Queries panel's Saved tab.
+ *
+ * A saved query names a statement, the folder it was filed in, and its text —
+ * `desktop/src/components/queries/QueriesPanel.tsx` renders exactly those three
+ * things. Each row's text *is* a catalogue entry (by reference, so the statement
+ * is written once), which is what makes loading one and running it an answer
+ * rather than a refusal.
+ */
+export interface DemoSavedQuery {
+  id: string;
+  name: string;
+  folder: string | null;
+  sql: string;
+}
+
+export const demoSavedQueries: DemoSavedQuery[] = [
+  { id: "sq-admins", name: "Admins", folder: "Reports", sql: demoQueries[0].sql },
+  {
+    id: "sq-catalogue",
+    name: "Product catalogue by price",
+    folder: "Reports",
+    sql: demoQueries[1].sql,
+  },
+  { id: "sq-status", name: "Orders per status", folder: null, sql: demoQueries[2].sql },
+];
 
 // ─── Objects ────────────────────────────────────────────
 

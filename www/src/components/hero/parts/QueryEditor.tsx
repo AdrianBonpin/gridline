@@ -5,16 +5,25 @@ import type { QueryTab, Workspace } from "../../tour/types";
 import DataGrid from "./DataGrid";
 
 /**
- * One query tab: the statement, the run, and the answer.
+ * One query tab: the statement, the run, and the answer. Ported from the app's
+ * query workspace — `desktop/src/components/editor/QueryToolbar.tsx`,
+ * `editor/QueryEditor.tsx` and `db-viewer/ResultSetPanels.tsx`.
  *
- * The editor is code, not a form field — a line-number gutter, one grid line per
- * statement line, and the application's run shortcut — because the panel's job
- * is to show what Gridline's editor is like. It is a `<textarea>` beside a
- * gutter rather than an embedded Monaco: the site's JavaScript budget rules out
- * the real editor, and a 700 KB code editor behind a hero would be a worse lie
- * than a plain one drawn honestly.
+ * The toolbar is the app's: a `border-b` strip at `px-3 py-1.5 text-xs`, the
+ * accent **Run Query** button, then the statement's line count, then the right
+ * side of the bar — the connection's engine in a bordered mono badge and the
+ * statement that this is the demonstration, not a database.
  *
- * Three states, never two at once:
+ * The editor area is the app's geometry with a plain textarea in place of
+ * Monaco: `.editorLineNumber.foreground` `#5b5b5e` for the gutter, Space Mono at
+ * 13px for the code, a transparent background over the canvas, one gutter line
+ * per statement line that scrolls with the text. Monaco itself is ~700 KB of
+ * JavaScript behind a hero, so the replica draws the app's editor honestly
+ * instead of loading the real one — the copy is the same, the keyboard shortcut
+ * is the same (`⌘⏎` / `Ctrl+Enter`), the line structure is the same.
+ *
+ * The result is the app's `Result 1 — N rows` header over the same grid the
+ * table view uses. Three states, never two at once:
  *
  * - **nothing run yet**, which says what the demo can answer;
  * - **running**, which says the statement is in flight and blocks a second run;
@@ -23,8 +32,8 @@ import DataGrid from "./DataGrid";
  *   `DROP TABLE users;` cannot look like something that worked.
  *
  * Every one of those says so in the same status line, which is in the DOM before
- * the state changes — a live region that is inserted together with its text is
- * announced unreliably, and the run/answer transition is exactly the change a
+ * the state changes — a live region inserted together with its text is announced
+ * unreliably, and the run/answer transition is exactly the change a
  * screen-reader user needs to hear.
  *
  * What it never says is that a database was queried. The answer comes from the
@@ -32,8 +41,11 @@ import DataGrid from "./DataGrid";
  * was run rather than to whatever the editor holds now.
  */
 
-/** The one class every line of the editor shares, so the gutter lines up. */
-const EDITOR_TEXT = "font-mono text-[11px] leading-relaxed";
+/** The app's editor metrics: `fontSize: 13`, `fontFamily: "Space Mono"`. */
+const EDITOR_TEXT = "font-heading text-[13px] leading-relaxed";
+
+/** The app's `editorLineNumber.foreground` in its `gridline-sql` theme. */
+const GUTTER_TEXT = "text-[#5b5b5e]";
 
 /** What the status line says in each state; the same node, different text. */
 function statusText(tab: QueryTab): string {
@@ -43,7 +55,15 @@ function statusText(tab: QueryTab): string {
   return "This statement is not part of this demo.";
 }
 
-export default function QueryEditor({ tab, workspace }: { tab: QueryTab; workspace: Workspace }) {
+export default function QueryEditor({
+  tab,
+  workspace,
+  engine = "POSTGRESQL",
+}: {
+  tab: QueryTab;
+  workspace: Workspace;
+  engine?: string;
+}) {
   const gutter = useRef<HTMLDivElement>(null);
   const lines = tab.sql.split("\n");
   const running = tab.status === "running";
@@ -56,44 +76,57 @@ export default function QueryEditor({ tab, workspace }: { tab: QueryTab; workspa
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-b border-[var(--border)] px-2 py-1.5">
-        <button
-          type="button"
-          onClick={run}
-          disabled={!canRun}
-          aria-busy={running}
-          className="flex items-center gap-1 rounded bg-[var(--accent)] px-2 py-1 text-[10px] font-medium text-[var(--bg)] enabled:hover:opacity-90 disabled:opacity-50"
-        >
-          {running ? (
-            <Loader2 size={9} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
-          ) : (
-            <Play size={9} aria-hidden="true" className="fill-current" />
-          )}
-          Run query
-          <span aria-hidden="true" className="ml-1 opacity-60">
-            ⌘↵
-          </span>
-        </button>
-        <span className="tabular-nums text-[9px] text-[var(--text-subtle)]">
+    <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
+      {/* QueryToolbar */}
+      <div className="relative flex flex-wrap items-center gap-2 border-b border-border px-3 py-1.5 text-xs text-text-muted">
+        <div className="flex items-center gap-1" aria-label="Query toolbar actions">
+          <button
+            type="button"
+            onClick={run}
+            disabled={!canRun}
+            aria-busy={running}
+            aria-label="Run query"
+            title="Run query — ⌘⏎"
+            className="group shrink-0 whitespace-nowrap flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1 font-medium text-white transition-colors hover:bg-accent-hover cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {running ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+            ) : (
+              <Play
+                className="h-3.5 w-3.5 transition-[fill] duration-150 group-hover:fill-current"
+                aria-hidden="true"
+              />
+            )}
+            <span>Run Query</span>
+          </button>
+        </div>
+
+        <span className="tabular-nums text-[10px]">
           {lines.length} {lines.length === 1 ? "line" : "lines"}
         </span>
-        <span className="ml-auto truncate font-mono text-[9px] uppercase tracking-wide text-[var(--text-subtle)]">
-          demo replica · no database
-        </span>
+
+        <div className="ml-auto flex items-center gap-2">
+          <span className="rounded-md border border-border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide text-text-muted">
+            {engine}
+          </span>
+          <span className="truncate font-mono text-[10px] uppercase tracking-wide text-text-muted">
+            demo replica · no database
+          </span>
+        </div>
       </div>
 
+      {/* The editor: the app's gutter + code area, with a textarea where Monaco is. */}
       <div
         role="group"
         aria-label="SQL editor"
-        className="flex h-24 shrink-0 overflow-hidden focus-within:ring-1 focus-within:ring-inset focus-within:ring-[var(--accent)] md:h-28"
+        className="flex h-24 shrink-0 overflow-hidden focus-within:ring-1 focus-within:ring-inset focus-within:ring-accent md:h-28"
       >
         <div
           ref={gutter}
           aria-hidden="true"
-          className="w-9 shrink-0 overflow-hidden border-r border-[var(--border)] bg-[var(--surface)] text-right"
+          className={`w-10 shrink-0 overflow-hidden border-r border-border bg-canvas text-right ${GUTTER_TEXT}`}
         >
-          <pre className={`m-0 py-2.5 pr-1.5 tabular-nums text-[var(--text-subtle)] ${EDITOR_TEXT}`}>
+          <pre className={`m-0 py-2 pr-2 tabular-nums ${EDITOR_TEXT}`}>
             {lines.map((_, index) => index + 1).join("\n")}
           </pre>
         </div>
@@ -101,6 +134,7 @@ export default function QueryEditor({ tab, workspace }: { tab: QueryTab; workspa
           aria-label="SQL query"
           value={tab.sql}
           spellCheck={false}
+          placeholder="Enter your SQL query…"
           onChange={(event) => workspace.setSql(tab.id, event.target.value)}
           onScroll={(event) => {
             // The gutter is the statement's line structure, so it scrolls with
@@ -113,34 +147,30 @@ export default function QueryEditor({ tab, workspace }: { tab: QueryTab; workspa
               run();
             }
           }}
-          className={`min-h-0 flex-1 resize-none bg-transparent px-2.5 py-2.5 text-[var(--text)] outline-none ${EDITOR_TEXT}`}
+          className={`min-h-0 flex-1 resize-none bg-transparent px-2.5 py-2 text-text outline-none ${EDITOR_TEXT}`}
         />
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col border-t border-[var(--border)]">
+      <div className="flex flex-col flex-1 min-h-0 border-t border-border">
         <p
           role="status"
-          className="flex shrink-0 items-center gap-1.5 border-b border-[var(--border)] px-3 py-1.5 text-[10px] text-[var(--text-muted)]"
+          className="flex shrink-0 items-center gap-1.5 border-b border-border px-3 py-1.5 text-xs text-text-muted"
         >
           {running && (
             <Loader2
-              size={10}
+              size={12}
               aria-hidden="true"
-              className="shrink-0 animate-spin text-[var(--accent)] motion-reduce:animate-none"
+              className="shrink-0 animate-spin text-accent motion-reduce:animate-none"
             />
           )}
           {tab.outcome?.kind === "unsupported" && !running && (
-            <CircleAlert size={10} aria-hidden="true" className="shrink-0 text-[var(--accent)]" />
+            <CircleAlert size={12} aria-hidden="true" className="shrink-0 text-amber-400" />
           )}
-          <span
-            className={
-              !running && tab.outcome?.kind === "rows" ? "text-[var(--accent)]" : undefined
-            }
-          >
+          <span className={!running && tab.outcome?.kind === "rows" ? "text-accent" : undefined}>
             {statusText(tab)}
           </span>
           {stale && (
-            <span className="ml-auto truncate text-[var(--text-subtle)]">
+            <span className="ml-auto truncate text-text-muted">
               {tab.outcome?.kind === "rows"
                 ? "This answer belongs to the statement you ran; the editor text has changed since."
                 : "The statement refused above is the one you ran; the editor text has changed since."}
@@ -150,50 +180,60 @@ export default function QueryEditor({ tab, workspace }: { tab: QueryTab; workspa
 
         {running ? (
           <div aria-hidden="true" className="px-3 py-3">
-            <div className="h-0.5 w-full overflow-hidden rounded-full bg-[var(--border)]">
-              <div className="h-full w-1/3 animate-pulse rounded-full bg-[var(--accent)] motion-reduce:animate-none" />
+            <div className="h-0.5 w-full overflow-hidden rounded-full bg-border">
+              <div className="h-full w-1/3 animate-pulse rounded-full bg-accent motion-reduce:animate-none" />
             </div>
           </div>
         ) : tab.outcome === null ? (
-          <p className="px-3 py-3 text-[11px] leading-relaxed text-[var(--text-muted)]">
+          <p className="px-3 py-3 text-xs leading-relaxed text-text-muted">
             Run the statement to see the answer the demo has for it. Only the statements in History
             have one; anything else is refused rather than invented.
           </p>
         ) : tab.outcome.kind === "rows" ? (
-          <DataGrid
-            label="Query result"
-            columns={tab.outcome.columns}
-            rows={tab.outcome.rows}
-            selectedRows={tab.view.rows}
-            activeCell={tab.view.cell}
-            sort={tab.view.sort}
-            staged={() => undefined}
-            editable={false}
-            onSelectCell={(cell) => workspace.selectCell(tab.id, cell)}
-            onToggleRow={(rowKey) => workspace.toggleRow(tab.id, rowKey)}
-            onSelectAll={(rowKeys) => workspace.setRowsSelected(tab.id, rowKeys)}
-            onSort={(col) => workspace.sortBy(tab.id, col)}
-            onCommitEdit={() => undefined}
-          />
+          <>
+            {/* ResultSetPanels' header, verbatim: the app labels every result set. */}
+            <header className="px-3 py-1.5 text-xs text-text-muted bg-surface-raised border-b border-border flex items-center gap-2 shrink-0">
+              <span className="font-medium text-text">Result 1</span>
+              <span>
+                — {tab.outcome.rows.length} row{tab.outcome.rows.length === 1 ? "" : "s"}
+              </span>
+            </header>
+            <DataGrid
+              label="Query result"
+              columns={tab.outcome.columns}
+              rows={tab.outcome.rows}
+              selectedRows={tab.view.rows}
+              activeCell={tab.view.cell}
+              sort={tab.view.sort}
+              staged={() => undefined}
+              editable={false}
+              readOnlyNote="A query result has no row identity to write back to."
+              onSelectCell={(cell) => workspace.selectCell(tab.id, cell)}
+              onToggleRow={(rowKey) => workspace.toggleRow(tab.id, rowKey)}
+              onSelectAll={(rowKeys) => workspace.setRowsSelected(tab.id, rowKeys)}
+              onSort={(col) => workspace.sortBy(tab.id, col)}
+              onCommitEdit={() => undefined}
+            />
+          </>
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
-            <pre className="overflow-x-auto rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1 font-mono text-[10px] text-[var(--text-muted)]">
+            <pre className="overflow-x-auto rounded-md bg-canvas border border-border px-3 py-2 font-mono text-xs text-text-muted">
               {tab.outcome.sql}
             </pre>
             {isDestructiveStatement(tab.outcome.sql) && (
-              <p className="mt-1.5 text-[10px] leading-relaxed text-[var(--text-muted)]">
+              <p className="mt-1.5 text-xs leading-relaxed text-text-muted">
                 It would change the database, so nothing here was changed: the replica has no
                 database to write to. In the application, a statement like this asks you to confirm
                 before it runs.
               </p>
             )}
-            <p className="mt-1.5 text-[10px] leading-relaxed text-[var(--text-muted)]">
+            <p className="mt-1.5 text-xs leading-relaxed text-text-muted">
               The replica carries no SQL engine, so it will not invent an answer. These are the
               statements it has one for:
             </p>
             <ul className="mt-1.5 space-y-0.5">
               {tab.outcome.supported.map((sql) => (
-                <li key={sql} className="font-mono text-[10px] text-[var(--text-muted)]">
+                <li key={sql} className="font-mono text-xs text-text-muted">
                   {sql}
                 </li>
               ))}
