@@ -155,7 +155,7 @@ describe.skipIf(!built && !required)(`the phone's navigation (${BUILD_HINT})`, (
         expect(classes).toContain("px-4");
       });
 
-      it("hides the theme toggle when scripts are unavailable, and only the toggle", () => {
+      it("serves the bar's surface and hides the toggle when scripts are unavailable", () => {
         // Reachability cut two ways on a phone: the toggle used to have no box at
         // all (`hidden md:flex`), and now that it has one it is still the nav's
         // only control whose behaviour is entirely `landing.js`. A scriptless
@@ -163,9 +163,9 @@ describe.skipIf(!built && !required)(`the phone's navigation (${BUILD_HINT})`, (
         // control the tour's own tests fail a panel for.
         //
         // So the served page carries a `<noscript>` rule that removes it. What a
-        // stylesheet assertion can establish is that the rule targets the toggle
-        // and nothing else — and that the nav's other controls need no script, so
-        // none of them is hidden with it:
+        // stylesheet assertion can establish is that the block's rules target the
+        // toggle and the bar's surface, and nothing else — and that the nav's
+        // other controls need no script, so none of them is hidden with it:
         //   · the four destinations are anchors with real `href`s (a browser was
         //     checked with scripting disabled: they still navigate);
         //   · the phone menu is a native `<details>` (the test above serves it,
@@ -186,14 +186,33 @@ describe.skipIf(!built && !required)(`the phone's navigation (${BUILD_HINT})`, (
           .join("\n");
 
         expect(css, `the built ${page.route} serves no <noscript> rule at all`).not.toBe("");
-        // The selectors the rule names: the toggle, and nothing a reader needs.
+        // The selectors the block names: the bar's surface and the toggle, and
+        // nothing a reader needs. The surface is the other half of the bar's story
+        // — at rest it paints nothing and `landing.js` adds `is-scrolled` on scroll,
+        // so without a script the class is never added and the page's copy would
+        // read through the wordmark. `page-chrome.test.ts` measures that surface is
+        // opaque; this test holds the block to those two selectors.
         const selectors = [...css.matchAll(/([^{}]+)\{/g)]
           .map((match) => match[1].trim())
           .filter(Boolean);
-        expect(selectors, "the <noscript> rule does not name the theme toggle").toEqual([
+        expect(selectors, "the <noscript> block names something other than the surface and the toggle").toEqual([
+          "#nav",
           "#theme-toggle",
         ]);
         expect(css).toMatch(/display:\s*none/);
+
+        const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map((match) => ({
+          selector: match[1].trim(),
+          body: match[2],
+        }));
+        // The bar's surface is a background and only a background: a rule that hid
+        // anything here would be hiding content from a visitor without scripts.
+        const surface = rules.find((rule) => rule.selector === "#nav");
+        expect(surface, `the built ${page.route} serves no surface rule for #nav`).toBeDefined();
+        expect(surface!.body, "the surface rule hides something").toMatch(/background-color:/);
+        expect(surface!.body, "the surface rule hides something").not.toMatch(
+          /display|opacity|visibility/,
+        );
 
         // A rule that names a control the page does not serve would hide nothing
         // (and a rule that named a section would hide content).

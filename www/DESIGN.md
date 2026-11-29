@@ -101,7 +101,7 @@ names — switching theme may change a value, never introduce one.
 | :--- | :--- | :--- | :--- |
 | `--bg` | `#0a0a0a` | `#fafafa` | The page surface, and the browser chrome colour |
 | `--canvas` | as `--bg` | as `--bg` | The application canvas the replica draws on |
-| `--surface` | white 4% | black 3% | Quiet panels, cards, the scrolled navigation bar |
+| `--surface` | white 4% | black 3% | Quiet panels, cards, the navigation bar a visitor without a script is served |
 | `--surface-elevated` | white 7% | black 6% | Hover state of a surface |
 | `--surface-raised` | white 7% | black 6% | The replica's raised rows and menus |
 | `--border` | white 10% | black 10% | Every hairline |
@@ -433,9 +433,10 @@ There are two depths on this site and no more. **Flat** is the default: a transl
 **Lifted** is a single declared shadow, used only on the primary action's hover — a coloured glow that
 says "this one is the way in".
 
-Glass is not a theme. A blurred, translucent panel is allowed only where something scrolls behind it
-(the navigation bar once the page has moved), never as the default treatment of every block: a page of
-glass cards is unreadable and dates instantly.
+Glass is not a theme. A blurred, translucent panel would only ever be allowed where something scrolls
+behind it, never as the default treatment of every block: a page of glass cards is unreadable and dates
+instantly. The navigation bar is the one place that could qualify and does not use it — the scrolled bar
+is opaque, because glass is legible only while its blur renders.
 
 A shadow is a token, never a literal: `box-shadow: var(--shadow-lift)`. It is derived from the accent
 with `color-mix`, so a change to the accent changes the glow.
@@ -595,13 +596,16 @@ colour and its own spacing steps — and nothing that is not declared.
   the body step 6. The chevron turns with the `base` duration.
 - **Navigation link** (`.nav-link`): `--text-muted`, `--text` on hover, and a 1px accent underline that
   grows with `base`. No pill, no background.
-- **Navigation bar** (`#nav`): `--surface` composited over the opaque `--bg`, so the fixed bar reads as a
-  quiet surface instead of a hole in the page. **The base state paints**, in the stylesheet: the bar sits
-  over the copy the moment a visitor scrolls, and it used to have no background at all until a script
-  added one, so a visitor whose script never ran read the page through the wordmark. Once the page has
-  moved, `landing.js` only *adds* `is-scrolled` — the tint steps up to `--surface-elevated` and the
-  hairline appears. It is not a translucent blur: glass is legible only while its blur renders, and an
-  engine without `backdrop-filter` would get the see-through bar the base state exists to prevent.
+- **Navigation bar** (`#nav`): **no surface at rest** — the hero runs behind the fixed bar edge to edge,
+  and the bar is chrome over the page rather than a panel above it. Once the page has moved, `landing.js`
+  adds `is-scrolled`, which is the opaque bar: `--bg` with the `--surface-elevated` tint over it and the
+  hairline. The tint alone would be a translucent bar, legible only by grace of whatever is behind it, so
+  the opaque `--bg` is part of that state. It is not a translucent blur: glass is legible only while its
+  blur renders, and an engine without `backdrop-filter` would fall back to a see-through bar over the
+  page's copy. **A visitor without a script is served the surface unconditionally** (`<noscript>` in
+  `chrome/SiteNav.astro`, `--bg` with the `--surface` tint): observing the scroll is what a script is for,
+  so without one the transparent rest state would be the bar's only state and the copy would print
+  through the wordmark and the four links. Legibility may not depend on a script; a look may.
 - **Body link** (`BODY_LINK_CLASS`, shared by `/roadmap` and `/changelog`): `--primary`, `--primary-hover`
   on hover, and an underline. The underline is load-bearing rather than decorative — a link inside
   `--text-muted` prose is otherwise the same grey as the sentence around it, and WCAG 1.4.1 does not let

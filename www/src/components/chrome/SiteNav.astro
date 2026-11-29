@@ -36,15 +36,21 @@
  * bundled JavaScript: an open menu over the page a visitor just navigated to is
  * the one thing a CSS-only disclosure cannot fix on its own.
  *
- * **The bar's own surface is the stylesheet's, not the script's.** It is `fixed`,
- * so the moment a visitor scrolls it sits over the page's copy — and it used to
- * have no background at all until `landing.js` added one, which meant a visitor
- * whose script never ran read the page's text through the wordmark and the four
- * links. The rest state is opaque in CSS (`global.css` → "The navigation's
- * surface, in the base state") and the script only adds `is-scrolled`, which steps
- * the tint up and draws the hairline once something is moving behind the bar. The
- * class stays off this markup: a base surface written in the served stylesheet
- * cannot be conditional on a script.
+ * **The bar's own surface is the stylesheet's, and it arrives when the page moves.**
+ * It is `fixed`, so it sits over the page's copy the moment a visitor scrolls. At
+ * rest it paints nothing (`global.css` → "The navigation's surface"), so the hero
+ * runs behind it edge to edge; `landing.js` adds `is-scrolled` once the page has
+ * moved, and that state is the opaque bar — `--bg` with the declared
+ * `--surface-elevated` tint over it, plus the hairline. The class stays off this
+ * markup: nothing about the served bar may depend on a script having run yet.
+ *
+ * **A visitor without a script is served the surface unconditionally.** That is
+ * the one state the stylesheet cannot express, because observing a scroll is what
+ * a script is for: `is-scrolled` can never be added, so the transparent rest state
+ * would be the bar's only state, and the page's own copy would print through the
+ * wordmark and the four links on every page. The `<noscript>` rule below is the
+ * whole fix — the same device as the theme toggle's, for the opposite purpose: it
+ * *adds* a surface rather than hiding a control. See the comment at the rule.
  *
  * **The theme toggle is the one control here that cannot work without a script.**
  * It is a `<button>` whose whole behaviour is `landing.js` (flip the `light`
@@ -62,6 +68,45 @@
 ---
 
 <nav id="nav" class="fixed top-0 inset-x-0 z-50 transition-all duration-300 border-b border-transparent">
+  <!--
+    The bar's surface, for a visitor whose script never runs.
+
+    At rest the navigation paints nothing (`global.css` → "The navigation's
+    surface") and `landing.js` adds `is-scrolled` on scroll, which is where the
+    opaque bar comes from. Without a script that class is never added: the scroll
+    is not observable, so the transparent rest state would be the only state the
+    bar ever has, and the page's text would print through the wordmark and the
+    four links — the see-through bar measured at 1440px with scripting off as
+    `rgba(0, 0, 0, 0)`. So a scriptless visitor is served the surface always.
+
+    This is **not** an exception to the page's visibility rule, and it is not the
+    noscript-plus-`display: block` shape that rule forbids (a rule that only
+    applies without a script, written to undo a rule that hid content from
+    everyone else). Nothing here is hidden in either direction: the wordmark, the
+    four links and both layouts are served visible in every state, and what this
+    rule changes is the **background** behind them. It uses the same device as the
+    theme toggle's rule below, for the opposite purpose — a noscript rule may
+    remove a control that cannot function, and it may add the one surface that
+    only a script could otherwise switch on. The reason, as always, is the
+    reader: legibility may not depend on a script.
+
+    `--bg` plus the declared `--surface` tint, which is the pair the stylesheet's
+    rest state used before the surface moved behind `is-scrolled` (DESIGN.md →
+    Components → Navigation bar). It has to be declared in the markup rather than
+    in `global.css`, because only markup can be conditional on scripting; the
+    browser applies it in document order, after the stylesheet, so it wins on the
+    tie. Reviewed by `src/lib/no-js-visibility.test.ts` and
+    `src/lib/page-chrome.test.ts`.
+  -->
+  <noscript>
+    <style is:inline>
+      #nav {
+        background-color: var(--bg);
+        background-image: linear-gradient(var(--surface), var(--surface));
+      }
+    </style>
+  </noscript>
+
   <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
     <a href="/" class="flex items-center gap-2.5 group">
       <img src="/gridline-icon.svg" alt="Gridline" class="w-7 h-7" />
