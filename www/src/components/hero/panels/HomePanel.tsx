@@ -39,8 +39,10 @@ import type { PanelProps } from "../../tour/types";
  * button; then Import / Export ⌄ and Settings on the right), the **RECENT** strip
  * of rounded-full chips, the breadcrumb that starts at **All Connections**, and
  * the grid — folder cards and connection cards on `repeat(auto-fill, minmax(260px,
- * 1fr))` — the app's own rule, so it is 3-up across the replica's 1102px window
- * (the app shows 4-up in a 1280px window) and collapses to one column on a phone.
+ * 1fr))` — the app's own rule, so it is 4-up across the replica's 1102px Home
+ * screen (the app shows 4-up in a 1280px window) and collapses to one column on a
+ * phone. Home owns that width: it is the one stop the replica draws no rail
+ * beside, exactly as `App.tsx` renders `HomeScreen` as a whole screen.
  *
  * The cards are the app's cards: a rounded-xl `bg-surface` panel with a 1px
  * `border-border` that brightens to `border-border-hover`, a `w-9 h-9 rounded-lg
@@ -249,7 +251,7 @@ export default function HomePanel({ workspace, onSelectStop }: PanelProps) {
       className="replica-surface flex min-h-0 flex-1 flex-col overflow-hidden"
     >
       {/* The app's Home is the screen a window scrolls; the replica's window is a
-          fixed-height frame, so the screen scrolls inside the frame instead. */}
+          fixed-shape frame, so the screen scrolls inside the frame instead. */}
       <div className="flex-1 overflow-y-auto" style={{ overscrollBehavior: "none" }}>
         <div className="min-h-full p-6 bg-canvas select-none max-w-7xl mx-auto">
           {/* SearchBar */}
