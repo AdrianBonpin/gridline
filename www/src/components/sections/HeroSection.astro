@@ -4,11 +4,14 @@
  * it.
  *
  * The demonstration is the Guided Tour (ticket 09): one Demo Replica, shown at
- * every width, with the stop picker, the caption of the current stop and the
- * scripted next step below it. There is deliberately no second, mobile-only
- * copy of it — a breakpoint that swaps the island for a screenshot is how the
- * old hero shipped 43 KB of island markup to a viewport that would never
- * hydrate it. The replica's own layout is compact on a narrow screen instead.
+ * every width, with one description of the stop it is showing and one dot per
+ * stop to pick with. The tour walks itself forward on a dwell and stops the first
+ * time the visitor touches anything (a dot, the replica's rail, a panel, the
+ * pause control) — `tour/TourIsland.tsx` owns that timing. There is deliberately
+ * no second, mobile-only copy of it — a breakpoint that swaps the island for a
+ * screenshot is how the old hero shipped 43 KB of island markup to a viewport
+ * that would never hydrate it. The replica's own layout is compact on a narrow
+ * screen instead.
  *
  * The promise above it — the headline, the one-line claim, the way in — is the
  * page's voice and belongs to the page shell, not to this ticket.

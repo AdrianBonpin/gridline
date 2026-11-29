@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import ReplicaWindow from "../hero/ReplicaWindow";
-import { TOUR_STOPS, nextStopOf, previousStopOf, stopById, stopIndex } from "./stops";
+import { TOUR_STOPS, nextStopOf, stopById } from "./stops";
 import { useWorkspace } from "./workspace";
 import type { StopId } from "./types";
 
@@ -8,94 +8,190 @@ import type { StopId } from "./types";
  * The Guided Tour.
  *
  * One React island owns the whole demonstration. This module is the tour's own
- * chrome — the stop picker, the caption of the stop you are on, and the scripted
- * next step — and it is deliberately the only place that knows what a stop is:
- * the replica window renders whatever panel the current stop names, through the
- * panel registry. Adding, removing or reordering a stop is an edit to
- * `TOUR_STOPS`; nothing here is written per stop.
+ * chrome, and it is deliberately small: **one description of the stop you are
+ * looking at, and one dot per stop to pick it with.** The window's own rail, the
+ * tab bar and every panel control work as they do in the application, so the
+ * visitor can explore instead of being walked.
  *
- * The visitor is never forced along the script. The rail inside the replica, the
- * tab bar, the tree and every panel control all work, and using any of them only
- * moves the stop when it genuinely changes which panel is shown (opening a
- * connection, or the tab bar's Changes control).
+ * The tour walks itself forward on a dwell (`STOP_DWELL_MS`), and it hands the
+ * wheel over permanently the first time the visitor touches anything:
+ *
+ * - choosing a stop stops the walk, whether they chose it on a dot, in the
+ *   replica's rail or through the tab bar;
+ * - pressing, typing or scrolling inside the replica stops it too, so the stop a
+ *   visitor is working in can never be swapped out from under them;
+ * - the pause control is the accessible way to stop and restart it, and it is the
+ *   WCAG 2.2.2 mechanism for content that moves on its own;
+ * - `prefers-reduced-motion: reduce` means the tour never walks at all. It is the
+ *   base state under that setting, not a special case: nothing moves, so there is
+ *   nothing to pause and no control offering to stop what cannot start.
+ *
+ * A stop is data (`TOUR_STOPS`). Nothing here is written per stop, and adding,
+ * removing or reordering one is an edit to that list.
  */
+
+/**
+ * How long a stop stays up before the tour moves on by itself.
+ *
+ * A dwell, not an animation: nothing moves, the panel changes. It is long enough
+ * to read one description and try one thing in the replica, and short enough that
+ * a visitor who does nothing still sees more than the stop the page opens on.
+ * Declared as `dwell` in `www/DESIGN.md`'s motion set, which is where site
+ * durations live, with the reasoning for the value.
+ */
+export const STOP_DWELL_MS = 8000;
+
+/** The visitor's own motion setting, as the browser reports it. */
+const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+
+/** What the visitor's system says about motion. jsdom has no `matchMedia`. */
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia(REDUCED_MOTION).matches
+  );
+}
+
+/**
+ * There is no server-side visitor and no server-side OS setting, so the served
+ * markup carries the base state — moving — and the client corrects it after
+ * hydration. Nothing is hidden in either state; only this one control's presence
+ * differs, and it is a control over motion, not content.
+ */
+const serverPrefersNoReducedMotion = () => false;
+
+function subscribeToReducedMotion(onChange: () => void): () => void {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return () => {};
+  }
+  const query = window.matchMedia(REDUCED_MOTION);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+/**
+ * What a visitor does *inside* the replica: presses (a pointer event covers
+ * mouse, touch and pen), types, scrolls.
+ *
+ * Hover is not on this list (a pointer resting over the hero is not engagement),
+ * and neither is focus — the panels autofocus their own editors, so a focus rule
+ * would stop the tour the first time a visitor asked for one.
+ */
+const ENGAGEMENT_EVENTS = ["pointerdown", "keydown", "wheel"] as const;
+
 export default function TourIsland() {
   const first = TOUR_STOPS[0];
   const [stopId, setStopId] = useState<StopId>(first.id);
+  /** Whether the tour may still walk itself forward. One-way until resumed. */
+  const [walking, setWalking] = useState(true);
+  const chrome = useRef<HTMLDivElement>(null);
   const workspace = useWorkspace();
-
+  const reducedMotion = useSyncExternalStore(
+    subscribeToReducedMotion,
+    prefersReducedMotion,
+    serverPrefersNoReducedMotion,
+  );
+  const advancing = walking && !reducedMotion;
   const stop = stopById(stopId);
-  const next = nextStopOf(stopId);
-  const previous = previousStopOf(stopId);
-  const position = stopIndex(stopId) + 1;
 
-  const goToStop = (id: StopId) => {
+  /** The visitor picked this stop. That hands them the wheel for good. */
+  const selectStop = (id: StopId) => {
+    setWalking(false);
     setStopId(id);
-    // The query stop is the editor, so arriving there with a table tab in front
-    // of the workspace would describe a panel the visitor cannot see.
-    if (id === "query") workspace.focusQuery();
   };
 
+  // The query stop *is* the editor, so arriving there with a table tab in front
+  // of the workspace would describe a panel the visitor cannot see. It applies to
+  // every way of arriving — a dot, the rail, or the tour walking there — so it
+  // lives on the stop rather than in the click that selected it.
+  useEffect(() => {
+    if (stopId === "query") workspace.focusQuery();
+    // Deliberately keyed on the stop alone: `workspace` is a fresh object every
+    // render (`useWorkspace` returns a literal), so depending on it would re-run
+    // this on every keystroke and drag the query tab back in front of the visitor.
+  }, [stopId]);
+
+  // The dwell: one timer per stop, armed only while the tour may walk.
+  useEffect(() => {
+    if (!advancing) return;
+    const next = nextStopOf(stopId);
+    if (!next) return;
+    const timer = setTimeout(() => setStopId(next.id), STOP_DWELL_MS);
+    return () => clearTimeout(timer);
+  }, [advancing, stopId]);
+
+  // Engagement inside the island ends the walk. Captured at the island's root, so
+  // it costs one listener per event rather than one per panel — and so it keeps
+  // working in a panel that has not been written yet.
+  useEffect(() => {
+    const node = chrome.current;
+    if (!node) return;
+    const handOver = (event: Event) => {
+      // The pause control is a control *over* the tour, not engagement with the
+      // demo: its own click decides what happens next.
+      const target = event.target;
+      if (target instanceof Element && target.closest("[data-tour-advance]")) return;
+      setWalking(false);
+    };
+    for (const type of ENGAGEMENT_EVENTS) {
+      node.addEventListener(type, handOver, { capture: true, passive: true });
+    }
+    return () => {
+      for (const type of ENGAGEMENT_EVENTS) {
+        node.removeEventListener(type, handOver, { capture: true });
+      }
+    };
+  }, []);
+
   return (
-    <div className="text-left">
-      <ReplicaWindow stopId={stopId} workspace={workspace} onSelectStop={goToStop} />
+    <div className="text-left" ref={chrome}>
+      <ReplicaWindow stopId={stopId} workspace={workspace} onSelectStop={selectStop} />
 
-      <div className="mt-6 flex flex-col gap-4">
-        <nav aria-label="Guided tour" className="flex flex-wrap items-center gap-2">
-          {TOUR_STOPS.map((candidate, index) => {
-            const active = candidate.id === stopId;
-            return (
-              <button
-                key={candidate.id}
-                type="button"
-                aria-current={active ? "step" : undefined}
-                onClick={() => goToStop(candidate.id)}
-                className={`flex items-center gap-2 rounded-full border px-4 py-2 text-xs transition-colors ${
-                  active
-                    ? "border-[var(--accent)] text-[var(--accent)]"
-                    : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"
-                }`}
-              >
-                <span aria-hidden="true" className="font-mono">
-                  {index + 1}
-                </span>
-                {candidate.label}
-              </button>
-            );
-          })}
-        </nav>
+      <div className="mt-6 flex flex-col items-start gap-4 md:flex-row md:items-center md:justify-between">
+        {/* Announced, not moved to: a change of stop is a change of text, so a
+            screen reader reads it without the tour taking the visitor's focus. */}
+        <p aria-live="polite" className="max-w-2xl text-sm text-[var(--text-muted)]">
+          {stop.caption}
+        </p>
 
-        <div className="flex flex-col items-start gap-4 md:flex-row md:items-center md:justify-between">
-          <p aria-live="polite" className="text-sm text-[var(--text-muted)]">
-            <span className="font-mono text-xs text-[var(--accent)]">
-              Stop {position} of {TOUR_STOPS.length}
-            </span>
-            <span aria-hidden="true" className="mx-2 text-[var(--text-subtle)]">
-              ·
-            </span>
-            {stop.caption}
-          </p>
+        <div className="flex shrink-0 flex-wrap items-center gap-4">
+          <nav aria-label="Guided tour" className="flex items-center gap-1">
+            {TOUR_STOPS.map((candidate) => {
+              const current = candidate.id === stopId;
+              return (
+                <button
+                  key={candidate.id}
+                  type="button"
+                  aria-label={candidate.label}
+                  aria-current={current ? "step" : undefined}
+                  title={candidate.caption}
+                  onClick={() => selectStop(candidate.id)}
+                  className="group rounded-full p-2"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`block h-2 w-2 rounded-full transition-colors ${
+                      current
+                        ? "bg-[var(--accent)]"
+                        : "bg-[var(--border)] group-hover:bg-[var(--text-subtle)]"
+                    }`}
+                  />
+                </button>
+              );
+            })}
+          </nav>
 
-          <div className="flex shrink-0 items-center gap-3">
-            {previous && (
-              <button
-                type="button"
-                onClick={() => goToStop(previous.id)}
-                className="ghost-btn"
-              >
-                Previous stop
-              </button>
-            )}
-            {next && (
-              <button
-                type="button"
-                onClick={() => goToStop(next.id)}
-                className="ghost-btn border-[var(--accent)] text-[var(--accent)]"
-              >
-                Next: {next.label}
-              </button>
-            )}
-          </div>
+          {!reducedMotion && (
+            <button
+              type="button"
+              data-tour-advance=""
+              onClick={() => setWalking((current) => !current)}
+              className="rounded-full border border-[var(--border)] px-3 py-1 text-xs text-[var(--text-muted)] transition-colors hover:border-[var(--surface-elevated)] hover:text-[var(--text)]"
+            >
+              {advancing ? "Pause tour" : "Resume tour"}
+            </button>
+          )}
         </div>
       </div>
     </div>

@@ -44,9 +44,9 @@ site design and are not read.
 
 One path is exempt, and stays exempt only by being declared here — an exemption whose glob matches no
 file fails the suite, so it cannot quietly grow. It is deliberately narrow: the Demo Replica's own
-chrome belongs to the application, while the Guided Tour's chrome around it — the stop picker, the
-caption, the scripted next step — is page furniture and lives in `src/components/tour/**`, where this
-document governs it.
+chrome belongs to the application, while the Guided Tour's chrome around it — the one description of
+the stop on screen, the dots that pick a stop and the pause control — is page furniture and lives in
+`src/components/tour/**`, where this document governs it.
 
 ```json design-scale
 {
@@ -54,7 +54,7 @@ document governs it.
   "exempt": [
     {
       "glob": "src/components/hero/**",
-      "reason": "The Demo Replica — the application window, its panels and the parts they share — reproduces the app's own chrome down to its 9px/10px/11px labels, its row heights and its amber selection state. Its authority is the desktop app: the replica is judged by whether it looks like the software, not by whether it looks like the website. It is not site chrome, and it does not cover the Guided Tour's own chrome: the stop picker, the caption and the scripted next step are page furniture, so they live in src/components/tour/** and this document governs them."
+      "reason": "The Demo Replica — the application window, its panels and the parts they share — reproduces the app's own chrome down to its 9px/10px/11px labels, its row heights and its amber selection state. Its authority is the desktop app: the replica is judged by whether it looks like the software, not by whether it looks like the website. It is not site chrome, and it does not cover the Guided Tour's own chrome: the stop's description, the stop-picking dots and the pause control are page furniture, so they live in src/components/tour/** and this document governs them."
     }
   ]
 }
@@ -387,6 +387,14 @@ sequence. Nothing loops except the decorative Background Field, which stops when
 Under `prefers-reduced-motion` every duration here collapses to `instant`; the reduced-motion path is
 the base state, not a special case.
 
+`dwell` is the set's one non-CSS duration, and it is here because it is a duration the visitor
+experiences rather than an implementation detail of a script. It is how long one Guided Tour stop stays
+up before the tour walks to the next one: long enough to read the stop's one-sentence description and
+try one thing in the replica, short enough that a visitor who does nothing at all still sees more than
+the stop the page opened on. It is a dwell, not a transition — nothing moves, the stop changes — so
+`prefers-reduced-motion` does not shorten it, it removes the walk entirely: a visitor who asked for
+less motion drives the tour with the dots.
+
 ```json design-scale
 {
   "scale": "motion",
@@ -399,7 +407,8 @@ the base state, not a special case.
     "moderate": "400ms",
     "reveal": "500ms",
     "scene": "700ms",
-    "cinematic": "1000ms"
+    "cinematic": "1000ms",
+    "dwell": "8000ms"
   },
   "easings": {
     "standard": "ease",
