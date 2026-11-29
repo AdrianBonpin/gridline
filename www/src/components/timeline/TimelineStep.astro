@@ -1,16 +1,18 @@
 ---
 /**
- * One step of the feature timeline.
+ * One card of the feature timeline's grid.
  *
  * The panel is the Guided Tour's own component, server-rendered at build time —
  * not a screenshot and not a second implementation. It is marked `inert` and
  * `aria-hidden`: the page's interactive replica is the hero's tour, and a static
- * copy must not put a second set of dead controls in the tab order. The step's
- * heading and caption are the content; the panel illustrates it.
+ * copy must not put a second set of dead controls in the tab order. The card's
+ * heading and caption are the content; the panel illustrates them, so both come
+ * first in the markup and the caption is the panel's `<figcaption>`.
  *
- * Both the heading and the caption are above the panel so a pinned stage shows
- * them together, and the whole thing is a `<figure>` with its caption in a
- * `<figcaption>`, so the relationship between the two is in the markup.
+ * The card is a Surface (DESIGN.md → Components): `--surface`, a hairline, radius
+ * `xl`, padding step 6, with the replica inset on the canvas at the same radius.
+ * It holds no motion and no height of its own — the card is as tall as its
+ * content, and the grid row takes the height of the tallest card in it.
  */
 import type { TimelineStep } from "../../data/timeline";
 import { staticPanelOf } from "../timeline/staticPanels";
@@ -27,32 +29,31 @@ const Panel = staticPanelOf(step.panel);
 const workspace = staticWorkspace(step.scene);
 ---
 
-<li class="timeline-step" data-timeline-step={step.id}>
-  <div class="timeline-stage flex flex-col justify-center py-16 md:py-20">
-    <div class="mx-auto w-full max-w-7xl px-6">
-      <figure class="m-0">
-        <figcaption>
-          <p class="font-mono text-xs uppercase tracking-label text-[var(--accent)]">
-            Step {index + 1} of {total} · {step.label}
-          </p>
-          <h3 class="mt-3 font-serif text-xl leading-display md:text-4xl">{step.title}</h3>
-          <p class="mt-3 max-w-measure text-base leading-relaxed text-[var(--text-muted)]">
-            {step.caption}
-          </p>
-        </figcaption>
+<li
+  class="timeline-step flex min-w-0 flex-col rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6"
+  data-timeline-step={step.id}
+>
+  <figure class="m-0 flex min-w-0 flex-col">
+    <figcaption class="min-w-0">
+      <p class="font-mono text-xs uppercase tracking-label text-[var(--accent)]">
+        Step {index + 1} of {total} · {step.label}
+      </p>
+      <h3 class="mt-3 font-serif text-xl leading-display md:text-3xl">{step.title}</h3>
+      <p class="mt-3 text-sm leading-relaxed text-[var(--text-muted)]">
+        {step.caption}
+      </p>
+    </figcaption>
 
-        <div
-          class="mt-8 flex flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--canvas)] p-1"
-          inert
-          aria-hidden="true"
-        >
-          <Panel
-            workspace={workspace}
-            onSelectStop={staticOnSelectStop}
-            replicaId={`timeline-${step.id}`}
-          />
-        </div>
-      </figure>
+    <div
+      class="mt-6 flex min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--canvas)] p-1"
+      inert
+      aria-hidden="true"
+    >
+      <Panel
+        workspace={workspace}
+        onSelectStop={staticOnSelectStop}
+        replicaId={`timeline-${step.id}`}
+      />
     </div>
-  </div>
+  </figure>
 </li>

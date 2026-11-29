@@ -55,7 +55,8 @@ const readPage = (file: string) => readFileSync(join(DIST, file), "utf8");
 
 /**
  * The approved page shape, in order (spec → Implementation Decisions → Page
- * shape): the guided tour inside the hero, then the pinned feature timeline.
+ * shape): the guided tour inside the hero, then the feature timeline (a grid of
+ * the tour's panels, not a pinned sequence).
  * Every section that is served has to appear exactly once and in this order.
  */
 const APPROVED_SECTION_ORDER = ["hero", "download", "features", "timeline", "oss", "faq"] as const;

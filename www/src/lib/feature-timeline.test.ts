@@ -13,7 +13,7 @@ import {
 } from "./builtSite";
 
 /**
- * The feature showcase and the pinned timeline, judged on the served artifact.
+ * The feature showcase and the feature timeline, judged on the served artifact.
  *
  * Six properties this file owns, none of which a visual pass proves:
  *
@@ -24,9 +24,11 @@ import {
  *    disclosures under the anchor, so they can be read one at a time.
  * 3. **Every timeline step is served.** The panels and captions are in the HTML
  *    before any script, in the data's order.
- * 4. **Pinning is progressive enhancement.** The sticky rules apply only under
- *    `prefers-reduced-motion: no-preference` *and* the class the script adds, so
- *    reduced motion and blocked scripts both leave an ordered stack.
+ * 4. **The timeline is a grid, not a pinned sequence.** Two columns on a wide
+ *    viewport and one on a narrow one, laid out by the served stylesheet; no
+ *    sticky stage, no viewport-height step, and no script attribute that turns
+ *    pinning on. Reduced motion has nothing left to disable, and a blocked
+ *    script changes nothing, because the grid is the only layout.
  * 5. **Nothing hijacks scroll.** No document overflow, no fixed overlay, no
  *    scroll-capturing listener, and the existing anchors keep resolving.
  * 6. **The retired screenshots are gone**, from the assets, the sources, the
@@ -99,50 +101,6 @@ function servedCss(): string {
 }
 
 const css = servedCss();
-
-/** Remove one balanced at-rule block (`@media … { … }`) from a stylesheet. */
-function withoutAtRule(source: string, prelude: RegExp): string {
-  let result = source;
-  for (;;) {
-    const match = prelude.exec(result);
-    if (!match) return result;
-    const open = result.indexOf("{", match.index);
-    if (open === -1) return result;
-    let depth = 0;
-    let end = open;
-    for (; end < result.length; end += 1) {
-      if (result[end] === "{") depth += 1;
-      else if (result[end] === "}") {
-        depth -= 1;
-        if (depth === 0) {
-          end += 1;
-          break;
-        }
-      }
-    }
-    result = result.slice(0, match.index) + result.slice(end);
-  }
-}
-
-const NO_PREFERENCE = /@media[^{]*prefers-reduced-motion:\s*no-preference[^{]*\{/g;
-const reducedMotionAllowed = withoutAtRule(css, NO_PREFERENCE);
-
-/** The body of the first at-rule matching `prelude`, without the at-rule itself. */
-function atRuleBody(source: string, prelude: RegExp): string {
-  const match = prelude.exec(source);
-  if (!match) return "";
-  const open = source.indexOf("{", match.index);
-  if (open === -1) return "";
-  let depth = 0;
-  for (let index = open; index < source.length; index += 1) {
-    if (source[index] === "{") depth += 1;
-    else if (source[index] === "}") {
-      depth -= 1;
-      if (depth === 0) return source.slice(open + 1, index);
-    }
-  }
-  return "";
-}
 
 /** The first-party script the page loads before any interaction. */
 const landingScript = existsSync(join(DIST, "landing.js"))
@@ -244,40 +202,86 @@ describe.skipIf(!built && !required)("every timeline step is in the served HTML,
   });
 });
 
-describe.skipIf(!built && !required)("pinning is progressive enhancement over a readable stack", () => {
-  it("only makes a step sticky while motion is allowed", () => {
-    const noPreferenceBlock = atRuleBody(
-      css,
-      /@media[^{]*prefers-reduced-motion:\s*no-preference[^{]*\{/,
-    );
-    expect(noPreferenceBlock, "the stylesheet has no reduced-motion opt-in block for the timeline").toContain(
-      "data-timeline-pinned",
-    );
-    const sticky = /\.timeline-stage\s*\{[^}]*position:\s*sticky/i.test(noPreferenceBlock);
-    expect(sticky, "the pinned stage is not made sticky inside the motion-safe block").toBe(true);
-    expect(noPreferenceBlock, "pinning is not opt-in, so it would apply without the script").toContain(
-      "[data-timeline-pinned]",
+describe.skipIf(!built && !required)("the timeline is a two-column grid, with nothing to pin", () => {
+  it("lays the steps out in a grid that is one column until `md`", () => {
+    const timeline = section(builtIndexHtml, "timeline");
+    const list = /<ol\b[^>]*\bclass="([^"]*)"/.exec(timeline)?.[1] ?? "";
+    expect(list, "the timeline's steps are not laid out as a grid").toMatch(/(?:^|\s)grid(?:\s|$)/);
+    expect(list, "the grid is not two columns on a wide viewport").toContain("md:grid-cols-2");
+    expect(list, "the grid has no explicit single-column base").toMatch(/(?:^|\s)grid-cols-1(?:\s|$)/);
+    expect(timeline, "the timeline still serves a pinned stage wrapper").not.toContain(
+      "timeline-stage",
     );
 
-    // The base state (reduced motion, or a script that never adds the attribute)
-    // is a plain stack: no sticky position, no viewport-tall step.
+    // The two-column layout is in the served stylesheet, not in a script: a
+    // visitor with scripts blocked gets the same grid as one with them on.
     expect(
-      /\.timeline-stage\s*\{[^}]*position:\s*sticky/i.test(reducedMotionAllowed),
-      "the timeline stage is sticky even when motion is reduced",
-    ).toBe(false);
-    expect(
-      /\.timeline-step\s*\{[^}]*min-height:\s*1[0-9][0-9]vh/i.test(reducedMotionAllowed),
-      "a timeline step reserves pinned scroll distance even when motion is reduced",
-    ).toBe(false);
+      css,
+      "the served stylesheet has no two-column grid rule, so the layout is not real without a script",
+    ).toMatch(/repeat\(\s*2\s*,\s*minmax\(0,\s*1fr\)\s*\)/);
   });
 
-  it("adds the pinning attribute from the script only when reduced motion is not requested", () => {
+  it("puts each step's caption before its own panel, in the served markup", () => {
+    const timeline = decodeEntities(stripComments(section(builtIndexHtml, "timeline")));
+    const chunks = timeline.split(/data-timeline-step="/).slice(1);
+
+    TIMELINE_STEPS.forEach((step, index) => {
+      const chunk = chunks[index] ?? "";
+      const captionAt = chunk.indexOf(step.caption);
+      const panelAt = chunk.indexOf(`aria-label="${step.label} panel"`);
+      expect(captionAt, `step "${step.id}" has no served caption`).toBeGreaterThan(-1);
+      expect(panelAt, `step "${step.id}" has no served panel`).toBeGreaterThan(-1);
+      expect(
+        captionAt,
+        `step "${step.id}" serves its panel before its caption, so the card does not read caption-first`,
+      ).toBeLessThan(panelAt);
+    });
+  });
+
+  it("reserves no viewport height and pins nothing", () => {
+    expect(
+      css,
+      "the served stylesheet still carries the timeline's pinning rules",
+    ).not.toContain("data-timeline-pinned");
+    expect(
+      css,
+      "a timeline rule still reserves viewport height or goes sticky",
+    ).not.toMatch(/\.timeline-(?:step|stage)\b[^{}]*\{[^{}]*(?:min-height:[^;}]*(?:v|s|d|l)h|position:\s*sticky)/i);
+
+    // The same rule, read at the source: a step is a card in a grid, so no
+    // source file may reintroduce a sticky stage or a viewport-height step.
+    const timelineSources = [
+      readFileSync(join(WWW_ROOT, "src/components/sections/TimelineSection.astro"), "utf8"),
+      ...readdirSync(join(WWW_ROOT, "src/components/timeline"))
+        .filter((name) => name.endsWith(".astro"))
+        .map((name) => readFileSync(join(WWW_ROOT, "src/components/timeline", name), "utf8")),
+    ];
+    for (const [index, source] of timelineSources.entries()) {
+      // Comments are stripped first: this is a rule about what a step is laid out
+      // as, and a source comment explaining the pinning that was removed is not
+      // a pinning rule.
+      const code = source
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/<!--[\s\S]*?-->/g, "")
+        .replace(/\/\/[^\n]*/g, "");
+      expect(
+        code,
+        `timeline source ${index} still pins or reserves viewport height for a step`,
+      ).not.toMatch(/\b(?:sticky|vh)\b/);
+    }
+  });
+
+  it("leaves no timeline hook in the script, so a blocked script changes nothing", () => {
     expect(landingScript, "dist/landing.js is missing").not.toBe("");
-    expect(landingScript, "the script does not look for the timeline").toContain("data-timeline");
-    expect(landingScript, "the script does not add the pinning attribute").toContain("data-timeline-pinned");
-    expect(landingScript, "the script does not honour reduced motion").toContain(
-      "prefers-reduced-motion: reduce",
-    );
+    expect(landingScript, "the script still looks for the timeline").not.toContain("data-timeline");
+    expect(
+      landingScript,
+      "the script still subscribes to reduced motion for a timeline that no longer moves",
+    ).not.toMatch(/matchMedia\(\s*["']\(prefers-reduced-motion/);
+    expect(
+      section(builtIndexHtml, "timeline"),
+      "the timeline section still carries the script's pinning hook",
+    ).not.toContain("data-timeline-pinned");
   });
 
   it("does not capture scrolling, overflow or the document itself", () => {

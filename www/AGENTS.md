@@ -14,9 +14,10 @@
 - **The feature timeline reuses the tour's panels, and its steps are data.**
   `src/data/timeline.ts` names Guided Tour stops rather than panels or captions, so
   the served steps cannot drift from the tour. `src/components/timeline/` renders
-  those panels once at build time (no browser JavaScript); pinning is progressive
-  enhancement from `public/landing.js`, and reduced motion or a blocked script
-  leaves the ordered stack. `src/lib/feature-timeline.test.ts` asserts both.
+  those panels once at build time (no browser JavaScript), and the steps are a
+  two-column grid of cards (one column below `md`) with nothing pinned: no sticky
+  stage, no viewport-height step, no script hook, so reduced motion and a blocked
+  script are the same page. `src/lib/feature-timeline.test.ts` asserts the grid.
 - **Shared chrome lives in `src/components/chrome/`** (`SiteNav`, `SiteFooter`),
   rendered by `src/layouts/Layout.astro` on every page. Nav and footer link only
   to routes the site serves.
