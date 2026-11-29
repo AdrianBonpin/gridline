@@ -243,16 +243,30 @@ const REVIEWED_HIDDEN_STATE = [
       "the other is the alternative the button offers",
   },
   {
-    scope: "media",
+    scope: "base",
+    selector: "[inert] [role=grid] [role=row]>:nth-child(n+4)",
+    property: "display",
+    value: "none",
+    reason:
+      "the served replica copies' grid drops whole columns from the end of the row (global.css → " +
+      "'the grid in a copy'). The copies are `inert` — a picture of the tour, not a second set of " +
+      "live controls — and inert subtrees take no pointer input, so a horizontal scroller there " +
+      "would hold columns a visitor could never bring into view; a `hidden` overflow without this " +
+      "rule would instead slice a column at the frame. What is dropped is a grid column in an " +
+      "illustration, from the end, and the live replica above keeps every column and scrolls. " +
+      "This pair is a base-state rule because a copy is as wide as its card, not as wide as the " +
+      "window: at 1440 the card is 546px and the Explorer's grid pane 266px, which a viewport " +
+      "media query cannot see (that was 984px of unreachable grid). Neither rule hides content " +
+      "that a script later reveals — the omitted columns are omitted in every state",
+  },
+  {
+    scope: "base",
     selector: "[inert] [role=grid] [role=row]>:nth-child(n+5)",
     property: "display",
     value: "none",
     reason:
-      "the served replica copies' grid shows the columns that fit a phone (global.css). The " +
-      "copies are `inert` — a picture of the tour, not a second set of live controls — and inert " +
-      "subtrees take no pointer input, so a horizontal scroller there would hold columns a visitor " +
-      "could never bring into view. The live replica above keeps every column and scrolls. What " +
-      "is hidden is a grid column in an illustration; nothing a reader needs is behind it",
+      "the same rule's wider step, inside a `@container` query: a copy whose grid is 28rem or " +
+      "wider shows a third whole column and still drops the rest. Reviewed with the entry above",
   },
   {
     scope: "media",

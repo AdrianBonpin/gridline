@@ -41,8 +41,13 @@ import type { PanelProps } from "../../tour/types";
  * the grid — folder cards and connection cards on `repeat(auto-fill, minmax(260px,
  * 1fr))` — the app's own rule, so it is 4-up across the replica's 1102px Home
  * screen (the app shows 4-up in a 1280px window) and collapses to one column on a
- * phone. Home owns that width: it is the one stop the replica draws no rail
- * beside, exactly as `App.tsx` renders `HomeScreen` as a whole screen.
+ * phone. The replica writes the minimum as `min(260px, 100%)`, the one departure in
+ * that rule: a served copy's content box can be narrower than 260px (234px at a
+ * 390px viewport), and a bare minimum there pushed 2px of a card's border past the
+ * frame. The app's window is never that narrow, so the two forms agree everywhere
+ * the app itself runs. Home also owns that width: it is the one stop the replica
+ * draws no rail beside, exactly as `App.tsx` renders `HomeScreen` as a whole
+ * screen.
  *
  * The cards are the app's cards: a rounded-xl `bg-surface` panel with a 1px
  * `border-border` that brightens to `border-border-hover`, a `w-9 h-9 rounded-lg
@@ -429,7 +434,12 @@ export default function HomePanel({ workspace, onSelectStop }: PanelProps) {
                   reads as a broken row rather than as "there is more". Wrapping
                   costs two lines of height in a panel that already scrolls, and
                   loses nothing. */}
-              <div className="flex flex-wrap items-center gap-2 pb-1 md:flex-nowrap md:overflow-x-auto">
+              {/* The row is marked for the served copies, where the same scroll
+                  is unreachable: `replica-scroller` removes it and
+                  `replica-wraps-row` puts the chips on a second line instead — at
+                  a 546px card the `md:` scroller cut the fifth chip. Both markers
+                  are inert outside a copy (`global.css`). */}
+              <div className="replica-scroller replica-wraps-row flex flex-wrap items-center gap-2 pb-1 md:flex-nowrap md:overflow-x-auto">
                 {demoRecent.map((id) => {
                   const connection = demoConnections.find((candidate) => candidate.id === id);
                   return connection ? (
@@ -500,9 +510,16 @@ export default function HomePanel({ workspace, onSelectStop }: PanelProps) {
                   : "No connections yet. Create one to get started."}
             </div>
           ) : (
+            // `min(260px, 100%)`, not a bare `260px`: a card may not be wider than
+            // the column it sits in. The app's rule is `minmax(260px, 1fr)`, which
+            // holds where the app's own screen is 1280px wide; the replica's Home
+            // is narrow — a served copy's content box is 234px at a 390px
+            // viewport — and a 260px minimum there put 2px of the card's border
+            // past the frame, a horizontal scroll in a region only a pointer can
+            // scroll. Above 260px the two forms are the same number.
             <div
               className="grid gap-3"
-              style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}
+              style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(260px, 100%), 1fr))" }}
             >
               {folders.map((candidate) => {
                 const count = itemCount(candidate.name);

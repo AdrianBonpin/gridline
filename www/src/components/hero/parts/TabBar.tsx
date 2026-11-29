@@ -26,6 +26,15 @@ import type { WorkspaceTab } from "../../tour/types";
  * - the app's tabs are drag-reorderable (`@dnd-kit/sortable`). That is a library
  *   the page's budget has no room for, and reordering is not a claim the replica
  *   makes, so the strip is not draggable.
+ *
+ * **In a served copy the strip wraps, and it is marked to say so.** The bar and
+ * its tab list carry `.replica-wraps-row`: `inert` takes the pointer, so the
+ * strip's `overflow-x` scroll is a scroller nobody can use, and a copy would cut
+ * a tab at the frame's edge. `global.css` gives the marker its meaning — the tab
+ * list takes its own line (its `flex-1` basis would otherwise absorb the shrink
+ * and slice a tab), the action group drops below it, and the bar gives up its
+ * fixed height so the second line is a line and not an overflow. The marker is
+ * inert outside a copy: the live replica keeps one 36px row and its scroller.
  */
 
 interface TabBarProps {
@@ -55,7 +64,7 @@ export default function TabBar({
   onOpenChanges,
 }: TabBarProps) {
   return (
-    <div className="flex h-9 items-stretch border-b border-border">
+    <div className="replica-wraps-row flex h-9 items-stretch border-b border-border">
       {/* Left: open tabs (scrollable) */}
       {/* Below `md` the strip wraps rather than scrolling. Two tabs and the two
           workspace actions do fit a 342px window, but not the 292px one the
@@ -66,7 +75,7 @@ export default function TabBar({
       <div
         role="tablist"
         aria-label="Open tabs"
-        className="flex flex-1 min-w-0 items-stretch overflow-x-auto max-md:flex-wrap"
+        className="replica-scroller replica-wraps-row flex flex-1 min-w-0 items-stretch overflow-x-auto max-md:flex-wrap"
       >
         {tabs.map((tab) => {
           const active = tab.id === activeTabId;

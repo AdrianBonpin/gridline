@@ -232,8 +232,7 @@ html.light {
 }
 
 /*
- * The data grid at a phone width (the Guided Tour's live replica and the served
- * static copies alike).
+ * The data grid at a phone width, in the live replica.
  *
  * Above `md` the grid is the application's: fixed 200px columns in a horizontal
  * scroller, and the row is as wide as its columns. Below `md` the column step
@@ -242,38 +241,14 @@ html.light {
  * the next. The live replica keeps the scroller, and its right edge fades so the
  * third column reads as "more to the right" rather than as a column chopped off
  * at the frame.
+ *
+ * The served copies are the other half of this, and they are not in a media
+ * query: a copy is as wide as its card, not as wide as the window, so it is laid
+ * out to fit at every viewport width. See "the grid in a copy" below.
  */
 @media (width < 48rem) {
   [data-replica-window] [role="grid"] {
     mask-image: linear-gradient(to right, var(--text) calc(100% - 1.5rem), transparent);
-  }
-
-  /*
-   * The served copies get no scroller, because `inert` (which is what a copy is:
-   * an illustration of the tour, not a second set of live controls) drops pointer
-   * input — a horizontal scroller there holds content a visitor can never bring
-   * into view. They show the columns that fit instead: the gutter and the first
-   * three columns share the frame, and the rest are absent rather than
-   * unreachable. That is the one place the two differ, and it is the difference
-   * between a picture and a control.
-   */
-  [inert] [role="grid"] {
-    mask-image: none;
-  }
-
-  [inert] [role="grid"] [role="row"] {
-    min-width: 0;
-  }
-
-  [inert] [role="grid"] [role="row"] > :nth-child(n + 5) {
-    display: none;
-  }
-
-  [inert] [role="grid"] [role="row"] > [role="columnheader"],
-  [inert] [role="grid"] [role="row"] > [role="gridcell"] {
-    width: auto;
-    flex: 1 1 0;
-    min-width: 0;
   }
 }
 
@@ -295,20 +270,30 @@ html.light {
  * scroller and a visitor brings its content into view with a drag, a shift-wheel or
  * the keyboard.
  *
- * Two markers, declared by the panels that need them, and inert outside a copy:
+ * Three markers, declared by the panels that need them, and inert outside a copy:
  *
  * - `.replica-scroller` — "this is the application's horizontal scroller". In a
  *   copy it stops being one, so what would have scrolled has to fit instead.
+ *   **Removing the scroller is the first half of a fix and never the whole of
+ *   one**: a hidden overflow on its own cuts the content it used to reach, so
+ *   every marked scroller has exactly one rule below that lays its content out
+ *   to fit — the grid re-columns, the two chrome rows wrap, and the two blocks
+ *   of text break at the frame.
  * - `.replica-wraps` — "this text may break to fit". A copy breaks a line, or a
  *   token too long for a line, rather than hiding its end. `overflow-wrap:
  *   anywhere` breaks a word only when it cannot fit a line at all, so the flag
  *   tokens the Tools step keeps unbreakable (see `ToolsPanel`'s comment on
  *   `break-words`) still stay whole: the wrap lands between flags, and only a
  *   word longer than the line — the connection URL — is broken inside itself.
+ * - `.replica-wraps-row` — "this row of chrome lays itself out to fit". The tab
+ *   strip and the Home screen's recent-connections strip are rows the app scrolls
+ *   sideways and that a copy wraps onto a second line instead: whole tabs and
+ *   whole chips, never a control sliced at the frame.
  *
- * This is a clip, not a hidden state: `overflow-x: hidden` removes a scroller a
- * copy cannot use, and every rule below that could shorten a line makes it wrap
- * instead. `src/lib/inert-copies.test.ts` holds the served artifact to it.
+ * This is a re-layout, not a hidden state: `overflow-x: hidden` removes a scroller
+ * a copy cannot use, and every rule below that could shorten a line makes it wrap
+ * or re-column instead. `src/lib/inert-copies.test.ts` holds the served artifact
+ * to it, and `www/DESIGN.md` owns the values.
  */
 [inert] .replica-scroller {
   overflow-x: hidden;
@@ -325,6 +310,97 @@ html.light {
 [inert] .replica-wraps :where(span) {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/*
+ * A chrome row that fits instead of scrolling — the tab strip (`parts/TabBar`) and
+ * the recent-connections strip (`panels/HomePanel`).
+ *
+ * The strip's own tabs and chips wrap inside it; the bar gives up its fixed 36px
+ * so the wrapping is a second line rather than an overflow. In the tab bar the
+ * action group drops below the tabs (`flex-basis: auto` on the tab list, which is
+ * `flex-1` in the app and would otherwise absorb the shrink and slice a tab), and
+ * its left divider goes: on a line of its own the border marks nothing.
+ */
+[inert] .replica-wraps-row {
+  flex-wrap: wrap;
+  height: auto;
+}
+
+[inert] .replica-wraps-row > [role="tablist"] {
+  flex-basis: auto;
+  flex-wrap: wrap;
+}
+
+[inert] .replica-wraps-row > [role="tablist"] + * {
+  margin-left: auto;
+  /* The divider marks the boundary between the tabs and the actions. On a line of
+     its own the action group starts in open space, so it marks nothing: the
+     border's *style* is removed rather than its width set to zero, which would be
+     a stroke width outside the Declared Scale. */
+  border-left-style: none;
+}
+
+/*
+ * The grid in a copy: whole columns, as many as the box has room for — never a
+ * column sliced at the frame.
+ *
+ * The grid's scroller is marked (`parts/DataGrid`), so a copy has no horizontal
+ * scroll and its row may not be as wide as the app's 200px columns. Instead the
+ * row lays out inside the box: the gutter, then two whole columns, and a third
+ * once the grid itself is 28rem wide. The columns are the app's first ones, in
+ * the app's order — the omission is whole columns from the end, which is why the
+ * count is a step and not a clip. Below 28rem (= two columns at their narrowest
+ * readable) a third column would be ~90px, a header that cannot say its own name.
+ *
+ * The container query asks the grid, not the card: a panel's grid sits in a pane
+ * that the card's own container query cannot see (the Explorer's workspace is
+ * 266px of a 546px card). `container-type: inline-size` is on the grid itself, so
+ * the row's columns are chosen by the width they actually have.
+ *
+ * The header stacks (name over type) at either count, and ellipsises rather than
+ * being clipped: at 113px the app's single line would show a name and half a type.
+ */
+[inert] [role="grid"] {
+  mask-image: none;
+  container-type: inline-size;
+}
+
+[inert] [role="grid"] [role="row"] {
+  min-width: 0;
+}
+
+[inert] [role="grid"] [role="row"] > [role="columnheader"],
+[inert] [role="grid"] [role="row"] > [role="gridcell"] {
+  width: auto;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* Two whole columns while the grid is narrow (the gutter is the first child). */
+[inert] [role="grid"] [role="row"] > :nth-child(n + 4) {
+  display: none;
+}
+
+@container (width >= 28rem) {
+  [inert] [role="grid"] [role="row"] > :nth-child(n + 4) {
+    display: block;
+  }
+
+  [inert] [role="grid"] [role="row"] > :nth-child(n + 5) {
+    display: none;
+  }
+}
+
+[inert] [role="grid"] [role="columnheader"] button {
+  flex-wrap: wrap;
+}
+
+[inert] [role="grid"] [role="columnheader"] button > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /*

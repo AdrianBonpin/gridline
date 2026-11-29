@@ -415,8 +415,14 @@ function ObjectDetail({ type, item }: { type: ObjectType; item: DemoObjectItem }
         {/* The signature wraps below `md` instead of truncating: a phone window
             is 342px wide, and `get_user_orders(uid int4, …)` cut at the comma
             says nothing about the object it is naming. Above `md` the app's
-            single-line truncation is kept. */}
-        <div className="text-lg font-semibold text-text font-mono min-w-0 truncate max-md:whitespace-normal max-md:overflow-visible">
+            single-line truncation is kept. `w-full` is the one addition, and it
+            is what makes `truncate` a truncation rather than an overflow: with a
+            width of `auto` this box is its own text's min-content width, and a
+            nowrap signature longer than the pane (a served copy's detail pane is
+            280px at a 768px viewport) grew the header 11px past it — a horizontal
+            overflow in a region that only a pointer can scroll. At its own size
+            the two forms draw the same glyphs; narrower, this one ellipsises. */}
+        <div className="text-lg font-semibold text-text font-mono min-w-0 w-full truncate max-md:whitespace-normal max-md:overflow-visible">
           {item.name}
           {item.signature}
         </div>
