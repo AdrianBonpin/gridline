@@ -8,13 +8,31 @@
  * — no eyebrow, no full section band, a detail-scale heading — and it continues
  * the features block instead of opening a second one.
  *
+ * **One window, painted twice.** The maintainer's revision asked for a populated
+ * view rather than three diagrams of bars: what is shown is the demo database's
+ * own `users` table — the app's column headers with their abbreviated types, and
+ * real rows, imported from `hero/demoData.ts` (the data the Guided Tour's replica
+ * draws) rather than retyped, so the picture cannot drift from the demo. The same
+ * markup is rendered twice: once carrying the app's dark palette, once carrying
+ * its light palette. The light copy is laid over the dark one and clipped to the
+ * right of a **slanted** boundary (`global.css`), so the container is one bordered
+ * surface split by one diagonal edge.
+ *
+ * The slant is the third mode. The app opens on **System**, so the boundary
+ * between the two palettes is not a fixed line: it is the thing that moves when
+ * the OS light/dark switch does. Two halves and a moving edge say "dark, light,
+ * follow the system" without a third picture.
+ *
  * **It ships no JavaScript.** The accent picker is ten native radio inputs with a
- * `<label>` each, and `:checked` drives one CSS custom property the three
- * miniature windows paint with (`src/styles/app-preview.css`). Native radios are
- * the whole interaction: arrow keys move the selection, the group is named by its
- * `<legend>`, and every control is reachable with scripts disabled — which is
- * also why they are radios and not buttons, since a button would need a script to
- * do anything.
+ * `<label>` each, and `:checked` drives one CSS custom property both halves paint
+ * with (`src/styles/app-preview.css`). Native radios are the whole interaction:
+ * arrow keys move the selection, the group is named by its `<legend>`, and every
+ * control is reachable with scripts disabled — which is also why they are radios
+ * and not buttons, since a button would need a script to do anything. The accent
+ * appears as *marks* (the tab indicator, the primary key dot, the selected row's
+ * tint) and never as text on an accent fill: the app's own white-on-accent button
+ * fails contrast for several presets, and inventing a dimmer accent to fix that
+ * would be inventing a colour the app does not have.
  *
  * The selected swatch is marked by a hairline ring in the site's own `--text` and
  * a small size change (`global.css`), so the selection is never carried by the
@@ -24,8 +42,13 @@
  * typed from memory, and they live in the exempt `app-preview.css` so the
  * website's own scale is not polluted. Note which preset the app starts on: the
  * default is `#2563EB` (blue). Violet is the ninth preset — the maintainer's own
- * instance is violet because they chose it, not because the product does.
+ * instance is violet because they chose it, not because the product does. The
+ * grid's geometry is the app's too, and it happens to sit on the site's own
+ * scale: `px-3 py-2` cells, `text-xs` mono, hairlines of 1px — the app's grid is
+ * drawn at 12px type on a 12/8px rhythm, so nothing here needs a new value.
  */
+import { abbreviateType, tableByName } from "../hero/demoData";
+
 const presets = [
   "#2563EB",
   "#3B82F6",
@@ -42,11 +65,53 @@ const presets = [
 /** The accent the app's settings store starts on — the first preset. */
 const defaultAccent = presets[0];
 
-const themes = [
-  { id: "dark", label: "Dark" },
-  { id: "light", label: "Light" },
-  { id: "system", label: "System" },
-] as const;
+/** The demo's own `users` table: the table the picture is a picture of. */
+const users = tableByName("users");
+
+/** How many of its rows the picture shows: one page, as the app would paginate it. */
+const SHOWN_ROWS = 6;
+
+/**
+ * The columns the picture shows, and the width each one takes in the picture's
+ * twelve-column grid. The email column is dropped below `md`: four columns of the
+ * demo's own text do not fit a 390 px window, and truncating a table is the
+ * honest way to fit one — the alternative was scrolling a table sideways inside a
+ * picture.
+ */
+const COLUMN_SPANS: Record<string, string> = {
+  id: "col-span-2 md:col-span-2",
+  name: "col-span-5 md:col-span-4",
+  email: "col-span-4 hidden md:block md:col-span-4",
+  role: "col-span-5 md:col-span-2",
+};
+
+const columnNames = ["id", "name", "email", "role"] as const;
+
+const columns = columnNames.map((name, position) => {
+  const index = users.columns.findIndex((column) => column.name === name);
+  const column = users.columns[index];
+  if (!column) throw new Error(`the demo's users table has no "${name}" column`);
+  return {
+    name,
+    /** The app's own abbreviation (`abbreviateType`) rather than one invented here. */
+    type: abbreviateType(column.data_type),
+    isPrimaryKey: column.is_pk === true,
+    span: COLUMN_SPANS[name],
+    /** Every column but the last draws the app's 1px vertical hairline. */
+    hairline: position < columnNames.length - 1,
+    index,
+  };
+});
+
+const rows = users.rows
+  .slice(0, SHOWN_ROWS)
+  .map((row) => columns.map((column) => String(row[column.index])));
+
+/** The row the picture draws as the app draws a selected one: tinted with the accent. */
+const SELECTED_ROW = 2;
+
+/** The two palettes, each one a complete copy of the same view. */
+const layers = ["dark", "light"] as const;
 ---
 
 <section
@@ -56,8 +121,8 @@ const themes = [
 >
   <div class="mx-auto max-w-7xl px-6">
     <div class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 md:p-8">
-      <div class="grid gap-10 md:grid-cols-12 md:items-center">
-        <div class="md:col-span-7">
+      <div class="grid gap-8 md:grid-cols-12 md:items-center">
+        <div class="md:col-span-4">
           <h3 id="themes-heading" class="font-serif text-xl leading-display md:text-3xl">Make it yours.</h3>
           <p class="mt-4 text-sm leading-relaxed text-[var(--text-muted)]">
             Dark, light, or follow the system, plus ten accent presets. Set once under Settings →
@@ -95,44 +160,81 @@ const themes = [
           </p>
         </div>
 
-        <div class="md:col-span-5">
-          <div class="flex flex-wrap items-end gap-4 md:gap-6">
-            {
-              themes.map((theme) => (
-                <figure class="m-0 flex flex-col items-center gap-2">
-                  <div
-                    class={`app-mock app-mock--${theme.id} relative h-14 w-20 overflow-hidden rounded-xl border border-[var(--border)]`}
-                    aria-hidden="true"
-                  >
-                    <div class="app-mock__bar flex h-3 items-center gap-1 px-1">
-                      <span class="app-mock__dot app-mock__dot--accent size-1 rounded-full" />
-                      <span class="app-mock__dot size-1 rounded-full" />
-                      <span class="app-mock__dot size-1 rounded-full" />
+        <div class="md:col-span-8">
+          <figure class="m-0">
+            <div class="app-mock app-mock--split overflow-hidden rounded-xl border border-[var(--border)]">
+              {
+                layers.map((tone) => (
+                  <div class={`app-mock--${tone} app-mock__layer`} aria-hidden="true">
+                    {/* The app's tab strip: the active tab, another one, and the schema. */}
+                    <div class="app-mock__chrome flex items-center gap-3 border-b px-3 pt-2 font-mono text-xs">
+                      <span class="app-mock__text flex flex-col gap-1">
+                        <span class="px-1">users</span>
+                        <span class="app-mock__accent h-1 rounded-full" />
+                      </span>
+                      <span class="app-mock__muted flex flex-col gap-1">
+                        <span class="px-1">orders</span>
+                        <span class="h-1" />
+                      </span>
+                      <span class="app-mock__muted ml-auto pb-2">public</span>
                     </div>
-                    <div class="flex">
-                      <div class="app-mock__rail h-10 w-2.5" />
-                      <div class="min-w-0 flex-1 px-2 pt-2">
-                        <span class="app-mock__pill block h-1 w-8 rounded-full" />
-                        <span class="app-mock__line mt-2 block h-0.5 w-full rounded-full" />
-                        <span class="app-mock__line mt-1 block h-0.5 w-2/3 rounded-full" />
-                        <span class="app-mock__line app-mock__line--muted mt-1 block h-0.5 w-1/2 rounded-full" />
-                      </div>
+
+                    {/* The grid's status line: the page's row count, and what is open. Its band
+                        is the app's raised surface, which carries the full text weight rather
+                        than the muted one — that pairing is the only one that clears AA in
+                        both palettes (see `theme-showcase.test.ts`). */}
+                    <div class="app-mock__bar flex items-center gap-2 border-b px-3 py-2 font-mono text-xs">
+                      <span class="app-mock__text tabular-nums">{`${rows.length} rows`}</span>
+                      <span class="app-mock__text ml-auto">users</span>
                     </div>
-                    {theme.id === "system" && (
-                      <div class="app-mock__os-half absolute inset-y-0 right-0 w-1/2">
-                        <div class="app-mock__os-bar h-3" />
+
+                    {/* The column headers, drawn the way the app's grid draws them. */}
+                    <div class="app-mock__row grid grid-cols-12 border-b font-mono text-xs">
+                      {columns.map((column) => (
+                        <div class={`app-mock__cell ${column.span} ${column.hairline ? "border-r" : ""} truncate px-3 py-2`}>
+                          {column.isPrimaryKey && (
+                            <span class="app-mock__accent mr-1 inline-block size-1 rounded-full align-middle" />
+                          )}
+                          <span class="app-mock__text">{column.name}</span>
+                          <span class="app-mock__muted ml-1 hidden md:inline">{column.type}</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* The demo's rows, one cell per shown column. */}
+                    {rows.map((row, rowIndex) => (
+                      <div
+                        class={`app-mock__row grid grid-cols-12 font-mono text-xs ${
+                          rowIndex === rows.length - 1 ? "" : "border-b"
+                        } ${rowIndex === SELECTED_ROW ? "app-mock__row--selected" : ""}`}
+                      >
+                        {row.map((value, index) => (
+                          <div
+                            class={`app-mock__cell ${columns[index].span} ${
+                              columns[index].hairline ? "border-r" : ""
+                            } truncate px-3 py-2`}
+                          >
+                            <span class="app-mock__text">{value}</span>
+                          </div>
+                        ))}
                       </div>
-                    )}
+                    ))}
                   </div>
-                  <figcaption class="font-mono text-xs text-[var(--text-muted)]">{theme.label}</figcaption>
-                </figure>
-              ))
-            }
-          </div>
-          <p class="mt-4 font-mono text-xs leading-relaxed text-[var(--text-subtle)]">
-            Three modes. The app opens on System, so its preview is half dark and half light: it follows
-            the OS switch.
-          </p>
+                ))
+              }
+            </div>
+
+            <figcaption class="mt-3">
+              <span class="flex items-baseline justify-between font-mono text-xs text-[var(--text-muted)]">
+                <span>Dark</span>
+                <span>Light</span>
+              </span>
+              <span class="mt-1 block font-mono text-xs leading-relaxed text-[var(--text-subtle)]">
+                One window, two palettes. The app opens on System, so the third mode is the boundary
+                itself: it is what moves when the OS light/dark switch does.
+              </span>
+            </figcaption>
+          </figure>
         </div>
       </div>
     </div>

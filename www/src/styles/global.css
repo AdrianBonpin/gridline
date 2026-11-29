@@ -227,10 +227,10 @@ html.light {
  * The themes-and-accents showcase (`sections/ThemeShowcase.astro`).
  *
  * Its *palette* is the application's and lives in `app-preview.css`, which
- * DESIGN.md declares exempt; its interaction states are site chrome, so they are
- * written here, from the site's own tokens. The picker is a radio group whose
- * inputs are `sr-only`: the label is what a visitor sees and what a keyboard
- * focuses through the radios behind it.
+ * DESIGN.md declares exempt; its geometry and interaction states are site chrome,
+ * so they are written here, from the site's own tokens. The picker is a radio
+ * group whose inputs are `sr-only`: the label is what a visitor sees and what a
+ * keyboard focuses through the radios behind it.
  *
  * The selected accent is marked by a hairline ring drawn *outside* the swatch and a
  * small size change rather than by its fill: the ring is the site's own text
@@ -247,6 +247,52 @@ html.light {
 
 .app-palette input:focus-visible + label {
   border-color: var(--text);
+}
+
+/*
+ * The split window: **one** populated app view, painted twice.
+ *
+ * The dark half is in flow and gives the container its height; the light half is
+ * the same markup laid over it and clipped to the right of a slanted boundary. So
+ * the division is one `clip-path` polygon rather than two pictures that have to
+ * agree: identical markup, identical column spans, identical row heights, and one
+ * edge that cannot drift out of alignment. (That is also why the two halves are
+ * duplicates: painting one view in two palettes needs two copies of its text,
+ * since a glyph cannot be two colours at once.)
+ *
+ * The slant is what says "System": the app opens on the mode that follows the OS,
+ * so the boundary between dark and light is the thing that moves, not a fixed
+ * line. It leans 12% of the container's width across its height — enough to read
+ * as a diagonal at card width, and shallow enough that the table's columns are
+ * still where a reader expects them.
+ *
+ * Below `md` the same fraction is a much smaller lean in a ~300px window, and a
+ * 35px offset reads as a slightly wobbly seam rather than a slant. So the narrow
+ * form leans further, and the picture keeps its one diagonal edge on a phone
+ * without dropping to a vertical split. The geometry is here rather than in
+ * `app-preview.css` because an angle is the site's composition, not the app's
+ * palette.
+ */
+.app-mock--split {
+  position: relative;
+}
+
+/*
+ * The light copy, and only the light copy *inside* the split container: it is the
+ * one layer that is laid over another. Scoping it to the container keeps the
+ * selector honest — `.app-mock--light` names a palette anywhere else, and only
+ * here does it also mean "the half on top".
+ */
+.app-mock--split > .app-mock--light {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(58% 0, 100% 0, 100% 100%, 46% 100%);
+}
+
+@media (max-width: 48rem) {
+  .app-mock--split > .app-mock--light {
+    clip-path: polygon(64% 0, 100% 0, 100% 100%, 40% 100%);
+  }
 }
 
 .capability-chevron {

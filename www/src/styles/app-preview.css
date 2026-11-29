@@ -3,19 +3,24 @@
  * the site's.
  *
  * `sections/ThemeShowcase.astro` shows the app is themeable: its ten accent
- * presets and the two theme palettes, applied to three miniature app windows.
- * The values are the application's (`desktop/src/index.css` and
+ * presets and its two theme palettes, painted into **one** app window that is
+ * rendered twice — once in each palette — and split by a slanted boundary. The
+ * values are the application's (`desktop/src/index.css` and
  * `desktop/src/components/ui/AccentPicker.tsx`), so judging them against the
  * website's Declared Scale would be judging the app by the wrong authority —
  * exactly the reason the Demo Replica's token layer is exempt. `www/DESIGN.md`
  * records this file beside it, and `src/lib/theme-showcase.test.ts` keeps the
- * exemption narrow: the file declares the application's palette and paints with
- * it, and writes nothing else — no site token, no layout, no spacing, no radius,
- * no motion, and no selector that escapes `.app-palette` / `.app-mock`.
+ * exemption narrow: the file declares the application's palette and **paints**
+ * with it — backgrounds, text and hairline colours — and writes nothing else. No
+ * site token, no layout, no spacing, no radius, no motion, no geometry (the slant
+ * is site chrome and lives in `global.css`), and no selector that escapes
+ * `.app-palette` / `.app-mock`.
  *
- * Layout, spacing, radii and the picker's interaction states live in the
- * component and in `global.css`, where `www/DESIGN.md` governs them and the site's
- * own tokens do the work.
+ * Layout, spacing, radii, the slant and the picker's interaction states live in
+ * the component and in `global.css`, where `www/DESIGN.md` governs them and the
+ * site's own tokens do the work. The window's grid geometry comes from the app
+ * and happens to sit on the site's scale already (`px-3 py-2` cells, `text-xs`
+ * mono, 1px hairlines), so nothing here has to hold a spacing step.
  */
 
 .app-palette {
@@ -37,8 +42,16 @@
   --accent-9: #8B5CF6;
   --accent-10: #64748B;
 
-  /* The accent the miniature windows paint with, before a visitor picks one. */
+  /* The accent the picture paints with, before a visitor picks one. */
   --app-accent: var(--accent-1);
+
+  /*
+   * The accent as a surface rather than as a mark: the app tints a selected grid
+   * row with `bg-accent/10`, and the picture draws one selected row the same way.
+   * It is derived here so a picked preset reaches it, and it is a tint of the
+   * canvas rather than a fill behind text, so no glyph sits on the accent itself.
+   */
+  --app-accent-tint: color-mix(in srgb, var(--app-accent) 12%, transparent);
 
   /* The app's dark palette, from `@theme` in `desktop/src/index.css`. */
   --app-canvas-dark: #0A0A0B;
@@ -60,9 +73,11 @@
 }
 
 /*
- * The picker itself: a checked radio drives the accent the windows paint with.
+ * The picker itself: a checked radio drives the accent both halves paint with.
  * Native radios and `:has()` are the whole mechanism — there is no script, so the
- * showcase is fully usable with JavaScript disabled.
+ * showcase is fully usable with JavaScript disabled. The property is set on the
+ * scope, not on a layer, so the clipped light copy inherits exactly the same
+ * accent as the dark one behind it.
  */
 .app-palette:has(#showcase-accent-1:checked) {
   --app-accent: var(--accent-1);
@@ -128,16 +143,17 @@
 }
 
 /*
- * The miniature app windows. Each one carries a palette (`--app-canvas`,
- * `--app-surface`, `--app-raised`, `--app-text`, `--app-muted`) and paints its
- * parts with it, the same way the app's own ThemePicker previews do — so the
- * picture is the application's palette rather than an illustration of it.
+ * The window's two halves. Each layer carries a palette — `--app-canvas`,
+ * `--app-surface`, `--app-raised`, `--app-border`, `--app-text`, `--app-muted` —
+ * and every part below paints with it, the same way the app's own ThemePicker
+ * previews do. The accent is deliberately **not** redefined per layer: it is
+ * inherited from `.app-palette`, so picking a swatch repaints both halves.
  */
-.app-mock--dark,
-.app-mock--system {
+.app-mock--dark {
   --app-canvas: var(--app-canvas-dark);
   --app-surface: var(--app-surface-dark);
   --app-raised: var(--app-surface-raised-dark);
+  --app-border: var(--app-border-dark);
   --app-text: var(--app-text-dark);
   --app-muted: var(--app-text-muted-dark);
 }
@@ -146,51 +162,53 @@
   --app-canvas: var(--app-canvas-light);
   --app-surface: var(--app-surface-light);
   --app-raised: var(--app-surface-raised-light);
+  --app-border: var(--app-border-light);
   --app-text: var(--app-text-light);
   --app-muted: var(--app-text-muted-light);
 }
 
-.app-mock {
+/* The canvas every layer paints before its rows do. */
+.app-mock__layer {
   background-color: var(--app-canvas);
 }
 
-.app-mock__bar {
+/* The tab strip sits on the app's surface; the grid's status line on the raised one. */
+.app-mock__chrome {
   background-color: var(--app-surface);
 }
 
-.app-mock__rail {
+.app-mock__bar {
   background-color: var(--app-raised);
 }
 
-.app-mock__dot {
-  background-color: var(--app-muted);
-}
-
-.app-mock__dot--accent {
-  background-color: var(--app-accent);
-}
-
-.app-mock__pill {
-  background-color: var(--app-accent);
-}
-
-.app-mock__line {
-  background-color: var(--app-text);
-}
-
-.app-mock__line--muted {
-  background-color: var(--app-muted);
-}
-
 /*
- * "System" is drawn the way the app's own picker draws it: the dark palette with
- * a light right half, because the mode follows the OS light/dark switch rather
- * than naming one of them.
+ * Hairlines. The app's grid draws them as borders on its cells and rows; the
+ * width and the style come from the markup's `border-r` / `border-b`, and only
+ * their colour is the palette's.
  */
-.app-mock__os-half {
-  background-color: var(--app-canvas-light);
+.app-mock__cell {
+  border-color: var(--app-border);
 }
 
-.app-mock__os-bar {
-  background-color: var(--app-surface-light);
+.app-mock__row {
+  border-color: var(--app-border);
+}
+
+/* The one selected row, tinted with the accent the way the app tints one. */
+.app-mock__row--selected {
+  background-color: var(--app-accent-tint);
+}
+
+/* The accent as a mark: the active tab's indicator and the primary key's dot. */
+.app-mock__accent {
+  background-color: var(--app-accent);
+}
+
+/* Text, in the app's two weights. */
+.app-mock__text {
+  color: var(--app-text);
+}
+
+.app-mock__muted {
+  color: var(--app-muted);
 }
