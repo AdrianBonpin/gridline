@@ -195,32 +195,6 @@ html.light {
   }
 }
 
-/*
- * The pinned feature timeline (ticket 14).
- *
- * The base state is the ordered stack the page serves: each step is a list item,
- * the stage is a normal block, and nothing is hidden. Pinning is opt-in twice —
- * `landing.js` adds `data-timeline-pinned` only when reduced motion is not
- * requested, and these rules are inside the matching motion-safe media query —
- * so a blocked script or `prefers-reduced-motion: reduce` is the stack, not a
- * broken carousel. Each step is sticky inside its own list item, which gives the
- * pinned beat and then releases as the next step arrives: the document's scroll
- * is never captured, and keyboard scrolling continues past the section.
- */
-@media (prefers-reduced-motion: no-preference) {
-  [data-timeline-pinned] .timeline-step {
-    min-height: 150vh;
-  }
-
-  [data-timeline-pinned] .timeline-stage {
-    position: sticky;
-    top: 5rem;
-    min-height: calc(100vh - 5rem);
-    justify-content: center;
-    background-color: var(--bg);
-  }
-}
-
 .capability-chevron {
   transition: transform 0.3s;
 }

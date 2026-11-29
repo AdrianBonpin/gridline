@@ -395,10 +395,11 @@ Motion is CSS. The site animates opacity, transform, colour and shadow only — 
 height that forces a reflow of the page, never anything that gates visibility (see the overview).
 
 Durations come from this set: `stagger` for the beat between the items of one entrance, `quick` for a
-hover, `base` for a state change, `reveal`–`scene` for an entrance, `cinematic` for a scroll-driven
-sequence. Nothing loops except the decorative Background Field, which stops when it is off-screen.
-Under `prefers-reduced-motion` every duration here collapses to `instant`; the reduced-motion path is
-the base state, not a special case.
+hover, `base` for a state change, `reveal`–`scene` for an entrance, `cinematic` for the Background
+Field's drift step. Nothing loops except that field, which stops when it is off-screen; no part of the
+page is a scroll-driven sequence, because the one that existed (the pinned feature timeline) is a grid
+now. Under `prefers-reduced-motion` every duration here collapses to `instant`; the reduced-motion path
+is the base state, not a special case.
 
 ```json design-scale
 {
@@ -457,6 +458,10 @@ colour and its own spacing steps — and nothing that is not declared.
   Used for the alternative — GitHub, Ko-fi, "Changelog".
 - **Surface** (`.glass-card`, `.feature-card`): `--surface`, hairline, radius `xl`, padding step 6
   (step 5 for the denser feature card). Hover raises the surface, it does not scale the box.
+- **Timeline step** (`.timeline-step`): a Surface holding one panel of the feature timeline — radius
+  `xl`, padding step 6, the replica inset on `--canvas` at the same radius. The steps are an ordered
+  list laid out as a grid: two columns from `md` up, one below it, `gap` step 8. No step is pinned,
+  sticky, or taller than its content, so the walk is read at a glance rather than scrolled through.
 - **Build Offer** (`.build-offer`): a Surface that may also be the emphasised one. The served markup
   never emphasises anything — every offer weighs the same — and the script adds `data-emphasised` to the
   one offer a visitor's Detected Build names: `--primary` hairline, `--surface-elevated` fill, the
@@ -494,7 +499,8 @@ of interface anti-patterns this overhaul follows, applied to this site.
 - **No identical card grids.** A row of six equal cards forces a reader to read all six to find the one
   they want, and it flattens hierarchy: emphasis is a decision, and a grid of equals refuses to make it.
   Offer one thing with its alternatives beside it. *(The "why" section still shows this; the download
-  section no longer does.)*
+  section no longer does. The feature timeline is the one grid of equal cards, and it is not a set of
+  claims: its steps are numbered and read in order, which is what the grid is for.)*
 - **No tiny numbered section labels where the numbering carries no order.** `01 / 02 / 03` above three
   parallel claims implies a sequence that does not exist. *(Still present on the current page.)*
 - **No glass everywhere.** A translucent blurred surface behind every block destroys contrast and makes

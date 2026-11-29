@@ -80,11 +80,11 @@ const budgetFor = (id: PanelId): number =>
  * and a payload that fits by 300 bytes only fits until the next commit. A change
  * that eats this reserve has to say so here.
  *
- * Re-baselined from 4 KB to 2,500 B with the visualizer's amendment. The pinned
+ * Re-baselined from 4 KB to 2,500 B with the visualizer's amendment. The feature
  * timeline (ticket 14) has since landed: its panels are server-rendered static
- * markup, and its only JavaScript is the small pinning block in `landing.js`.
- * The measured reserve was ~3.5 KB under the worse engine (88,658 B Bun on the
- * page's initial graph), so 2,500 B is the part that stayed committed.
+ * markup and it now lays them out as a grid with no pinning, so it costs the
+ * browser no JavaScript at all (the pinning block that used to live in
+ * `landing.js` is gone, and its removal is measured below).
  *
  * **Re-baselined to 64 B when the Demo Replica was rebuilt from the application's
  * own components — the reserve, spent deliberately and on the record.** The 2,500 B
@@ -116,14 +116,19 @@ const budgetFor = (id: PanelId): number =>
  *   has to survive gzip variance — between the two engines here, and between the
  *   Node on a laptop and the Node in CI — while staying nonzero so a page that
  *   reaches the ceiling still fails. It is a margin, not a claim about the slack.
- * - **This is a temporary thin reserve, and it is funded.** Two items already queued
- *   restore it: the feature timeline becoming a 2-column grid removes the pinning
- *   block from `landing.js`, and the themes/accents showcase is CSS-only for exactly
- *   this reason. Until they land, a change that needs room has two honest moves —
- *   shed weight from the eager graph (the replica's Home and `demoData` are the only
- *   things in it this project owns), or take a decision to raise the spec's budget in
- *   the open. It is not to lower this floor again without saying so, and it is not to
- *   buy bytes back by dropping the app fidelity the replica exists to show.
+ * - **This is a temporary thin reserve, and it is funded.** One of the two queued
+ *   items has landed: the feature timeline is a 2-column grid now, so the pinning
+ *   block left `landing.js` and the initial graph fell from 90,701 B to **90,467 B**
+ *   under Node and from 91,518 B to **91,288 B** under Bun — **234 B / 230 B freed**,
+ *   i.e. 1,693 B and 872 B free against the 92,160 B ceiling. The themes/accents
+ *   showcase is still queued and is CSS-only for the same reason. The floor below
+ *   stays at 64 B: that is the number the tour chrome's own item has to fit under,
+ *   and it is not raised here to claim slack that has already been promised away.
+ *   Until that lands, a change that needs room has two honest moves — shed weight
+ *   from the eager graph (the replica's Home and `demoData` are the only things in
+ *   it this project owns), or take a decision to raise the spec's budget in the
+ *   open. It is not to lower this floor without saying so, and it is not to buy
+ *   bytes back by dropping the app fidelity the replica exists to show.
  */
 const REQUIRED_HEADROOM_BYTES = 64;
 
@@ -369,7 +374,7 @@ describe.skipIf(!built && !required)("the payload is measured under both gzip en
       FIRST_PARTY_BUDGET_BYTES - worst.total,
       `the page has ${FIRST_PARTY_BUDGET_BYTES - worst.total} B of headroom under ${worst.engine} ` +
         `(${describeLine(worst, urls)}); this budget keeps ${REQUIRED_HEADROOM_BYTES} B free for the ` +
-        "pinned timeline still landing on top of it, so a change that needs more has to say so here",
+        "tour chrome still landing on top of it, so a change that needs more has to say so here",
     ).toBeGreaterThanOrEqual(REQUIRED_HEADROOM_BYTES);
   });
 

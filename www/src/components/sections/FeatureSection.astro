@@ -33,7 +33,7 @@ const beats = [
   {
     id: "edit",
     title: "Edit a cell",
-    body: "Double-click a cell the application would let you write. A primary key or a view refuses the edit, and prints the reason rather than silently accepting it.",
+    body: "Double-click a cell the application would let you write. A primary key, a generated column, or a view never opens an editor at all, so a write only ever starts where it can finish.",
   },
   {
     id: "stage",
@@ -46,10 +46,10 @@ const capabilities = [
   {
     id: "sync",
     title: "DB-to-DB sync",
-    summary: "pg_dump piped straight into pg_restore, live connection to live connection.",
+    summary: "A live connection to a live connection, piped straight through.",
     points: [
       "No dump file to find, move, or clean up between the two databases.",
-      "The target restore runs as one transaction, so a failed sync rolls back instead of leaving half a schema.",
+      "On PostgreSQL the target restore runs as one transaction, so a failed sync rolls back instead of leaving half a schema.",
     ],
   },
   {
@@ -66,7 +66,7 @@ const capabilities = [
     title: "PostgreSQL, MySQL, SQLite, and Redis",
     summary: "The databases a project actually has, in one window.",
     points: [
-      "A full viewer and query editor for PostgreSQL, MySQL and SQLite, including inline cell editing.",
+      "A full viewer and query editor for PostgreSQL, MySQL and SQLite, with inline cell editing on PostgreSQL and SQLite.",
       "Redis connections are tested and saved; browsing it is the one viewer that is not there yet, and the app says so.",
     ],
   },
@@ -75,7 +75,7 @@ const capabilities = [
     title: "SSH tunnels, TLS, and the OS keychain",
     summary: "The way into a production database without pasting a password into a file.",
     points: [
-      "SSH tunnels with password or key auth, and every TLS verification mode PostgreSQL offers.",
+      "SSH tunnels with password or key auth, and all four PostgreSQL TLS modes, up to full certificate verification.",
       "Passwords live in the macOS Keychain, Secret Service, or Credential Manager, never in the app's local database.",
     ],
   },
