@@ -113,6 +113,16 @@
   --primary: #3b82f6;
   --primary-hover: #60a5fa;
   --on-primary: #ffffff;
+  /* The primary **action's** fill and its hover: the one control the page paints as
+     a filled pill (`--on-primary` on `--primary-fill`). White on `--primary`
+     (`#3b82f6`) measured **3.68:1** — under AA, at the 16px/500 the label is set in,
+     and darkening `--primary` itself would have repainted every link, nav underline
+     and focus ring to fix a label. So the fill has a token of its own, and it is
+     blue-600: white on it reads **5.17:1**, and **6.70:1** on the hover step
+     (blue-700). The fill is the site's one pure `--primary` fill, so this is the
+     only place the pair is declared; `src/lib/textContrast.test.ts` measures it. */
+  --primary-fill: #2563eb;
+  --primary-fill-hover: #1d4ed8;
   /* The accent as **text**, which is what the site actually paints with it: the
      12px section eyebrows, the promoted download card's "For this machine"
      label, the `Apple Silicon / Intel / .deb / .rpm / AppImage` switches and the
@@ -171,6 +181,11 @@ html.light {
   --primary: #2563eb;
   --primary-hover: #1d4ed8;
   --on-primary: #ffffff;
+  /* Unchanged from `--primary` / `--primary-hover` above: the light theme's blue
+     already carries a white label at 5.17:1, so the fill's values are the same
+     two and the declaration exists so both themes declare the same properties. */
+  --primary-fill: #2563eb;
+  --primary-fill-hover: #1d4ed8;
   /* The light theme is the theme the accent failed in, and only the *text* was
      wrong. #d97706 (amber-600) measured 3.05:1 on this canvas and 2.67:1 on the
      promoted download card's surface — the card that carries the 12px "For this

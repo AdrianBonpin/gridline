@@ -155,7 +155,7 @@ function FilterRow({
         onChange={onToggle}
         className="w-4 h-4 rounded border-border accent-accent cursor-pointer"
       />
-      <span className={checked ? "text-accent" : "text-text"}>{label}</span>
+      <span className={checked ? "text-accent-muted" : "text-text"}>{label}</span>
     </label>
   );
 }
@@ -240,7 +240,7 @@ export default function HomePanel({ workspace, onSelectStop }: PanelProps) {
   const pill = (active: boolean) =>
     `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium border transition-all cursor-pointer ${
       active
-        ? "bg-accent/10 border-accent text-accent"
+        ? "bg-accent/10 border-accent text-accent-muted"
         : "bg-transparent border-border text-text-muted hover:text-text hover:border-border-hover"
     }`;
 

@@ -8,7 +8,8 @@
  * values `www/src/styles/global.css` actually declares, so a token cannot drift
  * out of the check's reach by being restated here.
  *
- * Two rules are asserted by `textContrast.test.ts`, and they are related:
+ * Two rules are asserted by `textContrast.test.ts` for the site's own text, and
+ * they are related:
  *
  * 1. **WCAG AA for normal text: 4.5:1.** Every text token must clear it on every
  *    surface the site paints text on, in **both** themes. The light theme is the
@@ -35,6 +36,23 @@
  *    rather than assumed. The accent is measured but **not ranked**: it is a hue
  *    beside the weights, not a fourth weight, so the gap rule skips it (see
  *    `TextTier.ranked`).
+ *
+ * Two more families are judged by the same arithmetic and are *not* the site's own
+ * page text, which is why each is a table of its own rather than another row here:
+ *
+ * - **A filled control's label** ({@link CONTROL_LABELS}). The primary button is
+ *   white on a blue fill, and neither a text token nor a page surface describes it
+ *   — the page's text tokens are never painted on the button, and white is never
+ *   painted on the page. Measuring that as a cross product would report nonsense
+ *   (light body copy on the blue fill, the white label on the light canvas) and
+ *   bury the one real finding, so a control is the **pair** it is: one ink, one
+ *   opaque fill. It shipped white on `#3b82f6`, which is 3.68:1 — under AA at the
+ *   16px/500 the label is set in.
+ * - **The Demo Replica's text** ({@link REPLICA_TEXT_TIERS} on
+ *   {@link REPLICA_TEXT_SURFACES}). The replica is the application's palette, so it
+ *   paints on the app's surfaces; its text is still text a visitor reads, and it
+ *   failed where the light theme passed (accent labels at 3.83:1 on the app's
+ *   canvas, line numbers at 2.92:1).
  *
  * Colours are composited the way a browser composites them: a translucent token is
  * painted over the surface beneath it, so the ratio is computed for the pixels a
@@ -145,18 +163,27 @@ export const TEXT_TIERS: readonly TextTier[] = [
  * A new surface that carries text belongs in this list — the check reads it, the
  * test asserts every entry is measured.
  *
- * **The replica is deliberately not in that list, and this is a declared exemption
- * rather than an oversight.** `www/src/styles/replica.css` is the *application's*
- * token layer (`DESIGN.md` → Exemptions), so a replica panel paints on the app's
- * surfaces — `#0A0A0B`, `#18181B`, `#27272A` in dark, `#FAFAFA`, `#FFFFFF`,
- * `#F4F4F5` in light — not on the four above. The one place the replica reads a
- * site token is `hero/panels/PanelSlot.tsx`'s "Loading <panel>…" placeholder, so
- * that text benefits from this value while nothing here measures it: a
- * replica-only surface added later could regress unnoticed, and a surface that
- * must be gated belongs in `TEXT_SURFACES` instead. For the record, at the values
- * this fix sets, the token measures 4.99 / 4.93 / 4.59:1 on the app's dark
- * surfaces and 5.07 / 5.13 / 5.00:1 on its light ones — above AA there too, by
- * measurement, not by rule.
+ * **The replica is a second surface family, measured by a second table.**
+ * `www/src/styles/replica.css` is the *application's* token layer
+ * (`DESIGN.md` → Exemptions), so a replica panel paints on the app's surfaces —
+ * `#0A0A0B`, `#18181B`, `#27272A` in dark, `#FAFAFA`, `#FFFFFF`, `#F4F4F5` in
+ * light — not on the four above. Its text is still text a visitor reads inside the
+ * tour, so it is held to the same 4.5:1 rule by {@link REPLICA_TEXT_TIERS} and
+ * {@link REPLICA_TEXT_SURFACES}, which this module's walk accepts as an argument
+ * rather than a second implementation of the arithmetic. The one place the replica
+ * *also* reads a site token is `hero/panels/PanelSlot.tsx`'s "Loading <panel>…"
+ * placeholder, which the site's own table covers with `--text-subtle`.
+ *
+ * The app's neutral weights (`--color-text`, `--color-text-muted`) are **not** in
+ * the replica's table, and the reason is the app's own palette rather than an
+ * oversight: muted on the app's raised surface measures 4.40:1 in its light
+ * palette (`#71717A` on `#F4F4F5`), which `theme-showcase.test.ts` records as an
+ * inherited defect of the app's colours and deliberately does not "fix" by
+ * inventing a value the app does not ship. Gating a pair that cannot pass without
+ * diverging further from the application would make this check the thing that
+ * repaints the replica, so only the tokens a *fix* can honestly own are gated:
+ * the accent as text, and the editor's line numbers — both of which failed in the
+ * dark theme and both of which now pass, by measurement, in both themes.
  */
 export const TEXT_SURFACES: readonly TextSurface[] = [
   { role: "the canvas", chain: ["--canvas"] },
@@ -273,6 +300,86 @@ export interface ContrastReading {
   ratio: number;
 }
 
+/**
+ * A filled control: one ink token, painted on one opaque fill token.
+ *
+ * A button is not a surface plus a weight — the page's text tokens are never
+ * painted on it and its label is never painted on the page — so it is declared as
+ * the pair it is rather than as a row of a cross product that would measure
+ * combinations nobody sees.
+ */
+export interface ControlLabel {
+  /** The custom property that paints the label. */
+  label: string;
+  /** The custom property that fills the control behind it; must be opaque. */
+  fill: string;
+  /** How a failure message names the control. */
+  role: string;
+}
+
+/**
+ * Every filled control that paints a label, and the fill it sits on.
+ *
+ * The primary action is the page's one filled control (`Layout.astro`'s
+ * `.primary-btn` and `BuildOfferSection.astro`'s `.build-offer-file`, both
+ * `background: var(--primary-fill); color: var(--on-primary)`), and the label is
+ * white at 16px/500 — normal text, not the large-text allowance. On the fill this
+ * site used to paint (`--primary`, `#3b82f6`) it measured 3.68:1, which is why the
+ * fill has a token of its own: `--primary` still paints links, the nav underline
+ * and focus rings, and darkening *it* would have repainted all of those to fix a
+ * label. The hover fill is measured too — a control is not readable only until the
+ * pointer arrives.
+ */
+export const CONTROL_LABELS: readonly ControlLabel[] = [
+  { label: "--on-primary", fill: "--primary-fill", role: "the primary action's fill" },
+  { label: "--on-primary", fill: "--primary-fill-hover", role: "the primary action's hover fill" },
+];
+
+/**
+ * The application's text weights, as `www/src/styles/replica.css` declares them.
+ *
+ * These are not the site's tokens and not judged against the site's surfaces: the
+ * replica is a port of the desktop app, so it paints on the app's own
+ * canvas/surface/surface-raised. What it shares with the site is the rule —
+ * 4.5:1 for normal text, in both themes — because the replica's text is text a
+ * visitor reads, not a picture of text.
+ *
+ * `--color-text` is the app's body copy. `--color-accent-muted` is the app's
+ * **accent as text** — the token `desktop/src/index.css` derives as
+ * `color-mix(in srgb, var(--color-accent) 70%, white)` and the app itself writes
+ * for 12px accent notes (`connections/GeneralTab.tsx`, `ProviderSetupGuide.tsx`,
+ * `ui/Toast.tsx`). The replica used to paint its accent labels with
+ * `--color-accent`, the app's *fill* (`#2563EB`, 3.83:1 on the canvas and 3.43:1
+ * on the app's surface) — the exact mistake the site made with `--accent` before
+ * it was split — so the labels moved to the token the app uses for text and the
+ * fill did not move at all.
+ *
+ * `--color-editor-line-number` is the SQL editor's gutter: a 13px digit a reader
+ * reads, not a rule. The app's Monaco theme names `#5b5b5e` for it, which is
+ * 2.92:1 on the app's canvas — too dim to read — so the replica keeps that value in
+ * the light theme (6.48:1 there) and raises it in dark.
+ */
+export const REPLICA_TEXT_TIERS: readonly TextTier[] = [
+  { property: "--color-text", role: "the app's body copy" },
+  { property: "--color-accent-muted", role: "the app's accent-coloured text", ranked: false },
+  { property: "--color-editor-line-number", role: "the editor's line numbers", ranked: false },
+];
+
+/**
+ * The app's surfaces, as `replica.css` declares them: the canvas, the surface and
+ * the raised surface, in both themes. They are opaque by declaration, unlike the
+ * site's translucent veils.
+ *
+ * The app's muted weight is not measured here; see {@link REPLICA_TEXT_TIERS} for
+ * the measured reason (its light value is 4.40:1 on the raised surface, which is
+ * the app's palette rather than something a replica value can fix honestly).
+ */
+export const REPLICA_TEXT_SURFACES: readonly TextSurface[] = [
+  { role: "the app's canvas", chain: ["--color-canvas"] },
+  { role: "the app's surface", chain: ["--color-surface"] },
+  { role: "the app's raised surface", chain: ["--color-surface-raised"] },
+];
+
 /** A reading plus whether its colour is ranked, which only the walk uses. */
 type RankedReading = ContrastReading & Pick<TextTier, "ranked">;
 
@@ -309,10 +416,22 @@ function resolveSurface(
  */
 export function checkTextContrast(
   tokens: ThemeTokens,
-  options: { minimum?: number; minimumGap?: number } = {},
+  options: {
+    minimum?: number;
+    minimumGap?: number;
+    /** Which weights to measure; the site's by default. */
+    tiers?: readonly TextTier[];
+    /** Which surfaces to measure them on; the site's by default. */
+    surfaces?: readonly TextSurface[];
+    /** Which filled controls to measure; the site's by default. */
+    controls?: readonly ControlLabel[];
+  } = {},
 ): ContrastReport {
   const minimum = options.minimum ?? AA_NORMAL_TEXT;
   const minimumGap = options.minimumGap ?? MINIMUM_TIER_GAP;
+  const tiers = options.tiers ?? TEXT_TIERS;
+  const surfaces = options.surfaces ?? TEXT_SURFACES;
+  const controls = options.controls ?? CONTROL_LABELS;
   const readings: ContrastReading[] = [];
   const problems: string[] = [];
 
@@ -321,7 +440,7 @@ export function checkTextContrast(
     // inheritance from `:root`, and the check measures what the browser would.
     const declared = theme === "dark" ? tokens.root : { ...tokens.root, ...tokens.light };
 
-    for (const surface of TEXT_SURFACES) {
+    for (const surface of surfaces) {
       const resolved = resolveSurface(declared, surface.chain);
       if ("problem" in resolved) {
         problems.push(`${theme}: ${surface.role} cannot be measured — ${resolved.problem}`);
@@ -330,7 +449,7 @@ export function checkTextContrast(
       const background = resolved.colour;
       const onThisSurface: RankedReading[] = [];
 
-      for (const tier of TEXT_TIERS) {
+      for (const tier of tiers) {
         const value = declared[tier.property];
         if (value === undefined) {
           problems.push(`${theme}: the stylesheet does not declare ${tier.property}, so ${tier.role} is unchecked`);
@@ -376,6 +495,43 @@ export function checkTextContrast(
               `(${stronger.ratio.toFixed(2)}:1) on ${surface.role} — the gap is ${gap.toFixed(2)}, so the two weights read as one`,
           );
         }
+      }
+    }
+
+    // A filled control is a pair, not a surface plus a weight: one ink on one fill.
+    for (const control of controls) {
+      const resolved = resolveSurface(declared, [control.fill]);
+      if ("problem" in resolved) {
+        problems.push(`${theme}: ${control.role} cannot be measured — ${resolved.problem}`);
+        continue;
+      }
+      const background = resolved.colour;
+      const value = declared[control.label];
+      if (value === undefined) {
+        problems.push(`${theme}: the stylesheet does not declare ${control.label}, so ${control.role} is unchecked`);
+        continue;
+      }
+      const colour = parseColour(value);
+      if (!colour) {
+        problems.push(`${theme}: ${control.label} is "${value}", which this check cannot read as a colour`);
+        continue;
+      }
+      const painted = composite(colour, background);
+      const ratio = contrastRatio(painted, background);
+      readings.push({
+        theme,
+        tier: control.label,
+        surface: control.role,
+        value,
+        rendered: formatColour(painted),
+        background: formatColour(background),
+        ratio,
+      });
+      if (ratio < minimum) {
+        problems.push(
+          `${theme}: ${control.label} (the label on ${control.role}) is ${value} — ${formatColour(painted)} on ` +
+            `${formatColour(background)} measures ${ratio.toFixed(2)}:1, below the ${minimum}:1 WCAG AA asks for normal text`,
+        );
       }
     }
   }

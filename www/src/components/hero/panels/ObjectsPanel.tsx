@@ -37,14 +37,15 @@ import {
  *   its leading `Search` glyph and trailing `X`, and the list rows
  *   (`group flex items-center gap-1 px-3 py-1`) with the type's icon, a
  *   `text-sm truncate` name, and the `ChevronRight` that rotates 90° on the
- *   selected row — `bg-accent/10 text-accent`;
+ *   selected row — `bg-accent/10 text-accent-muted`;
  * - the detail pane's header (`px-4 py-2 … border-b border-border`, an
  *   `text-lg font-semibold font-mono` name, and the `text-xs text-text-muted
  *   capitalize` type · schema line), and every section of `ObjectDetail.tsx`: the
  *   `text-[11px] font-semibold uppercase tracking-wider` section bands, the paired
  *   `flex-2` field cells with their `border-r` and `w-24`/`w-28` labels
- *   (`text-xs text-text-muted`) against `text-sm` values (`text-accent font-mono`
- *   where the app accents them), the function's numbered argument rows with their
+ *   (`text-xs text-text-muted`) against `text-sm` values
+ *   (`text-accent-muted font-mono` where the app accents them — the accent **as
+ *   text**, `--color-accent-muted`, not the fill), the function's numbered argument rows with their
  *   `#1` gutter and `text-border` colon, the enum's numbered value rows, the
  *   extension's comment block, and the `Source`/`Definition` block — the app's
  *   own SQL highlighter, line numbers included.
@@ -350,7 +351,7 @@ function Field({
     <div className={`px-4 py-2 flex items-center sm:@xs:flex-2 min-w-0 ${divided ? "sm:@xs:border-r border-border" : ""}`}>
       <span className={`text-xs text-text-muted ${labelWidth} shrink-0`}>{label}</span>
       <span
-        className={`text-sm ${accent ? "text-accent" : "text-text"} ${mono ? "font-mono" : ""} min-w-0`}
+        className={`text-sm ${accent ? "text-accent-muted" : "text-text"} ${mono ? "font-mono" : ""} min-w-0`}
       >
         {value}
       </span>
@@ -451,7 +452,7 @@ function ObjectDetail({ type, item }: { type: ObjectType; item: DemoObjectItem }
                 <div className="w-24 shrink-0">
                   <span className="text-xs text-text-muted">#{index + 1}</span>
                 </div>
-                <span className="text-sm text-accent font-mono">{argument.name}</span>
+                <span className="text-sm text-accent-muted font-mono">{argument.name}</span>
                 <span className="mx-2 text-border">:</span>
                 <span className="text-sm text-text-muted font-mono">{argument.type}</span>
               </div>
@@ -468,7 +469,7 @@ function ObjectDetail({ type, item }: { type: ObjectType; item: DemoObjectItem }
                   <span className="text-xs text-text-muted w-12 shrink-0 font-mono">
                     #{index + 1}
                   </span>
-                  <span className="text-sm text-accent font-mono">{label}</span>
+                  <span className="text-sm text-accent-muted font-mono">{label}</span>
                 </li>
               ))}
             </ol>
@@ -646,7 +647,7 @@ export default function ObjectsPanel() {
                   onClick={() => setSelected(item.name)}
                   className={`w-full group flex items-center gap-1 px-3 py-1 cursor-pointer transition-colors text-left ${
                     isSelected
-                      ? "bg-accent/10 text-accent"
+                      ? "bg-accent/10 text-accent-muted"
                       : "text-text hover:bg-surface-raised"
                   }`}
                 >

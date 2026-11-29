@@ -64,7 +64,7 @@ states stay here, in the site's tokens.
     },
     {
       "glob": "src/styles/replica.css",
-      "reason": "The Demo Replica's token layer: the desktop application's own `@theme` — its palette (--color-canvas, --color-surface, --color-surface-raised, --color-border, --color-border-hover, --color-text, --color-text-muted, --color-accent and its hover/muted shades), its type stack and its two animations — declared under the app's names so `www/src/components/hero/**` can be written in the class names the app writes (`bg-canvas`, `border-border`, `text-text-muted`, `font-heading`) and render the app's values rather than the website's, with nothing substituted. Its authority is desktop/src/index.css, not this document — and the app's values must not be restated as site scale, which is exactly why they live in a stylesheet of their own instead of in the site's @theme block. It declares no site token, and no site source outside the replica's own subtree reads any of its utilities."
+      "reason": "The Demo Replica's token layer: the desktop application's own `@theme` — its palette (--color-canvas, --color-surface, --color-surface-raised, --color-border, --color-border-hover, --color-text, --color-text-muted, --color-accent and its hover/muted shades), its type stack and its two animations — declared under the app's names so `www/src/components/hero/**` can be written in the class names the app writes (`bg-canvas`, `border-border`, `text-text-muted`, `font-heading`) and render the app's values rather than the website's, with nothing substituted. Its authority is desktop/src/index.css, not this document — and the app's values must not be restated as site scale, which is exactly why they live in a stylesheet of their own instead of in the site's @theme block. It declares no site token, and no site source outside the replica's own subtree reads any of its utilities. Two values are the app's but raised, and only where the app's own value fails WCAG AA for text the replica asks a visitor to read: --color-accent-muted (the accent as text — the app's own token for it, which the app derives rather than paints from the fill) and --color-editor-line-number (the editor's line numbers, #949499 in dark against the app's #5b5b5e, which is 2.92:1). Both are measured from this file by src/lib/textContrast.ts's replica table, and every value the app paints as a shape is untouched — see Text is held to WCAG AA."
     },
     {
       "glob": "src/styles/app-preview.css",
@@ -111,6 +111,8 @@ names — switching theme may change a value, never introduce one.
 | `--primary` | `#3b82f6` | `#2563eb` | Links, focus, the emphasised action |
 | `--primary-hover` | `#60a5fa` | `#1d4ed8` | Its hover state |
 | `--on-primary` | `#ffffff` | `#ffffff` | Text on a filled primary surface |
+| `--primary-fill` | `#2563eb` | `#2563eb` | The fill of a primary **button** — the one filled control |
+| `--primary-fill-hover` | `#1d4ed8` | `#1d4ed8` | That fill's hover step |
 | `--accent` | `#f59e0b` | `#92400e` | The accent **as text**: section eyebrows, the download card's machine label, its build switches, key words, the replica rail's active item, link hover |
 | `--accent-decoration` | `#f59e0b` | `#d97706` | The accent **as a shape**: the tour's progress dot, the replica rail's focus ring — never text, never held to the text floor |
 | `--accent-hover` | `#fbbf24` | `#b45309` | The decoration's hover step |
@@ -136,6 +138,13 @@ section eyebrows, the download card's machine label and its build switches. `src
 computes those ratios from the tokens as `global.css` declares them (it
 reads the stylesheet and the declaration below; it carries no copy of either) and fails under the
 floor, naming the theme, the token, its value, the surface, the rendered colour and the ratio.
+
+Two further families are held to the same floor, and each is a declared table rather than another row
+of the site's, because neither is the site's page text: a **filled control's label**
+(`CONTROL_LABELS` — the label against the fill it sits on, hover state included) and the **Demo
+Replica's text** (`REPLICA_TEXT_TIERS` on `REPLICA_TEXT_SURFACES` — the application's tokens on the
+application's own surfaces, read from `src/styles/replica.css`). Both are measured by the same
+`src/lib/textContrast.test.ts`, from the tables in `src/lib/textContrast.ts`.
 
 A weight must also keep its distance from the next: `--text` > `--text-muted` > `--text-subtle`, at
 least `0.25` ratio points apart on every surface. Reaching AA is exactly the change that can flatten
@@ -189,15 +198,41 @@ What that produced, and why the values are what they are:
   would demand the accent be quieter than tertiary copy, which is the opposite of its job (in light it
   is 5.95:1 against tertiary's 4.89:1, and it should be), so `TextTier.ranked` marks it out of the gap
   check while the AA rule still covers it on every surface.
-- **The replica paints on the application's palette, and that surface family is not gated.**
-  `src/styles/replica.css` is one of the declared exemptions, so a replica panel sits on the app's
-  own `--color-canvas` / `--color-surface` / `--color-surface-raised` rather than on `--canvas`,
-  `--surface` and `--surface-elevated`. The one place a replica panel reads a site token is
-  `hero/panels/PanelSlot.tsx`'s "Loading <panel>…" placeholder, so it improves with this value while
-  `src/lib/textContrast.test.ts` does not measure it. That is stated rather than left implicit: a
-  surface added later that only the replica paints could regress unnoticed, and one that must be
-  gated belongs in `TEXT_SURFACES`. Measured at these values, the token reads 4.99 / 4.93 / 4.59:1 on
-  the app's dark surfaces and 5.07 / 5.13 / 5.00:1 on its light ones — above AA, by measurement.
+- **The primary action's label needs a fill of its own, not a darker `--primary`.** The one filled
+  control on the page — `.primary-btn` in `Layout.astro` and the promoted card's
+  `.build-offer-file` — is `--on-primary` on a blue pill. White on `--primary` (`#3b82f6`) measures
+  **3.68:1**: under AA, at the 16px/500 the label is set in, and the large-text allowance does not
+  rescue it (that needs 18.66px bold or 24px regular, which this label is not). The label is also the
+  site's most important one. Darkening `--primary` was the other way out and is worse: it paints the
+  links, the nav underline and every focus ring, so the fix would have dimmed all of them to save a
+  button. The fill therefore has tokens of its own — `--primary-fill` (`#2563eb`, white on it
+  **5.17:1**) and `--primary-fill-hover` (`#1d4ed8`, **6.70:1**) — and `--primary` still paints
+  everything it painted before. The light theme's fill is the same two values, because its
+  `--primary`/`--primary-hover` *were* already those blues: the light button does not move. The hover
+  step is measured too, and it has to be: the dark theme's `--primary-hover` is *lighter* than
+  `--primary` (right for a link, wrong for a fill — white on it is 2.54:1), so a filled control could
+  not have borrowed it.
+- **The replica paints on the application's palette, and its *text* is gated there.** `src/styles/replica.css`
+  is one of the declared exemptions, so a replica panel sits on the app's own `--color-canvas` /
+  `--color-surface` / `--color-surface-raised` rather than on `--canvas`, `--surface` and
+  `--surface-elevated` — but a visitor reads that text, so the checker carries a second table
+  (`REPLICA_TEXT_TIERS` on `REPLICA_TEXT_SURFACES`) with the same 4.5:1 rule, and reads its values from
+  `replica.css` rather than from a copy. It caught two pairs that the site's own table could not see:
+  the replica's 10–14px accent **labels** were painted with `--color-accent`, the app's *fill*
+  (3.83:1 on the app's canvas, 3.43:1 on its surface), and the SQL editor's line numbers were the
+  app's Monaco `#5b5b5e` (2.92:1). The labels now use the token the app itself uses for accent text —
+  `--color-accent-muted`, which `desktop/src/index.css` derives as
+  `color-mix(in srgb, var(--color-accent) 70%, white)` and which resolves to `#6692F1` (6.55 / 5.86 /
+  4.93:1 in dark); the light theme's text accent is the app's accent unchanged (`#2563EB`, 4.95 /
+  5.17 / 4.70:1). The line numbers are `--color-editor-line-number`: the app's `#5b5b5e` in light
+  (6.48:1 there) and `#949499` in dark (6.55 / 5.87 / 4.93:1). Every accent **fill** — `bg-accent`,
+  `bg-accent/10`, `ring-accent`, the key glyphs — and every border is untouched. The app's neutral
+  weights are **not** in that table, and the reason is measured rather than convenient: its
+  `--color-text-muted` is 4.40:1 on the app's own raised surface in the light palette, which
+  `src/lib/theme-showcase.test.ts` already records as an inherited defect of the app's colours that
+  must not be "fixed" by inventing a value the app does not ship. The one place a replica panel reads
+  a site token is `hero/panels/PanelSlot.tsx`'s "Loading <panel>…" placeholder, which this value
+  covers (4.99 / 4.93 / 4.59:1 dark, 5.07 / 5.13 / 5.00:1 light).
 
 ```json design-scale
 {
@@ -217,6 +252,8 @@ What that produced, and why the values are what they are:
       "--primary": "#3b82f6",
       "--primary-hover": "#60a5fa",
       "--on-primary": "#ffffff",
+      "--primary-fill": "#2563eb",
+      "--primary-fill-hover": "#1d4ed8",
       "--accent": "#f59e0b",
       "--accent-decoration": "#f59e0b",
       "--accent-hover": "#fbbf24",
@@ -236,6 +273,8 @@ What that produced, and why the values are what they are:
       "--primary": "#2563eb",
       "--primary-hover": "#1d4ed8",
       "--on-primary": "#ffffff",
+      "--primary-fill": "#2563eb",
+      "--primary-fill-hover": "#1d4ed8",
       "--accent": "#92400e",
       "--accent-decoration": "#d97706",
       "--accent-hover": "#b45309",

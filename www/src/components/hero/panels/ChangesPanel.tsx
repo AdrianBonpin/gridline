@@ -17,7 +17,8 @@ import type { PanelProps, StagedChange } from "../../tour/types";
  * The cards are the app's: `rounded-lg border border-border bg-surface-raised/40
  * px-3 py-2`, a status tint, a type badge, the object the change would touch, the
  * value diff in `font-mono text-xs` with the stored value struck through
- * `text-text-muted` and the pending one in `text-accent`, and the revert control
+ * `text-text-muted` and the pending one in `text-accent-muted` (the accent as
+ * **text**: `--color-accent-muted`, the app's own token for it), and the revert control
  * (`RotateCcw`) in the app's hover-red. The SQL view is the app's too: one
  * `font-mono` block per change on the canvas colour.
  *
@@ -179,7 +180,7 @@ export default function ChangesPanel({ workspace, onSelectStop, replicaId }: Pan
                             <span className="w-6 shrink-0 text-[10px] uppercase text-text-muted">
                               now
                             </span>
-                            <span className="text-accent">{change.next}</span>
+                            <span className="text-accent-muted">{change.next}</span>
                           </p>
                         </div>
                       </li>
