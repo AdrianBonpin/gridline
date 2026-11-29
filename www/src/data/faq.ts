@@ -46,7 +46,7 @@ export const faqItems: FaqItem[] = [
     group: "product",
     question: "Which databases does Gridline support today?",
     answer:
-      "PostgreSQL, MySQL (including MariaDB), and SQLite are fully supported: connect, browse, query, edit rows in the data grid, and run backup, restore and DB-to-DB sync. Redis connections are supported for connecting and testing a server, but the key browser is not available yet.",
+      "PostgreSQL, MySQL (including MariaDB), and SQLite are fully supported: connect, browse, query, and run backup, restore and DB-to-DB sync. The data grid stages inline row edits, inserted rows and bulk changes in a queue you commit in one step. Redis connections are supported for connecting and testing a server, but the key browser is not available yet.",
   },
   {
     group: "product",
