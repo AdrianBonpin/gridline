@@ -17,12 +17,12 @@ requiring a real database.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/177
 **Tracker state:** in_progress
-**Status:** in_progress
+**Status:** done
 
 - [x] All five flows pass against a preview build: full content with scripts disabled, every tour stop
       rendering, the emphasised build changing with an emulated platform including the Intel switch,
       the roadmap rendering future-first, and a clean console on every page.
-- [ ] First-party JavaScript at first interaction, total JavaScript for a visitor who completes the
+- [x] First-party JavaScript at first interaction, total JavaScript for a visitor who completes the
       tour, the largest lazily loaded panel, LCP and CLS are measured and recorded, each inside the
       spec's budget.
 - [x] Any number that is worse than the baseline is reported with its cause, and any budget overrun is
