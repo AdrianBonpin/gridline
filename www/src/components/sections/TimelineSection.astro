@@ -17,6 +17,15 @@
  *
  * The section never captures the page: no document overflow, no fixed overlay,
  * no scroll listener here or in the stylesheet.
+ *
+ * The header is **centred**, like every other section's (hero, build offer,
+ * features, open source, FAQ). It used to be the one exception: a centred
+ * `max-w-measure` block whose text was left-aligned, so at a 1440px viewport its
+ * first line started at x=320 while the cards below it started at x=104 —
+ * neither centred like the page nor aligned to the content it introduced.
+ * Centring it is what makes the section consistent with the rest of the page;
+ * the cards stay a left-aligned `max-w-7xl` grid, which is the same relationship
+ * the feature section's disclosure rows have with their own centred header.
  */
 import { TIMELINE_STEPS } from "../../data/timeline";
 import TimelineStep from "../timeline/TimelineStep.astro";
@@ -24,7 +33,7 @@ import TimelineStep from "../timeline/TimelineStep.astro";
 
 <section id="timeline" class="section-animate py-20 md:py-28">
   <div class="mx-auto max-w-7xl px-6">
-    <div class="mx-auto max-w-measure">
+    <div class="mx-auto max-w-measure text-center">
       <p class="mb-3 font-mono text-xs uppercase tracking-label text-[var(--accent)]">Feature timeline</p>
       <h2 class="font-serif text-3xl leading-display md:text-5xl">Explore, query, and move data.</h2>
       <p class="mt-6 text-lg leading-relaxed text-[var(--text-muted)]">
@@ -37,9 +46,11 @@ import TimelineStep from "../timeline/TimelineStep.astro";
     <!--
       `min-w-0` on each card is load-bearing, not tidying. A grid item's
       automatic minimum size is its *min-content* width, and a replica panel's
-      min-content width is wider than one column of this grid — without it the
-      two tracks stretch past the viewport and the page gains a horizontal
-      scrollbar, the same defect `FeatureSection.astro` records.
+      min-content width (522px at the narrowest widths) is wider than one column
+      of this grid — without it the two tracks stretch past the viewport and the
+      page gains a horizontal scrollbar. Measured in Chrome 148 at a 390px
+      viewport: without it `documentElement.scrollWidth` is 546 against a 390px
+      client width, with it the tracks are 342px and the document is 390px.
     -->
     <ol class="mt-16 grid list-none grid-cols-1 items-start gap-8 p-0 md:grid-cols-2 md:gap-10">
       {TIMELINE_STEPS.map((step, index) => (
