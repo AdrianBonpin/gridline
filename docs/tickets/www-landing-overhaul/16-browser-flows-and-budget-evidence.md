@@ -16,7 +16,7 @@ the pinned section, and a budget overrun. Misses engines the run did not exercis
 requiring a real database.
 
 **Tracker:** https://github.com/AdrianBonpin/gridline/issues/177
-**Tracker state:** in_progress
+**Tracker state:** done
 **Status:** done
 
 - [x] All five flows pass against a preview build: full content with scripts disabled, every tour stop
