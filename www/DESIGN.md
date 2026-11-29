@@ -105,8 +105,8 @@ names — switching theme may change a value, never introduce one.
 | `--surface-raised` | white 7% | black 6% | The replica's raised rows and menus |
 | `--border` | white 10% | black 10% | Every hairline |
 | `--text` | white 90% | `#171717` | Body copy and headings |
-| `--text-muted` | white 55% | `#737373` | Secondary copy, labels, captions |
-| `--text-subtle` | white 35% | black 35% | Tertiary detail inside the replica |
+| `--text-muted` | white 55% | `#5f5f5f` | Secondary copy, labels, captions |
+| `--text-subtle` | white 48% | black 57% | Tertiary copy: the tour's figcaption, the themes note, the replica's panel-loading placeholder — and decorative dashes and separators |
 | `--primary` | `#3b82f6` | `#2563eb` | Links, focus, the emphasised action |
 | `--primary-hover` | `#60a5fa` | `#1d4ed8` | Its hover state |
 | `--on-primary` | `#ffffff` | `#ffffff` | Text on a filled primary surface |
@@ -120,6 +120,52 @@ Two colour words are permitted without a token because CSS gives them meaning ra
 
 Translucent effects (selection, glow) are derived from a token with `color-mix`, so the accent stays
 one value: `::selection` is `color-mix(in srgb, var(--primary) 30%, transparent)`.
+
+### Text is held to WCAG AA, and measured
+
+Every text weight must clear **4.5:1** (AA, normal text) on every surface this site paints text on —
+`--canvas`, `--surface`, `--surface-elevated` on the canvas, and `--popover-bg` — in **both** themes.
+`src/lib/textContrast.test.ts` computes those ratios from the tokens as `global.css` declares them (it
+reads the stylesheet and the declaration below; it carries no copy of either) and fails under the
+floor, naming the theme, the token, its value, the surface, the rendered colour and the ratio.
+
+A weight must also keep its distance from the next: `--text` > `--text-muted` > `--text-subtle`, at
+least `0.25` ratio points apart on every surface. Reaching AA is exactly the change that can flatten
+three weights into two — or invert them — so the gap is part of the rule, not a matter of taste.
+
+What that produced, and why the values are what they are:
+
+- `--text-subtle` shipped at 35%, which is a decoration weight: it measured 3.14:1 on the dark canvas
+  and 2.43:1 on the light one, while the site paints the tour's figcaption, the themes note and the
+  replica's panel-loading placeholder with it. It is now 48% (dark, 4.99–4.88:1 across the surfaces)
+  and 57% (light, 5.07–4.89:1).
+- **The light theme is the tighter one, and it is the one a dark-first site forgets.** A translucent
+  black costs more contrast than a translucent white, so the same alpha is roughly a point weaker in
+  light. Its secondary weight was the second failure: `#737373` measured 4.54:1 on the canvas but
+  4.25:1 on a quiet surface and 3.98:1 on an elevated one, which are surfaces that carry real
+  secondary copy. It is now `#5f5f5f` (6.12:1 / 5.73:1 / 5.36:1) — and it had to move together with
+  `--text-subtle`: an AA floor on the tertiary weight (4.66:1 on that card) sits *above* `#737373`'s
+  4.25:1 there, so leaving the secondary weight alone would have inverted the hierarchy — the
+  "subtle" caption reading darker than the "muted" paragraph beside it.
+- The light theme has no room for a third weight that is *both* AA and clearly weaker than the
+  second **while its secondary weight stays where it is**. The budget there is about one ratio point,
+  and the step this fix leaves is the site's tightest: `--text-muted` → `--text-subtle` measures
+  1.05 / 0.75 / 0.47 / 1.26 points (canvas / quiet surface / elevated surface / popover) against
+  dark's 1.28 / 1.19 / 1.11 / 1.15, which in rendered levels is 13 and 17 out of 255 on the canvas,
+  and 9 and 16 on a quiet surface. The direction is right — the tertiary weight is weaker, never
+  darker than the secondary, at either theme — and it clears the `0.25` floor everywhere, but on a
+  light quiet surface 9 levels is at the edge of what a reader sees as two weights. A redesign that
+  wants a quieter tertiary weight in light has to lower the floor's surface or move both weights
+  together; it cannot quietly dim the token back, because the check measures it.
+- **The replica paints on the application's palette, and that surface family is not gated.**
+  `src/styles/replica.css` is one of the declared exemptions, so a replica panel sits on the app's
+  own `--color-canvas` / `--color-surface` / `--color-surface-raised` rather than on `--canvas`,
+  `--surface` and `--surface-elevated`. The one place a replica panel reads a site token is
+  `hero/panels/PanelSlot.tsx`'s "Loading <panel>…" placeholder, so it improves with this value while
+  `src/lib/textContrast.test.ts` does not measure it. That is stated rather than left implicit: a
+  surface added later that only the replica paints could regress unnoticed, and one that must be
+  gated belongs in `TEXT_SURFACES`. Measured at these values, the token reads 4.99 / 4.93 / 4.59:1 on
+  the app's dark surfaces and 5.07 / 5.13 / 5.00:1 on its light ones — above AA, by measurement.
 
 ```json design-scale
 {
@@ -135,7 +181,7 @@ one value: `::selection` is `color-mix(in srgb, var(--primary) 30%, transparent)
       "--border": "rgba(255, 255, 255, 0.10)",
       "--text": "rgba(255, 255, 255, 0.90)",
       "--text-muted": "rgba(255, 255, 255, 0.55)",
-      "--text-subtle": "rgba(255, 255, 255, 0.35)",
+      "--text-subtle": "rgba(255, 255, 255, 0.48)",
       "--primary": "#3b82f6",
       "--primary-hover": "#60a5fa",
       "--on-primary": "#ffffff",
@@ -152,8 +198,8 @@ one value: `::selection` is `color-mix(in srgb, var(--primary) 30%, transparent)
       "--surface-raised": "rgba(0, 0, 0, 0.06)",
       "--border": "rgba(0, 0, 0, 0.10)",
       "--text": "#171717",
-      "--text-muted": "#737373",
-      "--text-subtle": "rgba(0, 0, 0, 0.35)",
+      "--text-muted": "#5f5f5f",
+      "--text-subtle": "rgba(0, 0, 0, 0.57)",
       "--primary": "#2563eb",
       "--primary-hover": "#1d4ed8",
       "--on-primary": "#ffffff",
@@ -518,6 +564,9 @@ of interface anti-patterns this overhaul follows, applied to this site.
 - Do keep the page readable with scripts blocked: the base state is the visible state, and animation is
   applied to content that is already on screen.
 - Do use the mono face for labels and values, and the serif only for display headings.
+- Do keep every text weight above WCAG AA (4.5:1) on every surface it is painted on, in both themes,
+  and keep a visible step between `--text`, `--text-muted` and `--text-subtle` — the ratios are in the
+  Colour section, and `src/lib/textContrast.test.ts` measures them.
 - Do keep decoration under the content plane. The Background Field is behind the page, a particle
   field of drifting dots drawn in `--text-muted` at a low peak alpha, and stops when nobody is looking
   at it.
@@ -552,3 +601,6 @@ of interface anti-patterns this overhaul follows, applied to this site.
   the step.
 - **No colour literal outside the colour block.** Light and dark must resolve from the same token
   names, or switching theme will skip the values nobody wrote down.
+- **No text token under 4.5:1, and no "subtle" that measures the same as "muted".** A weight that is
+  unreadable is not subtle, it is unreadable; and one that matches its neighbour is not a weight, it
+  is a second name for the same colour. Both are measured, not judged by eye.

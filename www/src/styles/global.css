@@ -118,7 +118,18 @@
   /* App-style tokens (mirror the desktop DB viewer) */
   --canvas: #0a0a0a;
   --surface-raised: rgba(255, 255, 255, 0.07);
-  --text-subtle: rgba(255, 255, 255, 0.35);
+  /* Tertiary text, and it is text: the tour's figcaption, the themes note and
+     the replica's panel-loading placeholder are painted with it, so it clears
+     WCAG AA (4.5:1) on every surface the site paints text on — 4.99:1 on the
+     canvas, 4.98:1 on a quiet surface, 4.88:1 on an elevated one, 4.93:1 on a
+     popover. It shipped at 35%, which measured 3.14–3.23:1 here and 2.40–2.44:1
+     in the light theme. src/lib/textContrast.test.ts measures it and fails under
+     4.5:1 (DESIGN.md → Colour). Raising it is a hierarchy question as much as a
+     contrast one: the step below --text-muted is what makes it "subtle".
+     The replica itself paints on the application's palette (replica.css), whose
+     surfaces that check does not gate; this value reads 4.99–4.59:1 on the app's
+     dark surfaces and 5.13–5.00:1 on its light ones (DESIGN.md → Colour). */
+  --text-subtle: rgba(255, 255, 255, 0.48);
   --accent-hover: #fbbf24;
 
   /* Popover/dropdown surfaces (solid, readable — mirror the desktop app) */
@@ -136,7 +147,12 @@ html.light {
   --surface-elevated: rgba(0, 0, 0, 0.06);
   --border: rgba(0, 0, 0, 0.10);
   --text: #171717;
-  --text-muted: #737373;
+  /* #737373 measured 4.54:1 on the canvas, but 4.25:1 on a quiet surface and
+     3.98:1 on an elevated one — under AA, and these cards really do carry
+     secondary copy. #5f5f5f clears it everywhere (6.12:1 / 5.73:1 / 5.36:1) and
+     keeps a measurable step above --text-subtle, which AA forced up to 57% and
+     would otherwise have overtaken it. */
+  --text-muted: #5f5f5f;
   --primary: #2563eb;
   --primary-hover: #1d4ed8;
   --on-primary: #ffffff;
@@ -145,7 +161,11 @@ html.light {
   /* App-style tokens (mirror the desktop DB viewer) */
   --canvas: #fafafa;
   --surface-raised: rgba(0, 0, 0, 0.06);
-  --text-subtle: rgba(0, 0, 0, 0.35);
+  /* Not the dark theme's 48% mirrored: a translucent black costs more contrast
+     than a translucent white does, so the same 35% measured 2.43:1 here against
+     3.15:1 in dark. At 57% it reads 5.07:1 on the canvas, 4.98:1 on a quiet
+     surface, 4.89:1 on an elevated one and 5.13:1 on a popover. */
+  --text-subtle: rgba(0, 0, 0, 0.57);
   --accent-hover: #b45309;
 
   /* Popover/dropdown surfaces (solid, readable — mirror the desktop app) */
