@@ -45,12 +45,13 @@ site design and are not read.
 Three paths are exempt, and stay exempt only by being declared here — an exemption whose glob matches no
 file fails the suite, so it cannot quietly grow. They are deliberately narrow: the Demo Replica's own
 chrome, and the token layer it is written in, belong to the application, while the Guided Tour's chrome
-around it — the stop picker, the caption, the scripted next step — is page furniture and lives in
-`src/components/tour/**`, where this document governs it. The replica's token layer is the second entry
-for the same reason: it carries the application's `@theme` values, not the site's. The third is the
-themes-and-accents showcase's palette: ten accent presets and two theme palettes are the application's
-own colours, shown as pictures of the app, so they are declared and painted in one bounded stylesheet
-while the showcase's layout, spacing and states stay here, in the site's tokens.
+around it — the one description of the stop on screen, the dots that pick a stop and the pause control —
+is page furniture and lives in `src/components/tour/**`, where this document governs it. The replica's
+token layer is the second entry for the same reason: it carries the application's `@theme` values, not
+the site's. The third is the themes-and-accents showcase's palette: ten accent presets and two theme
+palettes are the application's own colours, shown as pictures of the app, so they are declared and
+painted in one bounded stylesheet while the showcase's layout, spacing and states stay here, in the
+site's tokens.
 
 ```json design-scale
 {
@@ -58,7 +59,7 @@ while the showcase's layout, spacing and states stay here, in the site's tokens.
   "exempt": [
     {
       "glob": "src/components/hero/**",
-      "reason": "The Demo Replica — the application window, its panels and the parts they share — is a port of the desktop app's own markup: it carries the app's token set (canvas/surface/surface-raised/border/text/text-muted/accent) and its type stack (Space Mono headings, Outfit body, no Literata), and reproduces the app's chrome down to its 9px/10px/11px labels, its row heights and its own selection state. Its authority is the desktop app: the replica is judged by whether it looks like the software, not by whether it looks like the website. It is not site chrome, and it does not cover the Guided Tour's own chrome: the stop picker, the caption and the scripted next step are page furniture, so they live in src/components/tour/** and this document governs them."
+      "reason": "The Demo Replica — the application window, its panels and the parts they share — is a port of the desktop app's own markup: it carries the app's token set (canvas/surface/surface-raised/border/text/text-muted/accent) and its type stack (Space Mono headings, Outfit body, no Literata), and reproduces the app's chrome down to its 9px/10px/11px labels, its row heights and its own selection state. Its authority is the desktop app: the replica is judged by whether it looks like the software, not by whether it looks like the website. It is not site chrome, and it does not cover the Guided Tour's own chrome: the stop's description, the stop-picking dots and the pause control are page furniture, so they live in src/components/tour/** and this document governs them."
     },
     {
       "glob": "src/styles/replica.css",
@@ -408,6 +409,14 @@ page is a scroll-driven sequence, because the one that existed (the pinned featu
 now. Under `prefers-reduced-motion` every duration here collapses to `instant`; the reduced-motion path
 is the base state, not a special case.
 
+`dwell` is the set's one non-CSS duration, and it is here because it is a duration the visitor
+experiences rather than an implementation detail of a script. It is how long one Guided Tour stop stays
+up before the tour walks to the next one: long enough to read the stop's one-sentence description and
+try one thing in the replica, short enough that a visitor who does nothing at all still sees more than
+the stop the page opened on. It is a dwell, not a transition — nothing moves, the stop changes — so
+`prefers-reduced-motion` does not shorten it, it removes the walk entirely: a visitor who asked for
+less motion drives the tour with the dots.
+
 ```json design-scale
 {
   "scale": "motion",
@@ -420,7 +429,8 @@ is the base state, not a special case.
     "moderate": "400ms",
     "reveal": "500ms",
     "scene": "700ms",
-    "cinematic": "1000ms"
+    "cinematic": "1000ms",
+    "dwell": "8000ms"
   },
   "easings": {
     "standard": "ease",

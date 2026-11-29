@@ -3,8 +3,8 @@
  *
  * Two separations matter here:
  *
- * 1. **A stop is not a panel.** A stop (id, label, caption) names a panel; the
- *    panel registry is the only place the two are joined, so a stop can be
+ * 1. **A stop is not a panel.** A stop (id, label, description) names a panel;
+ *    the panel registry is the only place the two are joined, so a stop can be
  *    added, reordered or pointed at a different panel without touching the
  *    tour's layout.
  * 2. **Per-tab state lives in the tab.** Row selection, the active cell and the
@@ -28,12 +28,20 @@ export type StopId =
 /** The replica panels. One per stop today, kept separate so it need not be. */
 export type PanelId = StopId;
 
-/** One named point in the Guided Tour: exactly one panel and one caption. */
+/** One named point in the Guided Tour: exactly one panel and one description. */
 export interface TourStop {
   id: StopId;
   /** What the visitor reads in the stop picker and in the replica's rail. */
   label: string;
-  /** One sentence, shown under the replica whenever the stop is current. */
+  /**
+   * The description of what this stop shows: one sentence, served with the page
+   * and shown under the replica whenever the stop is current.
+   *
+   * It is the tour's only prose. Every stop's description also travels on that
+   * stop's picker dot as its `title`, so the served markup carries all of them
+   * and a visitor can read what a dot would show by hovering it, with no script
+   * involved.
+   */
   caption: string;
   panel: PanelId;
   /**

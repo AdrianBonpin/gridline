@@ -231,18 +231,38 @@ describe.skipIf(!built && !required)("the guided tour is in the served markup", 
     ).toBe(true);
   });
 
-  it("serves every stop's label and the first stop's caption, with no script having run", () => {
+  it("serves every stop's label and description, with no script having run", () => {
     const hero = heroMarkup();
     expect(hero, "the served page has no #hero header").not.toBe("");
 
     for (const stop of TOUR_STOPS) {
       expect(hero, `the served hero never names the "${stop.label}" stop`).toContain(stop.label);
+      // Every stop's description is served, not fetched: the picker's dots carry
+      // it as their tooltip, so a visitor with scripts blocked can read what any
+      // dot would show by hovering it.
+      expect(
+        hero,
+        `the served hero does not carry the "${stop.label}" stop's description`,
+      ).toContain(stop.caption);
     }
     const first = TOUR_STOPS[0];
-    expect(hero, "the first stop's caption exists only after hydration").toContain(first.caption);
-    expect(hero, "the scripted next stop is not in the served markup").toContain(
-      `Next: ${TOUR_STOPS[1]?.label}`,
+    expect(hero, "the first stop's description exists only after hydration").toContain(first.caption);
+  });
+
+  /**
+   * The chrome the maintainer asked to drop, judged where it would still count:
+   * in the markup, before any script could remove it. A position counter, a
+   * "Next:" step and a "Previous stop" button read as a wizard; the tour walks
+   * itself forward, so the visitor is told what they are looking at and is given
+   * a way to pick a stop, and nothing else.
+   */
+  it("serves no stop counter and no scripted next or previous step", () => {
+    const hero = heroMarkup();
+    expect(hero, "the hero still carries the 'Stop N of M' counter").not.toMatch(
+      /Stop\s*\d+\s*of\s*\d+/,
     );
+    expect(hero, "the hero still carries a 'Next: <stop>' step control").not.toContain("Next: ");
+    expect(hero, "the hero still carries a 'Previous stop' control").not.toContain("Previous stop");
   });
 
   it("ships one island instance, shown at every width, instead of a screenshot fallback", () => {

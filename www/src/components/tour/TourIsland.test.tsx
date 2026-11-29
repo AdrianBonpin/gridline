@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import TourIsland from "./TourIsland";
 import { waitForPanelToLoad } from "./panelLoad";
-import { REPLICA_NAV, TOUR_STOPS, nextStopOf, previousStopOf, stopById } from "./stops";
+import { REPLICA_NAV, TOUR_STOPS, stopById } from "./stops";
 import { RAIL_ITEMS } from "../hero/ReplicaRail";
 import { demoQueries } from "../hero/demoData";
 import type { TourStop } from "./types";
@@ -12,11 +12,17 @@ import type { TourStop } from "./types";
  * The Guided Tour, driven the way a visitor drives it: through the controls on
  * screen.
  *
- * These are the seams ticket 09 owns — a stop that does not render, a scripted
- * next step that points at nothing, a control that renders but does nothing,
- * selection state that leaks between tabs, and a panel that keeps a dead
- * control around. Fidelity to the application inside a panel is not judged
- * here; the panel tickets own that.
+ * These are the seams ticket 09 owns — a stop that does not render, a control
+ * that renders but does nothing, selection state that leaks between tabs, and a
+ * panel that keeps a dead control around. Fidelity to the application inside a
+ * panel is not judged here; the panel tickets own that.
+ *
+ * The chrome the tour keeps is deliberately small: one description per stop and
+ * one dot per stop to pick it with. There is no counter, no "Next:" and no
+ * "Previous stop" any more — the tour walks itself forward and the visitor
+ * interrupts it whenever they like (`advance.test.tsx` owns that half). What is
+ * judged here is that a stop is reachable, renders its panel, and says what the
+ * visitor is looking at.
  *
  * The suite does not run with Vitest globals, so Testing Library cannot register
  * its own auto-cleanup — each test unmounts explicitly.
@@ -75,66 +81,57 @@ describe("the guided tour is data, and every stop in it is walkable", () => {
     expect(new Set(TOUR_STOPS.map((stop) => stop.id)).size).toBe(TOUR_STOPS.length);
   });
 
-  it("starts on the first stop, with its caption and its scripted next stop visible", () => {
+  it("starts on the first stop with its description, and no counter or step controls", () => {
     render(<TourIsland />);
     const first = stopAt(0);
     expect(panelOf(first)).toBeTruthy();
     expect(screen.getByText(first.caption)).toBeTruthy();
-    expect(screen.getByText(`Stop 1 of ${TOUR_STOPS.length}`)).toBeTruthy();
 
-    const next = nextStopOf(first.id);
-    expect(next, "the first stop has no scripted next stop").not.toBeNull();
-    expect(screen.getByRole("button", { name: `Next: ${next?.label}` })).toBeTruthy();
-    // The first stop has nothing before it, so no Previous control is rendered
-    // rather than one that cannot do anything.
-    expect(screen.queryByRole("button", { name: "Previous stop" })).toBeNull();
+    // The chrome that read as a wizard and not as a product demo: a position
+    // counter and a scripted "next step" button. Both are gone.
+    expect(screen.queryByText(/Stop \d+ of \d+/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Next:/ })).toBeNull();
+    expect(screen.queryByText("Previous stop")).toBeNull();
+
+    // What replaced them: the description above, one dot per stop to pick it
+    // with (each named for a reader), and the visitor's control over the walk.
+    const current = within(tourNav())
+      .getAllByRole("button")
+      .filter((dot) => dot.getAttribute("aria-current") === "step");
+    expect(current, "the stop picker does not say which stop is current").toHaveLength(1);
+    expect(current[0].getAttribute("aria-label")).toBe(first.label);
+    expect(within(tourNav()).getAllByRole("button")).toHaveLength(TOUR_STOPS.length);
+    expect(screen.getByRole("button", { name: "Pause tour" })).toBeTruthy();
   });
 
-  for (const [index, stop] of TOUR_STOPS.entries()) {
-    it(`reaches "${stop.label}" and renders its own panel, caption and next stop`, async () => {
+  for (const stop of TOUR_STOPS) {
+    it(`reaches "${stop.label}" and renders its own panel and its own description`, async () => {
       render(<TourIsland />);
       await goToStop(stop);
 
       expect(panelOf(stop)).toBeTruthy();
       expect(screen.getAllByRole("region"), "two panels are rendered at once").toHaveLength(1);
       expect(screen.getByText(stop.caption)).toBeTruthy();
-      expect(screen.getByText(`Stop ${index + 1} of ${TOUR_STOPS.length}`)).toBeTruthy();
+      expect(screen.queryByText(/Stop \d+ of \d+/)).toBeNull();
 
-      const next = nextStopOf(stop.id);
-      expect(next, `stop ${stop.id} has no next stop`).not.toBeNull();
-      expect(screen.getByRole("button", { name: `Next: ${next?.label}` })).toBeTruthy();
-
-      const previous = previousStopOf(stop.id);
-      if (previous) {
-        expect(screen.getByRole("button", { name: "Previous stop" })).toBeTruthy();
-      } else {
-        expect(screen.queryByRole("button", { name: "Previous stop" })).toBeNull();
+      // Every other stop's description is still one hover away, and it is served
+      // rather than fetched: the picker's dots carry it as their tooltip.
+      for (const candidate of TOUR_STOPS) {
+        const dot = within(tourNav()).getByRole("button", { name: candidate.label });
+        expect(dot.getAttribute("title"), `the "${candidate.label}" dot has no description`).toBe(
+          candidate.caption,
+        );
       }
     });
   }
 
-  it("walks forward with the scripted next step and back with Previous", async () => {
+  it("gives the visitor every stop, in any order, from the picker", async () => {
     render(<TourIsland />);
-    const second = stopAt(1);
-    const first = stopAt(0);
-
-    await pressAndSettle(screen.getByRole("button", { name: `Next: ${second.label}` }));
-    expect(panelOf(second)).toBeTruthy();
-    expect(screen.getByText(`Stop 2 of ${TOUR_STOPS.length}`)).toBeTruthy();
-
-    await pressAndSettle(screen.getByRole("button", { name: "Previous stop" }));
-    expect(panelOf(first)).toBeTruthy();
-  });
-
-  it("wraps from the last stop back to the first instead of rendering an inert next", async () => {
-    render(<TourIsland />);
-    const last = stopAt(TOUR_STOPS.length - 1);
-    await goToStop(last);
-
-    const next = nextStopOf(last.id);
-    expect(next).toBe(stopAt(0));
-    await pressAndSettle(screen.getByRole("button", { name: `Next: ${next?.label}` }));
-    expect(panelOf(stopAt(0))).toBeTruthy();
+    for (const stop of [stopAt(TOUR_STOPS.length - 1), stopAt(2), stopAt(0), stopAt(4)]) {
+      await goToStop(stop);
+      expect(panelOf(stop)).toBeTruthy();
+      expect(screen.getByText(stop.caption)).toBeTruthy();
+    }
   });
 
   /**

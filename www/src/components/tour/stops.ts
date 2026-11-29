@@ -1,14 +1,16 @@
 /**
  * The tour's stop list, as data.
  *
- * A stop is an id, the label a visitor reads, the caption that explains the
- * panel, the panel it shows, and whether the replica's rail offers it. The Guided
+ * A stop is an id, the label a visitor reads, the description of what the panel
+ * shows, the panel itself, and whether the replica's rail offers it. The Guided
  * Tour renders this array in order — it has no per-stop code anywhere — so
  * adding, removing or reordering a stop is an edit here plus, for a brand-new
  * panel, one line in the panel registry.
  *
  * The rail is part of that: `REPLICA_NAV` below is *derived* from the `rail`
  * flag, so removing a stop removes its rail button and the two cannot drift.
+ * The tour's own stop picker is derived the same way — it is one dot per entry
+ * in this array, in this order — so a stop is added once and appears everywhere.
  *
  * Two stops sharing one panel, or a panel shown by no stop, are both representable;
  * neither is used today.
@@ -102,16 +104,10 @@ export function stopIndex(id: StopId): number {
   return TOUR_STOPS.findIndex((candidate) => candidate.id === id);
 }
 
-/** The scripted next stop. It wraps, so the last stop's step is not inert. */
+/** The stop the tour walks to next. It wraps, so the walk never dead-ends. */
 export function nextStopOf(id: StopId): TourStop | null {
   if (TOUR_STOPS.length === 0) return null;
   const index = stopIndex(id);
   if (index === -1) return TOUR_STOPS[0];
   return TOUR_STOPS[(index + 1) % TOUR_STOPS.length];
-}
-
-/** The stop before this one, or `null` at the start of the tour. */
-export function previousStopOf(id: StopId): TourStop | null {
-  const index = stopIndex(id);
-  return index > 0 ? TOUR_STOPS[index - 1] : null;
 }
