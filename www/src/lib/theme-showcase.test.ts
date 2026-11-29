@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { AA_NORMAL_TEXT, contrastRatio, parseColour, type Rgba } from "./textContrast";
+import { abbreviateType, tableByName } from "../components/hero/demoData";
 import {
   BUILT_INDEX,
   BUILD_HINT,
@@ -17,25 +19,46 @@ import { matchesGlob, parseDesignDocument } from "./designScale";
  *
  * The landing page never mentioned that the app is themeable. The maintainer
  * asked for that gap closed as a *minor* showcase — the themes and the ten
- * accent presets, visualised — and the page has 642 B of JavaScript budget left,
- * which another ticket needs. So this contract is the guarantee that the
- * showcase stays a picture made of markup and CSS:
+ * accent presets, visualised — and the page's JavaScript budget is down to its
+ * last few hundred bytes, which another ticket needs. So this contract is the
+ * guarantee that the showcase stays a picture made of markup and CSS:
  *
  * 1. **It ships no JavaScript at all.** No island, no inline script, no addition
  *    to `landing.js`. The picker is ten native radio inputs and a `<label>` each,
  *    so it works with scripts disabled — which is also the page's standing rule.
- * 2. **The values it shows are the app's real ones**, read from `desktop/src`
+ *    Its one import is the demo database's own data module, read at build time:
+ *    an `.astro` file's frontmatter never reaches the browser, and the payload
+ *    test measures that claim rather than trusting it.
+ * 2. **It shows a populated app view, not a diagram of one.** After the first
+ *    revision (three miniature windows of bars and dots) the maintainer asked for
+ *    a real table: the showcase now draws the demo database's `users` table, with
+ *    the app's column headers, abbreviated column types and row values — the same
+ *    rows the Guided Tour's replica shows, imported rather than retyped so the
+ *    picture cannot drift from the demo.
+ * 3. **One container, two palettes, one slant.** The window is painted twice, in
+ *    the app's dark palette and its light palette, and the light copy is clipped
+ *    to the right of a slanted boundary. The slant is what carries the third mode:
+ *    the app opens on System, so the boundary between the two palettes is the
+ *    thing that moves. That is asserted in the *served* stylesheet, not just in
+ *    the source, because a clip-path that never reaches the build is a vertical
+ *    seam and the picture would still look fine.
+ * 4. **The values it shows are the app's real ones**, read from `desktop/src`
  *    rather than typed from memory: the ten presets in `AccentPicker.tsx` order,
  *    and the dark/light palettes from `desktop/src/index.css`. The app's default
  *    accent is `#2563EB` (blue) — the maintainer's own instance is violet because
  *    they picked a preset, so violet must never be presented as the default.
- * 3. **The app's palette stays in a bounded element.** The swatches and the three
- *    miniature app windows carry the application's values, so they live in
- *    `src/styles/app-preview.css`, which `www/DESIGN.md` declares exempt beside
- *    the Demo Replica's token layer. This file is what keeps that exemption
- *    narrow: nothing else may live there — no site token, no layout, no rule that
- *    escapes its own scope.
- * 4. **The controls are usable without sight of the colour.** A named radio
+ * 5. **One swatch repaints both halves.** The nine selectors that are not the
+ *    first preset, the rule that carries `--app-accent` into the picture, and the
+ *    fact that it is layer-agnostic (so the clipped copy is painted with the same
+ *    accent) are all asserted here.
+ * 6. **The app's palette stays in a bounded element.** The swatches and the window
+ *    carry the application's values, so they live in `src/styles/app-preview.css`,
+ *    which `www/DESIGN.md` declares exempt beside the Demo Replica's token layer.
+ *    That file paints — backgrounds, text and hairline colours — and nothing else:
+ *    no layout, no spacing, no radius, no motion, and no rule that escapes its own
+ *    scope. The slant and the interaction states are site chrome and live in
+ *    `global.css`, where the site's own scale governs them.
+ * 7. **The controls are usable without sight of the colour.** A named radio
  *    group, keyboard operation (native radios), and a selected state drawn as a
  *    hairline ring plus a size change — never the swatch's hue alone.
  *
@@ -51,10 +74,14 @@ const builtIndexHtml = readBuiltPage();
 const REPO_ROOT = join(WWW_ROOT, "..");
 const COMPONENT = join(WWW_ROOT, "src/components/sections/ThemeShowcase.astro");
 const STYLESHEET = join(WWW_ROOT, "src/styles/app-preview.css");
+const GLOBAL_STYLESHEET = join(WWW_ROOT, "src/styles/global.css");
 const DESIGN_DOCUMENT = join(WWW_ROOT, "DESIGN.md");
 
 const componentSource = existsSync(COMPONENT) ? readFileSync(COMPONENT, "utf8") : "";
 const stylesheetSource = existsSync(STYLESHEET) ? readFileSync(STYLESHEET, "utf8") : "";
+const globalStylesheetSource = existsSync(GLOBAL_STYLESHEET)
+  ? readFileSync(GLOBAL_STYLESHEET, "utf8")
+  : "";
 
 /** Every stylesheet the build emitted, as one string (the site ships one bundle). */
 function servedCss(): string {
@@ -73,6 +100,17 @@ function servedShowcase(): string {
   const end = builtIndexHtml.indexOf("</section>", start);
   return end === -1 ? "" : builtIndexHtml.slice(start, end);
 }
+
+/** The demo's own `users` table: what the picture is a picture of. */
+const USERS = tableByName("users");
+
+/** The four columns the picture shows, in the app's grid order. */
+const SHOWN_COLUMNS = ["id", "name", "email", "role"] as const;
+
+/** The demo rows the picture serves, as the strings a visitor reads. */
+const SHOWN_ROWS = USERS.rows.slice(0, 6).map((row) =>
+  SHOWN_COLUMNS.map((name) => String(row[USERS.columns.findIndex((column) => column.name === name)])),
+);
 
 /* ------------------------------------------------------------------------- *
  * The app's real values, read from the desktop application
@@ -150,6 +188,18 @@ function resolvedToken(name: string): string | undefined {
   return value?.toUpperCase();
 }
 
+/** Every rule in a stylesheet, as `{ selectors, body }` — whitespace-insensitive. */
+function cssRules(css: string): Array<{ selectors: string; body: string }> {
+  const rules: Array<{ selectors: string; body: string }> = [];
+  const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  for (const match of withoutComments.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const selectors = match[1].trim();
+    if (!selectors || selectors.startsWith("@")) continue;
+    rules.push({ selectors, body: match[2].replace(/\s+/g, " ").trim() });
+  }
+  return rules;
+}
+
 /* ------------------------------------------------------------------------- *
  * The values it shows are the app's, not invented
  * ------------------------------------------------------------------------- */
@@ -163,12 +213,12 @@ describe("the showcase shows the application's real palette", () => {
     );
   });
 
-  it("paints the previews with the app's own accent until a visitor picks one", () => {
+  it("paints the picture with the app's own accent until a visitor picks one", () => {
     // The app's default is blue; the maintainer's violet is a user preference he
     // chose, never the product's identity.
     const defaultAccent = appDefaultAccent();
     expect(APP_PRESETS[0], "the app's own default accent is not its first preset").toBe(defaultAccent);
-    expect(resolvedToken("--app-accent"), "the preview does not start on the app's default accent").toBe(
+    expect(resolvedToken("--app-accent"), "the picture does not start on the app's default accent").toBe(
       defaultAccent,
     );
     const checked = /<input[^>]*id="showcase-accent-1"[^>]*\bchecked\b/.test(servedShowcase());
@@ -181,7 +231,7 @@ describe("the showcase shows the application's real palette", () => {
         continue; // the accent is the picker's, not a palette constant
       }
       const ours = tokenValue(property.replace("--color-", "--app-").concat("-dark"));
-      expect(ours, `the dark preview does not carry the app's ${property} (${value})`).toBe(value.toUpperCase());
+      expect(ours, `the dark half does not carry the app's ${property} (${value})`).toBe(value.toUpperCase());
     }
   });
 
@@ -189,7 +239,7 @@ describe("the showcase shows the application's real palette", () => {
     for (const [property, value] of Object.entries(APP_LIGHT)) {
       if (property.startsWith("--color-accent")) continue;
       const ours = tokenValue(property.replace("--color-", "--app-").concat("-light"));
-      expect(ours, `the light preview does not carry the app's ${property} (${value})`).toBe(value.toUpperCase());
+      expect(ours, `the light half does not carry the app's ${property} (${value})`).toBe(value.toUpperCase());
     }
   });
 
@@ -225,6 +275,181 @@ describe("the showcase shows the application's real palette", () => {
       expect(shipped.has(preset), `the preset ${preset} never reaches the served stylesheet`).toBe(true);
     }
   });
+
+  it("keeps every text weight readable on the surface the picture puts it on", () => {
+    // Requirement 8, measured rather than eyeballed: the picture paints text with
+    // the app's own tokens, so those tokens have to clear AA on every surface the
+    // picture puts text on. No dimmer value is invented to get there.
+    //
+    // The pairing is the picture's, and it is not uniform, for a measured reason:
+    // the app's own muted weight on its own raised surface measures 4.40:1 in the
+    // light palette (`#71717A` on `#F4F4F5`), under AA. So the picture keeps the
+    // muted weight on the canvas and the surface, and puts only the full text
+    // weight on the raised one (the grid's status line). Painting muted text there
+    // would be a contrast defect inherited from a surface this page cannot change;
+    // dimming the token to "fix" it would be inventing a colour the app does not
+    // have.
+    const painted: Array<{ weight: string; surfaces: string[] }> = [
+      { weight: "text", surfaces: ["canvas", "surface", "surface-raised"] },
+      { weight: "text-muted", surfaces: ["canvas", "surface"] },
+    ];
+    for (const tone of ["dark", "light"] as const) {
+      for (const { weight, surfaces } of painted) {
+        for (const surface of surfaces) {
+          const backdrop = parseColour(rawToken(`--app-${surface}-${tone}`) ?? "");
+          expect(backdrop, `the ${tone} palette declares no ${surface} colour`).not.toBeNull();
+          const ink = parseColour(rawToken(`--app-${weight}-${tone}`) ?? "");
+          expect(ink, `the ${tone} palette declares no ${weight} colour`).not.toBeNull();
+          const ratio = contrastRatio(ink as Rgba, backdrop as Rgba);
+          expect(
+            ratio,
+            `${rawToken(`--app-${weight}-${tone}`)} on ${rawToken(`--app-${surface}-${tone}`)} ` +
+              `(${tone} ${surface}) measures ${ratio.toFixed(2)}:1, under the ${AA_NORMAL_TEXT}:1 floor`,
+          ).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+        }
+      }
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- *
+ * One container, populated, painted twice
+ * ------------------------------------------------------------------------- */
+
+describe("the showcase draws one populated app view, not three diagrams", () => {
+  it("serves a single split container instead of a row of miniature windows", () => {
+    if (!built) {
+      expect(required, BUILD_HINT).toBe(false);
+      return;
+    }
+    const section = servedShowcase();
+    expect(section, "the served page carries no themes showcase").not.toBe("");
+    expect(
+      (section.match(/app-mock--split/g) ?? []).length,
+      "the showcase does not serve exactly one split container",
+    ).toBe(1);
+    // The three side-by-side miniatures are what the maintainer asked to replace;
+    // the third mode is now the slanted boundary rather than a third picture.
+    expect(section, "a third miniature window is still served").not.toMatch(/app-mock--system/);
+    expect(
+      (section.match(/<figure\b/g) ?? []).length,
+      "the container is not served as one figure",
+    ).toBe(1);
+  });
+
+  it("serves the demo's real column headers, types and cell values", () => {
+    if (!built) {
+      expect(required, BUILD_HINT).toBe(false);
+      return;
+    }
+    const section = servedShowcase();
+    for (const column of SHOWN_COLUMNS) {
+      const declared = USERS.columns.find((candidate) => candidate.name === column)!;
+      expect(section, `the picture's header never names the column ${column}`).toContain(`>${column}<`);
+      expect(
+        section,
+        `the picture does not print the app's abbreviated type for ${column} (${abbreviateType(declared.data_type)})`,
+      ).toContain(`>${abbreviateType(declared.data_type)}<`);
+    }
+    for (const row of SHOWN_ROWS) {
+      for (const value of row) {
+        expect(section, `the picture never serves the demo value "${value}"`).toContain(value);
+      }
+    }
+    expect(section, "the picture does not report how many rows it shows").toContain(
+      `${SHOWN_ROWS.length} rows`,
+    );
+  });
+
+  it("paints the whole view twice, once per palette, so the halves cannot drift", () => {
+    if (!built) {
+      expect(required, BUILD_HINT).toBe(false);
+      return;
+    }
+    const section = servedShowcase();
+    expect((section.match(/app-mock--dark/g) ?? []).length, "the picture has no dark half").toBe(1);
+    expect((section.match(/app-mock--light/g) ?? []).length, "the picture has no light half").toBe(1);
+    // Every value of the demo appears once per half: the light copy is a duplicate
+    // of the same markup, not a second, hand-made picture that could disagree. (A
+    // value the demo repeats is expected as many times as it occurs in the rows,
+    // twice over; the id column is skipped because `split("1")` would count class
+    // names like `h-1`.)
+    for (const value of new Set(SHOWN_ROWS.flat().filter((cell) => /[a-z]/i.test(cell)))) {
+      const occurrences = SHOWN_ROWS.flat().filter((cell) => cell === value).length;
+      expect(
+        section.split(value).length - 1,
+        `"${value}" is not painted once in each half`,
+      ).toBe(occurrences * 2);
+    }
+  });
+
+  it("hides the picture from the accessibility tree and names both halves beside it", () => {
+    if (!built) {
+      expect(required, BUILD_HINT).toBe(false);
+      return;
+    }
+    const section = servedShowcase();
+    for (const match of section.matchAll(/<div class="app-mock--(?:dark|light) app-mock__layer"[^>]*>/g)) {
+      expect(match[0], `a palette layer is exposed to the accessibility tree: ${match[0]}`).toContain(
+        'aria-hidden="true"',
+      );
+    }
+    const caption = /<figcaption[^>]*>([\s\S]*?)<\/figcaption>/.exec(section);
+    expect(caption, "the split container carries no caption").not.toBeNull();
+    const text = caption![1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    expect(text, "the caption does not label the left half").toContain("Dark");
+    expect(text, "the caption does not label the right half").toContain("Light");
+    expect(text.toLowerCase(), "the caption does not say what the boundary is").toContain("system");
+  });
+
+  it("worries about the narrow viewport structurally: hidden columns, truncation, no fixed widths", () => {
+    if (!built) {
+      expect(required, BUILD_HINT).toBe(false);
+      return;
+    }
+    const section = servedShowcase();
+    // At 390 px the picture drops its widest column rather than scrolling a table
+    // the container cannot fit: the email column is `hidden` and returns at `md`.
+    // (A browser still has to confirm the page itself does not scroll sideways;
+    // the measured screenshot at 390 is what says that.)
+    const layer = /<div class="app-mock--dark app-mock__layer"[\s\S]*?<div class="app-mock--light/.exec(section);
+    expect(layer, "the dark half is not served before the light one").not.toBeNull();
+    const dark = layer![0];
+    const cells = [...dark.matchAll(/<div class="([^"]*\bcol-span-[^"]*)"/g)].map((match) =>
+      match[1].split(/\s+/),
+    );
+    expect(cells.length, "the picture serves no grid cells").toBeGreaterThan(0);
+    expect(
+      cells.some((classes) => classes.includes("hidden") && classes.includes("md:block")),
+      "no column is dropped for the narrow viewport, so the widest one would be clipped",
+    ).toBe(true);
+    for (const classes of cells) {
+      expect(classes, `a cell does not truncate: ${classes.join(" ")}`).toContain("truncate");
+      expect(
+        classes.some((name) => /^(?:w|min-w)-\[/.test(name)),
+        `a cell writes a fixed width, which cannot fit a 390 px container: ${classes.join(" ")}`,
+      ).toBe(false);
+    }
+    // Four columns per row: two mobile spans (the email cell is hidden) and four
+    // from `md` up, each summing to the grid's twelve.
+    for (let row = 0; row < cells.length; row += SHOWN_COLUMNS.length) {
+      const group = cells.slice(row, row + SHOWN_COLUMNS.length);
+      const base = group.filter((classes) => !classes.includes("hidden"));
+      const sum = (tokens: string[], prefix: string) =>
+        tokens.reduce((total, name) => {
+          const match = new RegExp(`^${prefix}:?col-span-(\\d+)$`).exec(name);
+          return total + (match ? Number(match[1]) : 0);
+        }, 0);
+      expect(
+        sum(base.flat(), ""),
+        `a row does not fill the 12-column grid at the base breakpoint: ${JSON.stringify(base)}`,
+      ).toBe(12);
+      expect(
+        sum(group.flat(), "md"),
+        `a row does not fill the 12-column grid at md: ${JSON.stringify(group)}`,
+      ).toBe(12);
+    }
+  });
 });
 
 /* ------------------------------------------------------------------------- *
@@ -232,7 +457,7 @@ describe("the showcase shows the application's real palette", () => {
  * ------------------------------------------------------------------------- */
 
 describe("the showcase adds no JavaScript", () => {
-  it("its component is a template and a stylesheet reference only", () => {
+  it("its component is a template, its stylesheet and the demo's own data", () => {
     expect(componentSource, "the showcase component is missing").not.toBe("");
     for (const construct of [
       { pattern: /<script\b/i, what: "a <script> element" },
@@ -243,15 +468,24 @@ describe("the showcase adds no JavaScript", () => {
     ]) {
       expect(construct.pattern.test(componentSource), `ThemeShowcase.astro carries ${construct.what}`).toBe(false);
     }
-    expect(/\bimport\b[^;]*\bfrom\b/.test(componentSource.replace(/<!--[\s\S]*?-->/g, "")), "the showcase imports a module").toBe(
-      false,
+    // One import, and only one: the demo database's data module, read while the
+    // page is built. An `.astro` frontmatter never reaches the browser, so this is
+    // markup and CSS like everything else here — `panel-payload.test.ts` measures
+    // the claim, and so does the reviewer's `scripts/measure-payload.ts`.
+    const imports = [...componentSource.matchAll(/^\s*import\s+[\s\S]*?\bfrom\s+["']([^"']+)["']/gm)].map(
+      (match) => match[1],
     );
+    expect(imports, "the showcase imports something other than the demo's data").toEqual([
+      "../hero/demoData",
+    ]);
   });
 
-  it("its stylesheet paints colour and nothing else", () => {
+  it("its stylesheet paints and nothing else", () => {
     // The exemption `www/DESIGN.md` declares is for the *application's palette*
-    // inside a bounded element. Layout, spacing, radii and motion are site
-    // decisions and belong in the governed markup, so they may not appear here.
+    // inside a bounded element: the backgrounds, the text and the hairlines the
+    // window is drawn with. Layout, spacing, radii, the slant and the interaction
+    // states are site decisions and belong in the governed markup and
+    // `global.css`, so they may not appear here.
     const css = stylesheetSource.replace(/\/\*[\s\S]*?\*\//g, "");
     expect(css, "src/styles/app-preview.css is missing").not.toBe("");
     for (const match of css.matchAll(/(^|[{};]\s*)([a-z-]+)\s*:\s*([^;{}]+)/g)) {
@@ -259,7 +493,7 @@ describe("the showcase adds no JavaScript", () => {
       const value = match[3].trim();
       if (property.startsWith("--")) continue;
       expect(
-        ["background-color"],
+        ["background-color", "color", "border-color"],
         `app-preview.css writes ${property}: ${value}; the exemption is for paint only`,
       ).toContain(property);
       expect(value, `app-preview.css writes ${property}: ${value}, which is not one of its own tokens`).toMatch(
@@ -325,7 +559,73 @@ describe("the showcase adds no JavaScript", () => {
 });
 
 /* ------------------------------------------------------------------------- *
- * What a visitor gets: every preset, every theme, and a usable control
+ * The slant: one boundary, drawn in CSS, in the artifact a visitor gets
+ * ------------------------------------------------------------------------- */
+
+describe("the two halves are divided by a real slanted edge", () => {
+  /** The `clip-path` polygon the served stylesheet gives the light half. */
+  function servedSlant(): { selectors: string; body: string; points: Array<[number, number]> } | null {
+    for (const rule of cssRules(servedCss())) {
+      const polygon = /clip-path: ?polygon\(([^)]*)\)/.exec(rule.body);
+      if (!polygon) continue;
+      const points = polygon[1]
+        .split(",")
+        .map((pair) => pair.trim().split(/\s+/))
+        .map(([x, y]) => [Number.parseFloat(x), Number.parseFloat(y)] as [number, number]);
+      return { selectors: rule.selectors, body: rule.body, points };
+    }
+    return null;
+  }
+
+  it("clips the light copy rather than painting a vertical seam", () => {
+    if (!built) {
+      expect(required, BUILD_HINT).toBe(false);
+      return;
+    }
+    const slant = servedSlant();
+    expect(slant, "the served stylesheet carries no clip-path, so the halves meet on a vertical line").not.toBeNull();
+    expect(slant!.selectors, "the clip-path is not applied to the light half alone").toContain("app-mock--light");
+    expect(slant!.body, "the clipped half is not laid over the other one").toMatch(/position: ?absolute/);
+    expect(slant!.body, "the two halves are not the same box").toMatch(/inset: ?0/);
+
+    // Four corners, and the left edge leans: the points where the boundary starts
+    // (the dark/light seam) are diagonal, not vertical. Reading the polygon is the
+    // assertion that the division is a slant and not a seam that merely looks fine.
+    expect(slant!.points, "the clip-path is not a polygon of four corners").toHaveLength(4);
+    const leftEdge = slant!.points.filter(([x]) => x !== 0 && x !== 100);
+    expect(leftEdge, "the polygon has no slanted edge").toHaveLength(2);
+    const [top, bottom] = leftEdge;
+    expect(
+      top[0],
+      `the boundary runs from ${top[0]}% at the top to ${bottom[0]}% at the bottom: that is a vertical seam`,
+    ).not.toBe(bottom[0]);
+    expect(top[0], "the boundary does not pass through the middle of the window").toBeGreaterThan(50);
+    expect(bottom[0], "the boundary does not pass through the middle of the window").toBeLessThan(50);
+  });
+
+  it("keeps the slant a slant on a phone, where a percentage leans less", () => {
+    // The angle is a fraction of the container's width, so the same fraction is a
+    // smaller lean in a 300 px window. Below `md` the boundary leans further, so
+    // the picture reads as a slash on a phone instead of a nearly straight seam.
+    // Both polygons live in `global.css`: geometry is site chrome, not palette.
+    const polygons = [...globalStylesheetSource.matchAll(/clip-path: polygon\(([^)]*)\)/g)];
+    expect(polygons.length, "global.css declares no slant at all").toBeGreaterThanOrEqual(1);
+    expect(
+      polygons.length,
+      "the slant has no narrow-viewport form, so it flattens to a seam at 390 px",
+    ).toBeGreaterThanOrEqual(2);
+    expect(globalStylesheetSource, "the narrow slant is not behind a media query").toMatch(
+      /@media[^{]*\(max-width: ?48rem\)[^{]*\{[\s\S]*?clip-path: polygon/,
+    );
+    // ... and the palette stylesheet is not where any of that lives.
+    expect(stylesheetSource, "app-preview.css carries geometry, which is not the palette").not.toMatch(
+      /clip-path/,
+    );
+  });
+});
+
+/* ------------------------------------------------------------------------- *
+ * What a visitor gets: every preset, every half, and a usable control
  * ------------------------------------------------------------------------- */
 
 describe.skipIf(!built && !required)("the served showcase", () => {
@@ -336,26 +636,6 @@ describe.skipIf(!built && !required)("the served showcase", () => {
       expect(at, `the served showcase never names the preset ${APP_PRESETS[index]}`).toBeGreaterThan(-1);
     }
     expect([...positions].sort((a, b) => a - b), "the presets are not served in the app's order").toEqual(positions);
-  });
-
-  it("serves the three themes, each as a miniature of the app window", () => {
-    const section = servedShowcase();
-    const captions = [...section.matchAll(/<figcaption[^>]*>([\s\S]*?)<\/figcaption>/g)].map((match) =>
-      match[1].replace(/<[^>]+>/g, "").trim(),
-    );
-    expect(captions, "the served showcase does not name the three themes").toEqual(["Dark", "Light", "System"]);
-    for (const theme of ["dark", "light", "system"]) {
-      expect(section, `the served showcase carries no ${theme} window`).toContain(`app-mock--${theme}`);
-    }
-  });
-
-  it("hides the miniature windows from the accessibility tree, and names them outside it", () => {
-    const section = servedShowcase();
-    const mocks = [...section.matchAll(/<div[^>]*class="[^"]*\bapp-mock\b[^"]*"[^>]*>/g)].map((match) => match[0]);
-    expect(mocks.length, "the served showcase carries no miniature window").toBeGreaterThanOrEqual(3);
-    for (const mock of mocks) {
-      expect(mock, `a miniature window is exposed to the accessibility tree: ${mock}`).toContain('aria-hidden="true"');
-    }
   });
 
   it("groups the accent picker under one label, and names every option", () => {
@@ -403,6 +683,42 @@ describe.skipIf(!built && !required)("the served showcase", () => {
       expect(classes, `an accent control is display:none, so it cannot be focused: ${input}`).not.toContain("hidden");
       expect(input, `an accent control is taken out of the tab order: ${input}`).not.toMatch(/tabindex="-/);
     }
+  });
+
+  it("repaints both halves from one checked radio, with no script", () => {
+    // Nine of the ten presets are overrides of the first; all ten are asserted so
+    // a preset cannot be left painting only one half (or nothing).
+    const css = servedCss().replace(/\s+/g, " ");
+    for (const [index, preset] of APP_PRESETS.entries()) {
+      const position = index + 1;
+      const override = new RegExp(
+        `\\.app-palette:has\\(#showcase-accent-${position}:checked\\)\\{--app-accent: ?var\\(--accent-${position}\\)\\}`,
+      );
+      expect(
+        override.test(css),
+        `the served stylesheet has no \`:has(#showcase-accent-${position}:checked)\` rule setting ` +
+          `--app-accent to --accent-${position} (${preset}), so that swatch repaints nothing`,
+      ).toBe(true);
+    }
+
+    // The accent is inherited by both layers, so the rule that paints with it must
+    // not be bound to one palette. If it were, one half would keep the old accent.
+    const accentRules = cssRules(stylesheetSource).filter((rule) =>
+      /background-color: ?var\(--app-accent/.test(rule.body),
+    );
+    expect(accentRules.length, "app-preview.css paints nothing with the accent, so picking a swatch shows no change").toBeGreaterThan(0);
+    for (const rule of accentRules) {
+      expect(
+        rule.selectors,
+        `the accent is painted by ${rule.selectors}, which is bound to one palette — the other half would not repaint`,
+      ).not.toMatch(/app-mock--(?:dark|light)/);
+    }
+    // ... and both halves are inside the scope that carries the checked radio.
+    const section = servedShowcase();
+    const scope = section.indexOf("app-palette");
+    expect(scope, "the container is not inside the accent picker's scope").toBeGreaterThan(-1);
+    expect(section.indexOf("app-mock--dark"), "the dark half is outside the accent scope").toBeGreaterThan(scope);
+    expect(section.indexOf("app-mock--light"), "the light half is outside the accent scope").toBeGreaterThan(scope);
   });
 
   it("marks the selection with a ring and a size change, not with the swatch's colour", () => {

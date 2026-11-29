@@ -294,6 +294,19 @@ function describeElement(tag: string, attributes: string): string {
   return tag;
 }
 
+/**
+ * One attribute of an element's start tag: its name, and its value verbatim
+ * (quotes included) when it has one.
+ *
+ * Attributes are walked as name/value pairs rather than searched as text, because
+ * a *class* named `hidden` (`class="… hidden md:block"`) is a stylesheet concern
+ * with its own review — the markup check is for the `hidden` attribute, and
+ * reading a class list as one flagged a responsive column swap as content hidden
+ * from a visitor without scripts. Consuming a quoted value in one step is what
+ * makes that distinction possible.
+ */
+const ATTRIBUTE = /([a-zA-Z_:][-\w:.]*)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'=<>`]+))?/g;
+
 /** Every element the served markup itself takes out of the first painted frame. */
 export function hiddenByMarkup(html: string): HiddenMarkup[] {
   const found: HiddenMarkup[] = [];
@@ -319,8 +332,9 @@ export function hiddenByMarkup(html: string): HiddenMarkup[] {
       }
     }
 
-    for (const hidden of attributes.matchAll(/(?:^|\s)hidden(?:\s*=\s*(["'])([^"']*)\1)?(?=\s|\/?$)/gi)) {
-      found.push({ element, how: hidden[1] ? `hidden="${hidden[2]}"` : "hidden" });
+    for (const attribute of attributes.matchAll(ATTRIBUTE)) {
+      if (attribute[1].toLowerCase() !== "hidden") continue;
+      found.push({ element, how: attribute[2] ? `hidden=${attribute[2]}` : "hidden" });
     }
   }
   return found;
@@ -347,6 +361,7 @@ describe("the markup check finds hiding, and only hiding", () => {
       '<section id="features" style="opacity:0">x</section>',
       '<div class="hidden md:flex">a responsive half</div>',
       '<span class="theme-icon-sun hidden">\u2600</span>',
+      '<div class="app-mock__cell hidden md:block">a column that returns at md</div>',
       "<p hidden>gone</p>",
       '<span style="display: none !important">gone</span>',
       '<a hidden="until-found">findable</a>',

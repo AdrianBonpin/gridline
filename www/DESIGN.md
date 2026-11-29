@@ -49,9 +49,10 @@ around it — the one description of the stop on screen, the dots that pick a st
 is page furniture and lives in `src/components/tour/**`, where this document governs it. The replica's
 token layer is the second entry for the same reason: it carries the application's `@theme` values, not
 the site's. The third is the themes-and-accents showcase's palette: ten accent presets and two theme
-palettes are the application's own colours, shown as pictures of the app, so they are declared and
-painted in one bounded stylesheet while the showcase's layout, spacing and states stay here, in the
-site's tokens.
+palettes are the application's own colours, painted into one picture of an app window (the demo's
+`users` table, rendered twice — once per palette — and divided by a slanted edge), so they are declared
+and painted in one bounded stylesheet while the showcase's layout, spacing, the slant and the picker's
+states stay here, in the site's tokens.
 
 ```json design-scale
 {
@@ -67,7 +68,7 @@ site's tokens.
     },
     {
       "glob": "src/styles/app-preview.css",
-      "reason": "The themes-and-accents showcase's palette: the desktop application's ten accent presets (in AccentPicker.tsx's order) and its two theme palettes (desktop/src/index.css's @theme and :root.light), declared under names of their own (--accent-1…--accent-10, --app-*…) and painted into three miniature app windows by src/components/sections/ThemeShowcase.astro. Its authority is the application: the request was to show the themes and accents the app actually ships, so judging these values against the website's scale would make the picture wrong. The exemption is the palette only — layout, spacing, radii, motion and the picker's checked/focus states stay in the component and in global.css, written from the site's tokens; the file declares no site token, every selector it writes is scoped to .app-palette or .app-mock, and src/lib/theme-showcase.test.ts fails if it grows a value the application does not declare."
+      "reason": "The themes-and-accents showcase's palette: the desktop application's ten accent presets (in AccentPicker.tsx's order) and its two theme palettes (desktop/src/index.css's @theme and :root.light), declared under names of their own (--accent-1 to --accent-10, --app-*...) and painted by src/components/sections/ThemeShowcase.astro into one picture of an app window: the demo's users table, rendered twice and divided by a slanted edge. Its authority is the application. The request was to show the themes and accents the app actually ships, and the window is drawn with the app's own values (canvas, surface, raised, border, text, muted, accent), so judging those values against the website's scale would make the picture wrong. The exemption is the palette only, and it covers what the file paints with: background colours, text colours, and the colour of the grid's hairline, whose width and style come from the component's own utilities. Everything else is site chrome and stays under this document: layout, spacing, radii, the slant's clip-path, the picker's checked and focus states, and the caption, all in the component and in global.css. The file declares no site token, writes no dimension, every selector it writes is scoped to .app-palette or .app-mock, and src/lib/theme-showcase.test.ts fails if it grows a value the application does not declare or a property that is not paint."
     }
   ]
 }
@@ -543,6 +544,20 @@ colour and its own spacing steps — and nothing that is not declared.
   `AppImage`), never a promoted row's long title. Its choices are ordinary in-page links to the rows
   they name, so they work with scripts blocked; the one in force carries `aria-current` and `--accent`.
   It is read after the builds it switches between.
+- **Themed app window** (`.app-mock--split`): the themes showcase's one picture — a bordered surface at
+  radius `xl` on the site's `--border`, holding the demo's `users` table in the desktop application's
+  grid geometry (mono `xs` cells, padding step 3 / step 2, 1px hairlines, a twelve-column grid whose
+  spans are the app's proportions rather than fixed widths). The same markup is rendered twice: the dark
+  copy in flow, the light copy laid over it with `position: absolute` and clipped by a **`clip-path`
+  polygon** whose boundary leans 12% of the container's width across its height (24% below `md`, where
+  the same fraction would read as a near-vertical seam). Duplicates are the point: one view cannot be
+  two palettes at once, and identical markup is what keeps the halves from drifting apart. Its palette
+  is the declared exemption in `src/styles/app-preview.css`; its geometry, the slant and the caption are
+  site chrome, so they live in `global.css` and in the component, written from the tokens above.
+  Everything inside the picture is `aria-hidden`, and the `figcaption` names the two halves (`Dark`,
+  `Light`) and says what the boundary is (`System`), so the picture is described rather than read out.
+  Below `md` the email column is dropped (`hidden`, returning at `md`) and cells truncate: a table is
+  fitted by showing fewer columns, never by scrolling the picture sideways.
 - **FAQ row** (`.faq-item`): `--surface`, hairline, radius `xl`; the summary is padding step 4 / step 5,
   the body step 6. The chevron turns with the `base` duration.
 - **Navigation link** (`.nav-link`): `--text-muted`, `--text` on hover, and a 1px accent underline that
