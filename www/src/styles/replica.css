@@ -1,0 +1,106 @@
+/*
+ * The Demo Replica's token layer: the desktop application's own design system.
+ *
+ * The replica's authority is `desktop/src`, not this website. The app's
+ * components are written entirely in class strings that depend on its `@theme`
+ * tokens — `bg-canvas`, `bg-surface`, `bg-surface-raised`, `border-border`,
+ * `hover:border-border-hover`, `text-text`, `text-text-muted`, `text-accent`,
+ * `font-heading` — so the faithful way to show the app on the site is to define
+ * those tokens and then write the app's markup. This file is that layer;
+ * `www/src/components/hero/**` is the only code that uses it.
+ *
+ * **Nothing leaks into the site's design.** No site page, layout or component
+ * outside `hero/**` writes any of these class names (`bg-canvas`, `text-text`,
+ * `bg-surface`, `border-border`, `text-accent`, `font-heading`), and the site's
+ * own tokens are a different namespace entirely (`--bg`, `--surface`, `--border`,
+ * `--text`, `--accent`), so the utilities this block enables exist only where the
+ * replica asks for them and the site's sections keep the values DESIGN.md
+ * declares. `www/DESIGN.md` records `src/styles/replica.css` as an exemption
+ * beside `src/components/hero/**` for the same reason: its values are the
+ * application's, and judging them against the website's scale would be judging
+ * the app by the wrong authority.
+ *
+ * The block below is the application's `@theme` from `desktop/src/index.css`,
+ * verbatim.
+ */
+@theme {
+  --color-canvas: #0A0A0B;
+  --color-surface: #18181B;
+  --color-surface-raised: #27272A;
+  --color-border: #27272A;
+  --color-border-hover: #3F3F46;
+  --color-text: #FAFAFA;
+  --color-text-muted: #A1A1AA;
+  --color-accent: #2563EB;
+  --color-accent-hover: #1D4ED8;
+  --color-accent-muted: #60A5FA;
+  --font-family-heading: "Space Mono", monospace;
+  --font-family-sans: "Outfit", sans-serif;
+
+  --animate-toolbar-pulse: toolbar-pulse 1.6s ease-in-out infinite;
+  --animate-pending-ring: pending-ring 1.6s ease-in-out infinite;
+
+  @keyframes toolbar-pulse {
+    0%, 100% { opacity: 0; }
+    50% { opacity: 0.12; }
+  }
+
+  @keyframes pending-ring {
+    0%, 100% { box-shadow: inset 0 0 0 2px rgba(249, 115, 22, 0.9); }
+    50% { box-shadow: inset 0 0 0 2px rgba(249, 115, 22, 0.12); }
+  }
+
+  /*
+   * One token the application declares but does not reach, added here rather
+   * than in the block above so the two files stay line-for-line comparable:
+   * `desktop/src/index.css` sets `--font-family-heading` and then writes
+   * `font-heading` in its markup (ActionRow, the data grid's cells and header,
+   * ...). Tailwind v4 namespaces font families under `--font-*`, so that token
+   * produces `font-family-heading` and the `font-heading` the app actually
+   * writes resolves to nothing — the app's headings inherit the body face. The
+   * replica keeps the app's class strings *and* the app's declared headings, by
+   * aliasing the name the markup uses to the value the app declares.
+   */
+  --font-heading: "Space Mono", monospace;
+}
+
+/*
+ * The light theme. The app is dark-first, and `.light` is toggled on the root —
+ * which is also how this site switches theme (`html.light` in `global.css`), so
+ * the replica follows the visitor's choice with the app's own light values.
+ * Values from `desktop/src/index.css` → `:root.light`.
+ */
+html.light {
+  --color-canvas: #FAFAFA;
+  --color-surface: #FFFFFF;
+  --color-surface-raised: #F4F4F5;
+  --color-border: #E4E4E7;
+  --color-border-hover: #D4D4D8;
+  --color-text: #18181B;
+  --color-text-muted: #71717A;
+}
+
+/*
+ * The app's own text defaults, scoped to the replica's root (`ReplicaWindow` and
+ * the static timeline steps render panels inside these). The app sets them on
+ * `html, body`; a website cannot, so the replica's root carries them instead:
+ * body text in Outfit, antialiased, on the app's canvas.
+ */
+.replica-surface {
+  background-color: var(--color-canvas);
+  color: var(--color-text);
+  font-family: var(--font-family-sans);
+  -webkit-font-smoothing: antialiased;
+  /*
+   * Native controls follow `color-scheme`, and the app declares it on its root
+   * (`:root { color-scheme: dark }`, `:root.light { color-scheme: light }`). This
+   * page sets a single `dark light` meta, so without this the replica's cells
+   * would keep dark checkboxes in the light theme — a `checked` accent fill on a
+   * black box. Inherited from the replica's root, it reaches only the replica.
+   */
+  color-scheme: dark;
+}
+
+html.light .replica-surface {
+  color-scheme: light;
+}

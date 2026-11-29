@@ -1,183 +1,570 @@
-import { useState } from "react";
-import { ArrowUpRight, Database, Folder, Home, Star } from "lucide-react";
+import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import {
+  ChevronDown,
+  ChevronRight,
+  Command,
+  Database,
+  Download,
+  Filter,
+  Folder as FolderIcon,
+  FolderPlus,
+  Home,
+  Plus,
+  Search,
+  Settings as SettingsIcon,
+  Tag as TagIcon,
+  Upload,
+} from "lucide-react";
 import {
   dbTypeLabels,
   demoConnections,
   demoFolders,
+  demoRecent,
+  demoTags,
+  environmentStyles,
+  tagByName,
   type DemoConnection,
+  type DemoDbType,
 } from "../demoData";
 import type { PanelProps } from "../../tour/types";
 
 /**
- * Home: the saved connections, grouped by folder, with the starred ones kept
- * at the top. This is the stop that used to be unreachable, and the reason the
- * rail has a Home destination at all.
+ * Home: the saved connections, ported from the app's `HomeScreen`, `ActionRow`,
+ * `SearchBar`, `RecentConnectionsStrip`, `FolderBreadcrumb`, `ConnectionGrid`,
+ * `ConnectionCard`, `TagBadge` and `DbIcon`.
  *
- * Real here: the filter, the folder drill-down, the star toggles, and opening a
- * connection (it labels the replica's window and shows the demo schema). Ticket
- * 13 and the connection-form work add the parts the application has and this
- * does not: drag-to-folder, tag filters, the ⋮ actions menu, and per-card
- * connection tests.
+ * The layout is the app's, top to bottom: the centred `max-w-xl` pill search with
+ * its ⌘K badge, the action row (**Saved Connections** in `font-heading text-lg`;
+ * the outlined Tags and Filters pills with their count badges; a plain New Folder
+ * button; then Import / Export ⌄ and Settings on the right), the **RECENT** strip
+ * of rounded-full chips, the breadcrumb that starts at **All Connections**, and
+ * the grid — folder cards and connection cards on `repeat(auto-fill, minmax(260px,
+ * 1fr))`, which is 4-up on the 1280px tour stage.
+ *
+ * The cards are the app's cards: a rounded-xl `bg-surface` panel with a 1px
+ * `border-border` that brightens to `border-border-hover`, a `w-9 h-9 rounded-lg
+ * bg-surface-raised` icon well, a semibold name, the engine's label beside a
+ * tinted environment pill, `host:port` in `font-mono text-xs text-text-muted`, and
+ * tag pills tinted with each tag's own colour.
+ *
+ * What is real here: the search (which searches across folders, as the app's does,
+ * and says so), the tag and engine filters with the app's OR semantics and count
+ * badges, the folder drill-down and breadcrumb, the recent strip, the star filter
+ * the app keeps in its tags menu, and opening a connection (it labels the
+ * replica's window and shows the demo schema).
+ *
+ * Four departures, each stated:
+ *
+ * 1. **No card menu (⋮).** Its items — favourite, test connection, copy URL,
+ *    edit / duplicate / delete — all act on a saved connection's stored record,
+ *    which the replica does not have. A rendered menu whose every item does
+ *    nothing is the defect the tour's own inert-control test exists to catch.
+ * 2. **No bulk-selection checkbox per card, and no drag handle.** Both exist to
+ *    drive actions the replica does not have (Move to folder, bulk delete,
+ *    drag-to-file) — a checkbox or a grab handle that changes nothing is the same
+ *    defect as a menu that does nothing. For the same reason an open folder shows
+ *    no Edit / Delete controls: the app's edit the folder record.
+ * 3. **New Connection, New Folder, Import / Export and Settings lead to screens
+ *    the replica does not have** (a two-stage connection form, a folder dialog, a
+ *    file picker, the settings screen). They render where the app renders them and
+ *    each says, in one line, exactly what it does in Gridline — rather than
+ *    pretending to do it.
+ * 4. **The icon well holds a database glyph in the engine's brand colour** rather
+ *    than simple-icons' brand mark: the three marks this demo needs are 9.9 KB of
+ *    path data, and `Home` is the page's one eager chunk (see
+ *    `lib/panel-payload.test.ts`). The well, its size, its rounding and the
+ *    engine's colour are the app's; only the path is generic.
  */
+
+/** The engine's brand colour, from the app's `DB_COLORS` (simple-icons' hex). */
+const DB_COLORS: Record<DemoDbType, string> = {
+  postgresql: "#4169E1",
+  mysql: "#4479A1",
+  sqlite: "#003B57",
+};
+
+/* The app's `ui/Button.tsx` and `ui/Input.tsx`, verbatim: a pill with a 1px
+   border on every variant, and a `rounded-lg` field (pill inputs were retired in
+   the app in v0.7.0). Local, because these two panels' worth of chrome is the only
+   place the replica needs them. */
+const BUTTON =
+  "inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all cursor-pointer border border-border hover:border-border-hover";
+const VARIANT = {
+  primary: "bg-accent text-white hover:bg-accent-hover",
+  secondary: "bg-surface-raised text-text-muted hover:text-text",
+  ghost: "bg-transparent text-text-muted hover:text-text",
+};
+
+function Button({
+  variant = "primary",
+  className = "",
+  children,
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof VARIANT; children: ReactNode }) {
+  return (
+    <button className={`${BUTTON} ${VARIANT[variant]} ${className}`} {...rest}>
+      {children}
+    </button>
+  );
+}
+
+/** The app's card shell: `ConnectionCard` and the folder card share these classes. */
+const CARD =
+  "relative group rounded-xl border transition-colors bg-surface border-border hover:border-border-hover";
+
+/** The app's dropdown surface (ActionRow's selection menu, ImportExportMenu, the filter menus). */
+const MENU = "absolute mt-1 rounded-xl bg-surface border border-border py-1 z-20 shadow-lg";
+
+/** One checkbox row in a filter menu. */
+function FilterRow({
+  label,
+  checked,
+  onToggle,
+}: {
+  label: string;
+  checked: boolean;
+  onToggle(): void;
+}) {
+  return (
+    <label
+      className={`flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs cursor-pointer transition-colors ${
+        checked ? "bg-accent/10" : "hover:bg-surface-raised"
+      }`}
+    >
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={onToggle}
+        className="w-4 h-4 rounded border-border accent-accent cursor-pointer"
+      />
+      <span className={checked ? "text-accent" : "text-text"}>{label}</span>
+    </label>
+  );
+}
+
+/** `TagBadge`: the tag's colour at full strength on its own 8% fill; a `<button>`
+ * when it toggles a filter, exactly as the app renders it. */
+function TagBadge({ name, onToggle }: { name: string; onToggle?: (name: string) => void }) {
+  const tag = tagByName(name);
+  const style = { borderColor: tag.color, color: tag.color, backgroundColor: `${tag.color}15` };
+  const className = `text-xs px-2 py-0.5 rounded-full border ${onToggle ? "cursor-pointer hover:brightness-125" : ""}`;
+  return onToggle ? (
+    <button type="button" onClick={() => onToggle(name)} className={className} style={style}>
+      {tag.name}
+    </button>
+  ) : (
+    <span className={className} style={style}>
+      {tag.name}
+    </span>
+  );
+}
+
+/** `DbIcon`: the app's 20px mark in its rounded-square well. */
+const DbIcon = ({ type }: { type: DemoDbType }) => (
+  <Database size={20} style={{ color: DB_COLORS[type] }} aria-hidden="true" />
+);
 
 export default function HomePanel({ workspace, onSelectStop }: PanelProps) {
   const [folder, setFolder] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
-  const [starred, setStarred] = useState<string[]>(
-    demoConnections.filter((connection) => connection.favorite).map((connection) => connection.id),
-  );
+  const [tagFilter, setTagFilter] = useState<string[]>([]);
+  const [dbFilter, setDbFilter] = useState<DemoDbType[]>([]);
+  const [menu, setMenu] = useState<null | "tags" | "filters" | "io">(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const wanted = filter.trim().toLowerCase();
+  const searching = wanted.length > 0;
+  const hasFilters = tagFilter.length > 0 || dbFilter.length > 0;
+
+  const toggle = <T,>(list: T[], value: T): T[] =>
+    list.includes(value) ? list.filter((entry) => entry !== value) : [...list, value];
+
+  /** The app's filter rules: the search text, any selected tag, any selected engine. */
   const matches = (connection: DemoConnection) =>
-    !wanted ||
-    connection.name.toLowerCase().includes(wanted) ||
-    connection.host.toLowerCase().includes(wanted) ||
-    connection.tags.some((tag) => tag.includes(wanted));
+    (!searching ||
+      connection.name.toLowerCase().includes(wanted) ||
+      connection.host.toLowerCase().includes(wanted) ||
+      connection.tags.some((tag) => tag.includes(wanted))) &&
+    (tagFilter.length === 0 || connection.tags.some((tag) => tagFilter.includes(tag))) &&
+    (dbFilter.length === 0 || dbFilter.includes(connection.db_type));
 
   const visible = demoConnections.filter(matches);
-  const toggleStar = (id: string) =>
-    setStarred((previous) =>
-      previous.includes(id) ? previous.filter((entry) => entry !== id) : [...previous, id],
-    );
+  // A folder card is hidden when a filter excludes everything in it, unless the
+  // folder itself carries a selected tag — the app's rule.
+  const folders =
+    searching || folder !== null
+      ? []
+      : demoFolders.filter(
+          (candidate) =>
+            !hasFilters ||
+            candidate.tags.some((tag) => tagFilter.includes(tag)) ||
+            demoConnections.some(
+              (connection) => connection.folder === candidate.name && matches(connection),
+            ),
+        );
+  const direct = searching ? visible : visible.filter((connection) => connection.folder === folder);
+  const itemCount = (name: string) =>
+    demoConnections.filter((connection) => connection.folder === name).length;
+  /** The tags connections actually carry: a folder's own tags are not filters. */
+  const connectionTags = demoTags.filter((tag) =>
+    demoConnections.some((connection) => connection.tags.includes(tag.name)),
+  );
 
   const open = (connection: DemoConnection) => {
     workspace.openConnection(connection.name);
     onSelectStop("explorer");
   };
 
-  const cards = (connections: DemoConnection[]) => (
-    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
-      {connections.map((connection) => {
-        const isStarred = starred.includes(connection.id);
-        return (
-          <article
-            key={connection.id}
-            className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2"
-          >
-            <div className="flex items-start gap-2">
-              <Database size={12} className="mt-0.5 shrink-0 text-[var(--text-muted)]" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[11px] text-[var(--text)]">{connection.name}</p>
-                <p className="truncate text-[9px] text-[var(--text-muted)]">
-                  {dbTypeLabels[connection.db_type]} · {connection.host}
-                </p>
-                <div className="mt-1 flex flex-wrap items-center gap-1">
-                  <span className="rounded border border-[var(--border)] px-1 text-[9px] text-[var(--text-muted)]">
-                    {connection.environment}
-                  </span>
-                  {connection.tags.map((tag) => (
-                    <span key={tag} className="text-[9px] text-[var(--text-subtle)]">
-                      #{tag}
-                    </span>
-                  ))}
-                </div>
-              </div>
-              <button
-                type="button"
-                aria-label={`${isStarred ? "Unstar" : "Star"} ${connection.name}`}
-                aria-pressed={isStarred}
-                onClick={() => toggleStar(connection.id)}
-                className={`shrink-0 rounded p-0.5 ${
-                  isStarred ? "text-[var(--accent)]" : "text-[var(--text-subtle)] hover:text-[var(--text)]"
-                }`}
-              >
-                <Star size={11} fill={isStarred ? "currentColor" : "none"} />
-              </button>
-            </div>
-            <button
-              type="button"
-              aria-label={`Open ${connection.name}`}
-              onClick={() => open(connection)}
-              className="mt-2 flex w-full items-center justify-between rounded border border-[var(--border)] px-1.5 py-1 text-[9px] text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--text)]"
-            >
-              Open in Explorer
-              <ArrowUpRight size={9} />
-            </button>
-          </article>
-        );
-      })}
-    </div>
+  const pill = (active: boolean) =>
+    `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium border transition-all cursor-pointer ${
+      active
+        ? "bg-accent/10 border-accent text-accent"
+        : "bg-transparent border-border text-text-muted hover:text-text hover:border-border-hover"
+    }`;
+
+  /**
+   * One sentence for the five controls whose screens the replica does not have.
+   * Each renders where the app renders it and says what it does in Gridline rather
+   * than pretending to do it — and saying it once, naming the control, keeps this
+   * the page's eager chunk.
+   */
+  const notHere = (label: string) =>
+    setNotice(`${label} opens Gridline's own screen; the replica shows the tour's panels and demo data.`);
+
+  const countBadge = (count: number) => (
+    <span className="ml-0.5 flex items-center justify-center min-w-[1.125rem] h-[1.125rem] px-1 rounded-full text-[10px] bg-accent text-white">
+      {count}
+    </span>
   );
 
   return (
     <section
       role="region"
       aria-label="Home panel"
-      className="flex min-h-0 flex-1 flex-col overflow-hidden"
+      className="replica-surface flex min-h-0 flex-1 flex-col overflow-hidden"
     >
-      <div className="flex shrink-0 items-center gap-2 border-b border-[var(--border)] px-3 py-2">
-        <Home size={12} className="text-[var(--text-muted)]" />
-        <span className="text-[11px] text-[var(--text-muted)]">Connections</span>
-        <input
-          aria-label="Search connections"
-          value={filter}
-          onChange={(event) => setFilter(event.target.value)}
-          placeholder="Search connections…"
-          className="ml-auto w-32 rounded border border-[var(--border)] bg-transparent px-2 py-1 text-[10px] text-[var(--text)] outline-none placeholder:text-[var(--text-subtle)] focus:border-[var(--accent)] md:w-48"
-        />
-      </div>
-
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
-        {folder ? (
-          <div className="space-y-2">
-            <button
-              type="button"
-              aria-label="Back to all connections"
-              onClick={() => setFolder(null)}
-              className="flex items-center gap-1 text-[10px] text-[var(--text-muted)] hover:text-[var(--text)]"
-            >
-              ← All connections
-            </button>
-            <p className="flex items-center gap-1.5 text-[11px] text-[var(--text)]">
-              <Folder size={11} className="text-[var(--text-muted)]" />
-              {folder}
-            </p>
-            {visible.filter((connection) => connection.folder === folder).length === 0 ? (
-              <p className="text-[10px] text-[var(--text-muted)]">No connection matches here.</p>
-            ) : (
-              cards(visible.filter((connection) => connection.folder === folder))
-            )}
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {visible.filter((connection) => starred.includes(connection.id)).length > 0 && (
-              <div className="space-y-1.5">
-                <p className="text-[10px] font-medium text-[var(--text-muted)]">Starred</p>
-                {cards(visible.filter((connection) => starred.includes(connection.id)))}
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <p className="text-[10px] font-medium text-[var(--text-muted)]">Folders</p>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                {demoFolders.map((name) => (
-                  <button
-                    key={name}
-                    type="button"
-                    aria-label={`Open ${name} folder`}
-                    onClick={() => setFolder(name)}
-                    className="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5 text-[11px] text-[var(--text)] hover:border-[var(--accent)]"
-                  >
-                    <span className="flex items-center gap-1.5">
-                      <Folder size={11} className="text-[var(--text-muted)]" />
-                      {name}
-                    </span>
-                    <span className="text-[9px] text-[var(--text-subtle)]">
-                      {demoConnections.filter((connection) => connection.folder === name).length}
-                    </span>
-                  </button>
-                ))}
+      {/* The app's Home is the screen a window scrolls; the replica's window is a
+          fixed-height frame, so the screen scrolls inside the frame instead. */}
+      <div className="flex-1 overflow-y-auto" style={{ overscrollBehavior: "none" }}>
+        <div className="min-h-full p-6 bg-canvas select-none max-w-7xl mx-auto">
+          {/* SearchBar */}
+          <div className="mb-6 flex items-center justify-center w-full">
+            <div className="relative w-full max-w-xl">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted" size={16} />
+              <input
+                aria-label="Search connections"
+                value={filter}
+                onChange={(event) => setFilter(event.target.value)}
+                placeholder="Search connections, folders, tags... or paste a DB URL"
+                className="w-full rounded-lg bg-surface border border-border px-4 py-2 text-sm text-text placeholder-text-muted/60 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-colors cursor-pointer pl-10 pr-14"
+              />
+              <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-0.5 px-1.5 py-0.5 rounded border border-border bg-surface-raised text-text-muted text-xs pointer-events-none">
+                <Command size={10} />
+                <span>K</span>
               </div>
             </div>
-
-            {visible.filter((connection) => connection.folder === null).length > 0 && (
-              <div className="space-y-1.5">
-                <p className="text-[10px] font-medium text-[var(--text-muted)]">Unfiled</p>
-                {cards(visible.filter((connection) => connection.folder === null))}
-              </div>
-            )}
           </div>
-        )}
+
+          {/* ActionRow */}
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between w-full gap-2">
+              <h2 className="font-heading text-lg text-text">Saved Connections</h2>
+              <Button className="shrink-0 whitespace-nowrap" onClick={() => notHere("New Connection")}>
+                <Plus size={14} /> New Connection
+              </Button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {/* TagFilterDropdown */}
+              <div className="relative inline-block">
+                <button
+                  type="button"
+                  aria-pressed={tagFilter.length > 0}
+                  onClick={() => setMenu(menu === "tags" ? null : "tags")}
+                  className={pill(tagFilter.length > 0)}
+                >
+                  <TagIcon size={14} />
+                  <span>Tags</span>
+                  {tagFilter.length > 0 && countBadge(tagFilter.length)}
+                </button>
+                {menu === "tags" && (
+                  <div className={`${MENU} left-0 min-w-[12rem] p-1.5 max-h-48 overflow-y-auto`}>
+                    {connectionTags.map((tag) => (
+                      <FilterRow
+                        key={tag.name}
+                        label={tag.name}
+                        checked={tagFilter.includes(tag.name)}
+                        onToggle={() => setTagFilter((previous) => toggle(previous, tag.name))}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* DbTypeFilterDropdown */}
+              <div className="relative inline-block">
+                <button
+                  type="button"
+                  aria-pressed={dbFilter.length > 0}
+                  onClick={() => setMenu(menu === "filters" ? null : "filters")}
+                  className={pill(dbFilter.length > 0)}
+                >
+                  <Filter size={14} />
+                  <span>Filters</span>
+                  {dbFilter.length > 0 && countBadge(dbFilter.length)}
+                </button>
+                {menu === "filters" && (
+                  <div className={`${MENU} left-0 min-w-[12rem] p-1.5`}>
+                    {(["postgresql", "mysql", "sqlite"] as DemoDbType[]).map((dbType) => (
+                      <FilterRow
+                        key={dbType}
+                        label={dbTypeLabels[dbType]}
+                        checked={dbFilter.includes(dbType)}
+                        onToggle={() => setDbFilter((previous) => toggle(previous, dbType))}
+                      />
+                    ))}
+                    <div className="border-t border-border my-1" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDbFilter([]);
+                        setTagFilter([]);
+                        setMenu(null);
+                      }}
+                      className="w-full text-left px-2 py-1.5 text-xs text-text-muted hover:text-text hover:bg-surface-raised rounded-lg transition-colors cursor-pointer"
+                    >
+                      Clear all
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <Button
+                variant="ghost"
+                className="text-xs border-0"
+                onClick={() => notHere("New Folder")}
+              >
+                <FolderPlus size={14} /> New Folder
+              </Button>
+            </div>
+
+            <div className="flex items-center gap-2 ml-auto">
+              <div className="relative">
+                <Button
+                  variant="secondary"
+                  aria-expanded={menu === "io"}
+                  onClick={() => setMenu(menu === "io" ? null : "io")}
+                >
+                  Import / Export <ChevronDown size={14} />
+                </Button>
+                {menu === "io" && (
+                  <div className={`${MENU} right-0 mt-2 min-w-[160px]`}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenu(null);
+                        notHere("Import Connections");
+                      }}
+                      className="flex items-center gap-2 px-3 py-2 text-sm text-text-muted hover:text-text hover:bg-surface-raised w-full text-left transition-colors cursor-pointer"
+                    >
+                      <Upload size={14} /> Import Connections
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenu(null);
+                        notHere("Export Connections");
+                      }}
+                      className="flex items-center gap-2 px-3 py-2 text-sm text-text-muted hover:text-text hover:bg-surface-raised w-full text-left transition-colors cursor-pointer"
+                    >
+                      <Download size={14} /> Export Connections
+                    </button>
+                  </div>
+                )}
+              </div>
+              <Button
+                variant="ghost"
+                className="text-xs"
+                onClick={() => notHere("Settings")}
+              >
+                <SettingsIcon size={14} /> Settings
+              </Button>
+            </div>
+          </div>
+
+          {notice && (
+            <p className="mb-4 rounded-lg border border-border bg-surface px-3 py-2 text-xs leading-relaxed text-text-muted">
+              {notice}
+            </p>
+          )}
+
+          {/* RecentConnectionsStrip — the app shows it at the root only. */}
+          {folder === null && !searching && (
+            <div className="mb-4">
+              <h3 className="text-xs font-medium text-text-muted uppercase tracking-wide mb-2">
+                Recent
+              </h3>
+              <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                {demoRecent.map((id) => {
+                  const connection = demoConnections.find((candidate) => candidate.id === id);
+                  return connection ? (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => open(connection)}
+                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface border border-border hover:border-border-hover text-sm text-text transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <DbIcon type={connection.db_type} />
+                      <span className="truncate max-w-[180px]">{connection.name}</span>
+                    </button>
+                  ) : null;
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* FolderBreadcrumb */}
+          <nav className="mb-4 flex items-center gap-1 text-sm text-text-muted">
+            {searching ? (
+              <>
+                <span className="flex items-center gap-1 px-2 py-1 text-text">
+                  <Search size={14} />
+                  <span>Showing Search Results</span>
+                </span>
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setFilter("")}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-text-muted hover:text-text hover:bg-surface-raised transition-colors cursor-pointer"
+                >
+                  Clear
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  aria-current={folder === null ? "page" : undefined}
+                  onClick={() => setFolder(null)}
+                  className={`flex items-center gap-1 px-2 py-1 rounded-md transition-colors ${
+                    folder === null ? "text-text" : "hover:text-text hover:bg-surface-raised"
+                  }`}
+                >
+                  <Home size={14} />
+                  <span>All Connections</span>
+                </button>
+                {folder !== null && (
+                  <>
+                    <ChevronRight size={14} />
+                    <button type="button" aria-current="page" className="px-2 py-1 rounded-md text-text">
+                      {folder}
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+          </nav>
+
+          {/* ConnectionGrid */}
+          {folders.length === 0 && direct.length === 0 ? (
+            <div className="text-center w-full py-16 text-text-muted">
+              {searching
+                ? "No connections match your search."
+                : folder !== null
+                  ? "This folder is empty. Add a connection or subfolder."
+                  : "No connections yet. Create one to get started."}
+            </div>
+          ) : (
+            <div
+              className="grid gap-3"
+              style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}
+            >
+              {folders.map((candidate) => {
+                const count = itemCount(candidate.name);
+                return (
+                  <div
+                    key={candidate.name}
+                    className={CARD}
+                  >
+                    <button
+                      type="button"
+                      aria-label={`Open ${candidate.name} folder`}
+                      onClick={() => setFolder(candidate.name)}
+                      className="w-full p-3 text-left min-w-0 cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2">
+                        <FolderIcon size={18} className="text-text-muted" />
+                        <span className="font-semibold text-sm truncate text-text">
+                          {candidate.name}
+                        </span>
+                      </div>
+                      <div className="text-xs text-text-muted mt-1">
+                        {count > 0 ? `${count} item${count === 1 ? "" : "s"}` : "Empty folder"}
+                      </div>
+                      {candidate.tags.length > 0 && (
+                        <div className="flex gap-1 flex-wrap mt-2">
+                          {candidate.tags.map((tag) => (
+                            <TagBadge key={tag} name={tag} />
+                          ))}
+                        </div>
+                      )}
+                    </button>
+                  </div>
+                );
+              })}
+
+              {direct.map((connection) => {
+                const environment = environmentStyles[connection.environment.toLowerCase()];
+                const host = connection.port
+                  ? `${connection.host}:${connection.port}`
+                  : connection.host;
+                return (
+                  <button
+                    key={connection.id}
+                    type="button"
+                    aria-label={`Open ${connection.name}`}
+                    onClick={() => open(connection)}
+                    className={`${CARD} cursor-pointer text-left w-full`}
+                  >
+                    <span className="block p-4">
+                      <span className="flex items-center gap-3 mb-2">
+                        <span className="w-9 h-9 rounded-lg bg-surface-raised border border-border flex items-center justify-center overflow-hidden">
+                          <DbIcon type={connection.db_type} />
+                        </span>
+                        <span className="flex-1 min-w-0 block">
+                          <span className="block font-semibold truncate text-text">{connection.name}</span>
+                          <span className="flex items-center gap-2">
+                            <span className="text-xs text-text-muted">
+                              {dbTypeLabels[connection.db_type]}
+                            </span>
+                            {environment && (
+                              <span
+                                className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium leading-none ${environment.className}`}
+                              >
+                                {environment.label}
+                              </span>
+                            )}
+                          </span>
+                        </span>
+                      </span>
+                      <span className="block text-xs text-text-muted mb-2 font-mono truncate">{host}</span>
+                      <span className="flex gap-1 flex-wrap max-h-[28px] whitespace-nowrap">
+                        {connection.tags.map((tag) => (
+                          <span key={tag} className="shrink-0 whitespace-nowrap">
+                            <TagBadge
+                              name={tag}
+                              onToggle={(name) => setTagFilter((previous) => toggle(previous, name))}
+                            />
+                          </span>
+                        ))}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
     </section>
   );

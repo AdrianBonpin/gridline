@@ -2,17 +2,30 @@ import { ListChecks, Play, Table2, X } from "lucide-react";
 import type { WorkspaceTab } from "../../tour/types";
 
 /**
- * The replica's tab bar: opened tables and query tabs, the way to open a new
- * query, and the way in and out of the changes queue.
+ * The replica's tab bar, ported from `desktop/src/components/db-viewer/TabBar.tsx`.
  *
- * Every tab carries its own selection, active cell and sort (see `TabView`), so
- * clicking between two tabs never shows one tab's selection inside the other.
- * The queue control is here rather than in the rail because that is where the
- * application puts it: it is the workspace's own control, it reports whether the
- * queue is open (`aria-expanded`, and the `changes-queue` region it controls),
- * and it is a plain button, so it is in the tab order and Enter/Space work.
- * The panel that shows the queue renders this same bar with `changesOpen`, which
- * is what makes the same control close the queue it opened.
+ * The app's tab strip is `h-9`, its tabs are `px-3 text-sm` with a 1px right
+ * border, the active tab is drawn on the canvas colour (`bg-canvas text-text`)
+ * so it reads as continuous with the content below it, and the two workspace
+ * actions sit on the right behind `border-l`: **Query** as the one accent button
+ * in the strip, and **Changes** as an outlined surface button that turns amber
+ * (`text-amber-400 border-amber-500 bg-amber-500/10`) with an amber count pill
+ * when the queue holds work.
+ *
+ * Every prop and every behaviour is the replica's own, unchanged: each tab keeps
+ * its own selection, active cell and sort (see `TabWorkspace`), the queue control
+ * reports what it toggles (`aria-expanded`, `aria-controls`), it is a native
+ * button so Enter/Space work, and the panel that shows the queue renders this
+ * same bar with `changesOpen` — which is what makes one control open and close
+ * it. Two departing class strings, both stated:
+ *
+ * - the app puts `role="tab"` on the element that also holds the close button,
+ *   which nests a button inside a tab; the replica keeps the label and the close
+ *   control as siblings, because the tour's tests address them separately and a
+ *   nested control inside a tab is not something to reproduce;
+ * - the app's tabs are drag-reorderable (`@dnd-kit/sortable`). That is a library
+ *   the page's budget has no room for, and reordering is not a claim the replica
+ *   makes, so the strip is not draggable.
  */
 
 interface TabBarProps {
@@ -42,11 +55,12 @@ export default function TabBar({
   onOpenChanges,
 }: TabBarProps) {
   return (
-    <div className="flex shrink-0 items-stretch border-b border-[var(--border)]">
+    <div className="flex h-9 items-stretch border-b border-border">
+      {/* Left: open tabs (scrollable) */}
       <div
         role="tablist"
         aria-label="Open tabs"
-        className="flex min-w-0 flex-1 items-stretch overflow-x-auto"
+        className="flex flex-1 min-w-0 items-stretch overflow-x-auto"
       >
         {tabs.map((tab) => {
           const active = tab.id === activeTabId;
@@ -54,8 +68,8 @@ export default function TabBar({
           return (
             <div
               key={tab.id}
-              className={`flex shrink-0 items-center border-r border-[var(--border)] ${
-                active ? "bg-[var(--surface-raised)]" : ""
+              className={`group flex shrink-0 items-center border-r border-border ${
+                active ? "bg-canvas" : ""
               }`}
             >
               <button
@@ -63,51 +77,56 @@ export default function TabBar({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onSelect(tab.id)}
-                className={`flex items-center gap-1.5 py-2 pl-3 pr-1 text-[11px] ${
-                  active ? "text-[var(--text)]" : "text-[var(--text-muted)] hover:text-[var(--text)]"
+                className={`flex items-center py-1 pl-3 pr-1 text-sm transition-colors ${
+                  active ? "text-text" : "text-text-muted hover:text-text"
                 }`}
               >
-                <Icon size={10} className="shrink-0" />
+                <Icon className="mr-1.5 inline h-3.5 w-3.5 -mt-0.5 text-current" />
                 <span className="max-w-32 truncate">{tab.title}</span>
               </button>
               <button
                 type="button"
                 aria-label={`Close ${tab.title}`}
                 onClick={() => onClose(tab.id)}
-                className="mr-1.5 flex h-4 w-4 items-center justify-center rounded text-[var(--text-muted)] hover:bg-[var(--surface)] hover:text-[var(--text)]"
+                className="mr-2 rounded p-0.5 opacity-60 transition-opacity hover:bg-surface-raised hover:opacity-100 cursor-pointer"
               >
-                <X size={10} />
+                <X className="h-3.5 w-3.5" />
               </button>
             </div>
           );
         })}
       </div>
 
-      <div className="flex shrink-0 items-center gap-1 border-l border-[var(--border)] px-1.5">
+      {/* Right: fixed actions */}
+      <div className="flex shrink-0 items-center gap-1.5 border-l border-border px-2">
         <button
           type="button"
           aria-label="New query tab"
           onClick={onNewQuery}
-          className="flex items-center gap-1 rounded px-1.5 py-1 text-[10px] text-[var(--text-muted)] hover:bg-[var(--surface-raised)] hover:text-[var(--text)]"
+          className="flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-accent-hover cursor-pointer"
         >
-          <Play size={10} />
-          <span aria-hidden="true">Query</span>
+          <Play className="h-3 w-3 fill-current" />
+          Query
         </button>
         <button
           type="button"
           aria-label={changesOpen ? "Close the changes queue" : "Open the changes queue"}
           aria-expanded={changesOpen}
           aria-controls={changesQueueId}
-          title="Changes"
+          title="Changes queue"
           onClick={onOpenChanges}
-          className={`flex items-center gap-1 rounded px-1.5 py-1 text-[10px] ${
+          className={`flex items-center gap-1.5 rounded-md border bg-surface px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
             changes > 0
-              ? "text-[var(--accent)]"
-              : "text-[var(--text-muted)] hover:bg-[var(--surface-raised)] hover:text-[var(--text)]"
+              ? "text-amber-400 border-amber-500 bg-amber-500/10 hover:bg-amber-500/20"
+              : "border-border text-text-muted hover:text-text hover:bg-surface-raised"
           }`}
         >
-          <ListChecks size={10} />
-          <span aria-hidden="true">{changes}</span>
+          <ListChecks className="h-3.5 w-3.5" />
+          {changes > 0 && (
+            <span className="inline-flex items-center justify-center min-w-[16px] h-4 rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white">
+              {changes}
+            </span>
+          )}
         </button>
       </div>
     </div>
