@@ -83,7 +83,10 @@ export default function ChangesPanel({ workspace, onSelectStop, replicaId }: Pan
       />
 
       <div className="flex flex-1 min-h-0 overflow-hidden">
-        <div className="w-full md:w-[380px] border-r border-border flex flex-col min-h-0">
+        {/* The queue asks the box for its 380px column (see `ObjectsPanel`): in a
+            card narrower than `@lg` the column is the whole panel, and its right
+            edge is not cut off by the panel's `overflow-hidden`. */}
+        <div className="w-full md:@lg:w-[380px] border-r border-border flex flex-col min-h-0">
           {changes.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 text-center text-text-muted">
               <ListChecks size={32} />
@@ -224,7 +227,7 @@ export default function ChangesPanel({ workspace, onSelectStop, replicaId }: Pan
 
         {/* The app's queue is a popover: this is the canvas it floats over, kept
             so the panel reads as the popover it is rather than a full-width list. */}
-        <div className="hidden md:block flex-1" />
+        <div className="hidden md:@lg:block flex-1" />
       </div>
     </section>
   );

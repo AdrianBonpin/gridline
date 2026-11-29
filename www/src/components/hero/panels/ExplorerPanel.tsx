@@ -54,9 +54,13 @@ export default function ExplorerPanel({ workspace, onSelectStop, replicaId }: Pa
       aria-label="Explorer panel"
       className="replica-surface flex min-h-0 flex-1 flex-col overflow-hidden"
     >
-      <div className="flex flex-1 min-h-0 overflow-hidden flex-col md:flex-row">
+      {/* The split asks the box, not the window — see `ObjectsPanel` for why.
+          `@lg` (512px) is this panel's own number: its detail is a data grid that
+          scrolls, so 266px of it is usable, but a 290px *panel* is not — there the
+          `md:` split made the grid pane `md:w-0`, i.e. 0px wide and invisible. */}
+      <div className="flex flex-1 min-h-0 overflow-hidden flex-col md:@lg:flex-row">
         {/* Table panel: DbViewerToolbar + TableTree, on the app's 280px column. */}
-        <div className="flex max-h-40 shrink-0 flex-col overflow-hidden border-b border-border md:max-h-none md:w-70 md:border-b-0 md:border-r">
+        <div className="flex max-h-40 shrink-0 flex-col overflow-hidden border-b border-border md:@lg:max-h-none md:@lg:w-70 md:@lg:border-b-0 md:@lg:border-r">
           <div className="px-3 pt-3 border-b border-border space-y-2 pb-3">
             <div className="flex items-center justify-between">
               <span className="text-sm font-normal text-text-muted">Tables</span>
@@ -129,7 +133,7 @@ export default function ExplorerPanel({ workspace, onSelectStop, replicaId }: Pa
           </div>
         </div>
 
-        <div className="flex-1 min-w-0 flex flex-col overflow-hidden md:w-0">
+        <div className="flex-1 min-w-0 flex flex-col overflow-hidden md:@lg:w-0">
           <TabBar
             tabs={workspace.tabs}
             activeTabId={workspace.activeTabId}

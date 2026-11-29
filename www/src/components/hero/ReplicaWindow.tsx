@@ -71,7 +71,11 @@ export default function ReplicaWindow({ stopId, workspace, onSelectStop }: Repli
       <div className="flex min-h-0 flex-1">
         {showsRail && <ReplicaRail stopId={stopId} onSelectStop={onSelectStop} />}
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        {/* The panel's own width, declared for the panel's container queries.
+            The panels split into panes only when their box is wide enough; in
+            this window it always is (≥662px whenever `md` is on), so the
+            replica keeps exactly the desktop layout it shows in the app. */}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col @container">
           {/* Keyed by panel: switching stops starts a fresh pending/failure state,
               so one panel's failed chunk is never reported for another. */}
           <PanelSlot
