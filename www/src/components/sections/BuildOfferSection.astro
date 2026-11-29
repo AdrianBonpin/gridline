@@ -392,10 +392,23 @@ const groups = BUILD_PLATFORM_ORDER.map((platform) => {
     color: var(--text-muted);
   }
 
+  /* The build switch: a 42px-tall target around an 18px line of text, drawn by
+     a pseudo-element so the control itself does not grow. The link is a word in a
+     sentence (``Apple Silicon`` / ``Intel``), and padding it would move the
+     sentence; the overlay is hit-testable, is part of the anchor for pointer
+     purposes, and leaves the typeset line exactly as it was. -0.75rem/-0.5rem are
+     declared spacing steps, negated. */
   .build-offer-choice {
+    position: relative;
     color: var(--text);
     text-decoration: underline;
     transition: color 0.2s;
+  }
+
+  .build-offer-choice::after {
+    content: "";
+    position: absolute;
+    inset: -0.75rem -0.5rem;
   }
 
   .build-offer-choice:hover {

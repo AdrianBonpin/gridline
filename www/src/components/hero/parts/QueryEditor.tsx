@@ -115,11 +115,15 @@ export default function QueryEditor({
         </div>
       </div>
 
-      {/* The editor: the app's gutter + code area, with a textarea where Monaco is. */}
+      {/* The editor: the app's gutter + code area, with a textarea where Monaco is.
+          `h-16` on a phone, `md:h-28` above it: below `md` the window is 34rem
+          tall (`ReplicaWindow.tsx`) and the toolbar above this wraps to two lines,
+          so the app's 96px editor plus its toolbar, tab bar and status line did
+          not fit the panel — the result area was pushed past the window's edge. */}
       <div
         role="group"
         aria-label="SQL editor"
-        className="flex h-24 shrink-0 overflow-hidden focus-within:ring-1 focus-within:ring-inset focus-within:ring-accent md:h-28"
+        className="flex h-16 shrink-0 overflow-hidden focus-within:ring-1 focus-within:ring-inset focus-within:ring-accent md:h-28"
       >
         <div
           ref={gutter}
@@ -178,6 +182,11 @@ export default function QueryEditor({
           )}
         </p>
 
+        {/* Every state here that is text rather than a grid scrolls inside the
+            space the window leaves it. On a phone the window is 34rem tall, so
+            this region is only a few lines high: without a scroll region the
+            window's own `overflow-hidden` cut the sentence off mid-line, which is
+            what "clipped" meant here. */}
         {running ? (
           <div aria-hidden="true" className="px-3 py-3">
             <div className="h-0.5 w-full overflow-hidden rounded-full bg-border">
@@ -185,10 +194,12 @@ export default function QueryEditor({
             </div>
           </div>
         ) : tab.outcome === null ? (
-          <p className="px-3 py-3 text-xs leading-relaxed text-text-muted">
-            Run the statement to see the answer the demo has for it. Only the statements in History
-            have one; anything else is refused rather than invented.
-          </p>
+          <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+            <p className="text-xs leading-relaxed text-text-muted">
+              Run the statement to see the answer the demo has for it. Only the statements in History
+              have one; anything else is refused rather than invented.
+            </p>
+          </div>
         ) : tab.outcome.kind === "rows" ? (
           <>
             {/* ResultSetPanels' header, verbatim: the app labels every result set. */}

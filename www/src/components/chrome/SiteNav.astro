@@ -7,24 +7,105 @@
  * page (ticket 08; this ticket moves the link off the GitHub file and onto the
  * approved route), and `/changelog`. The repository is an external destination,
  * not a route of this site.
+ *
+ * **Two layouts, one set of destinations.** Above `md` the destinations are the
+ * row the site has always drawn. Below it they are a disclosure (`<details>`, no
+ * script of its own to open or close) hung under a menu button, because four
+ * links plus the theme control do not fit across a phone: they computed to 0×0
+ * before this — not small, absent — so a phone visitor could reach neither
+ * `/roadmap` nor `/changelog` and could not switch theme at all.
+ *
+ * The disclosure carries its own copy of the four links rather than sharing the
+ * desktop list's markup, and the duplication is deliberate. A `<details>` hides
+ * everything but its `<summary>` when it is closed, and that hiding is the
+ * element's behaviour rather than a stylesheet rule: a second breakpoint cannot
+ * reveal the same children inline above `md`. `src/lib/mobile-nav.test.ts` pins
+ * the two lists to the same destinations, so the copy cannot drift.
+ *
+ * **The theme toggle is one control, not one per layout.** It has never had a
+ * second, mobile copy — it sat inside the `hidden md:flex` group, which is why a
+ * phone had no theme at all. It now sits beside the menu button, in the row that
+ * is always drawn, with a target of 44×44 (`p-3` on a 20px glyph at `text-sm`:
+ * 20 + 12 + 12) — and `landing.js` still owns its behaviour, bound to this one
+ * `#theme-toggle`, so nothing about the pre-paint theme decision changed. The
+ * `<head>` script in `Layout.astro` still sets `light` before the body exists,
+ * and this file adds no third opinion about the theme.
+ *
+ * The disclosure closes on a link click and on Escape with the four lines at the
+ * bottom of this file, inlined (`is:inline`) so it is not part of the page's
+ * bundled JavaScript: an open menu over the page a visitor just navigated to is
+ * the one thing a CSS-only disclosure cannot fix on its own.
  */
 ---
 
 <nav id="nav" class="fixed top-0 inset-x-0 z-50 transition-all duration-300 border-b border-transparent">
-  <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+  <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
     <a href="/" class="flex items-center gap-2.5 group">
       <img src="/gridline-icon.svg" alt="Gridline" class="w-7 h-7" />
       <span class="text-lg font-semibold tracking-tight">Gridline</span>
     </a>
-    <div class="hidden md:flex items-center gap-6 text-sm">
-      <a href="/#features" class="nav-link">Features</a>
-      <a href="/roadmap" class="nav-link">Roadmap</a>
-      <a href="https://github.com/AdrianBonpin/gridline" target="_blank" rel="noopener" class="nav-link">GitHub</a>
-      <a href="/#download" data-download data-download-label class="nav-link">Download</a>
-      <button id="theme-toggle" class="p-2 rounded-full hover:bg-[var(--surface-elevated)] transition-colors" aria-label="Toggle theme">
+
+    <div class="flex items-center gap-2 md:gap-6">
+      <div class="hidden md:flex items-center gap-6 text-sm">
+        <a href="/#features" class="nav-link">Features</a>
+        <a href="/roadmap" class="nav-link">Roadmap</a>
+        <a href="https://github.com/AdrianBonpin/gridline" target="_blank" rel="noopener" class="nav-link">GitHub</a>
+        <a href="/#download" data-download data-download-label class="nav-link">Download</a>
+      </div>
+
+      <!--
+        One control for every width. `p-3` around a `text-sm` glyph is 44×44: the
+        AAA 2.5.5 target, in declared spacing steps rather than an arbitrary one.
+      -->
+      <button
+        id="theme-toggle"
+        class="px-4 py-3 rounded-full text-sm hover:bg-[var(--surface-elevated)] transition-colors"
+        aria-label="Toggle theme"
+      >
         <span class="theme-icon-sun hidden">☀</span>
         <span class="theme-icon-moon">☾</span>
       </button>
+
+      <details id="nav-menu" class="md:hidden relative">
+        <summary
+          class="p-3 rounded-full hover:bg-[var(--surface-elevated)] transition-colors cursor-pointer"
+          aria-label="Menu"
+        >
+          <span class="block w-5 h-5" aria-hidden="true">
+            <span class="mt-1 block h-0.5 rounded-full bg-[var(--text)]"></span>
+            <span class="mt-1 block h-0.5 rounded-full bg-[var(--text)]"></span>
+            <span class="mt-1 block h-0.5 rounded-full bg-[var(--text)]"></span>
+          </span>
+        </summary>
+
+        <div
+          id="nav-menu-panel"
+          class="absolute right-0 top-full mt-2 w-44 py-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] shadow-[var(--shadow-lift)]"
+        >
+          <a href="/#features" class="nav-menu-link">Features</a>
+          <a href="/roadmap" class="nav-menu-link">Roadmap</a>
+          <a href="https://github.com/AdrianBonpin/gridline" target="_blank" rel="noopener" class="nav-menu-link">GitHub</a>
+          <a href="/#download" data-download data-download-label class="nav-menu-link">Download</a>
+        </div>
+      </details>
     </div>
   </div>
 </nav>
+
+<script is:inline>
+  // The disclosure's own behaviour, and nothing else: an in-page destination
+  // would otherwise leave the menu open over the section it scrolled to. Inline
+  // so the page's bundled JavaScript is unchanged, and useless-but-harmless when
+  // the menu is not rendered (every page renders it; a phone is the one that
+  // shows it).
+  (function () {
+    var menu = document.getElementById("nav-menu");
+    if (!menu) return;
+    menu.addEventListener("click", function (event) {
+      if (event.target.closest("a")) menu.removeAttribute("open");
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") menu.removeAttribute("open");
+    });
+  })();
+</script>

@@ -25,6 +25,16 @@ import { abbreviateType, columnReadOnlyReason, type DemoColumn } from "../demoDa
  * hands its value to the changes queue, and a cell the app would refuse (a
  * primary key, a view, a result set) refuses the edit and prints the reason.
  *
+ * **The columns are classes, not inline widths, because a phone needs a different
+ * step.** Above `md` the step is the app's 200px; below it, 8rem, because at 342px
+ * two whole columns and a fading third (`global.css`) is a table a reader can read
+ * while one and a half 200px columns is not. The row is `min-w-max` — as wide as
+ * its columns — so the scroller's extent follows from them at either step. The
+ * **served** copies then change the rule again: they are `inert`, and an inert
+ * subtree takes no pointer input, so a horizontal scroller there would hold
+ * columns nobody could reach. They show the columns that fit instead (also
+ * `global.css`).
+ *
  * Three departures, stated:
  *
  * 1. **The grid is a real ARIA grid.** The app's grid is a div with
@@ -63,10 +73,13 @@ interface DataGridProps {
   onCommitEdit(cell: GridCellRef, value: string): void;
 }
 
-/** `desktop/src/components/grid/VirtualDataGrid.tsx` → DEFAULT_COL_WIDTH. */
-const COL_WIDTH = 200;
-/** The row-select gutter: the app's fixed 40px first column. */
-const GUTTER_WIDTH = 40;
+/**
+ * `desktop/src/components/grid/VirtualDataGrid.tsx` → DEFAULT_COL_WIDTH, as the
+ * classes that draw it: 12.5rem is the app's 200px column, `w-10` its 40px
+ * row-select gutter.
+ */
+const COLUMN = "max-md:w-32 md:w-[12.5rem] shrink-0";
+const GUTTER = "w-10 shrink-0";
 
 const rowKeyOf = (row: unknown[]) => String(row[0]);
 
@@ -102,7 +115,6 @@ export default function DataGrid({
 
   const rowKeys = rows.map(rowKeyOf);
   const allSelected = rowKeys.length > 0 && rowKeys.every((key) => selectedRows.includes(key));
-  const totalWidth = GUTTER_WIDTH + columns.length * COL_WIDTH;
 
   /**
    * The application's editing rule, asked per cell: a primary key is never an
@@ -167,12 +179,10 @@ export default function DataGrid({
         <div className="sticky top-0 z-10">
           <div
             role="row"
-            className="flex items-center border-b border-border bg-canvas"
-            style={{ width: totalWidth }}
+            className="flex w-full min-w-max items-center border-b border-border bg-canvas"
           >
             <div
-              style={{ width: GUTTER_WIDTH, minWidth: GUTTER_WIDTH }}
-              className="px-2 py-2 flex items-center justify-center border-r border-border self-stretch"
+              className={`${GUTTER} px-2 py-2 flex items-center justify-center border-r border-border self-stretch`}
             >
               <input
                 type="checkbox"
@@ -191,19 +201,27 @@ export default function DataGrid({
                 aria-sort={
                   sort?.col === index ? (sort.dir === "asc" ? "ascending" : "descending") : undefined
                 }
-                className="px-3 py-2 font-heading text-text-muted border-r border-border self-stretch"
-                style={{ width: COL_WIDTH, minWidth: COL_WIDTH }}
+                className={`${COLUMN} px-3 py-2 font-heading text-text-muted border-r border-border self-stretch`}
               >
+                {/* The header wraps at a narrow width instead of overflowing it.
+                    A phone shares 302px between six columns, so `name` and its
+                    type cannot both sit on one line; wrapping puts the type under
+                    the name, and `min-w-0` + `truncate` means a type too long even
+                    for its own line (`timestamptz`) ends in an ellipsis rather
+                    than being sliced by the cell's edge. */}
                 <button
                   type="button"
                   aria-label={`Sort by ${column.name}`}
                   onClick={() => onSort(index)}
-                  className="truncate flex items-center gap-1 w-full text-left"
+                  className="truncate flex items-center gap-1 w-full text-left max-md:flex-wrap max-md:gap-x-1"
                 >
                   {column.is_pk && <Key size={10} className="text-accent shrink-0" />}
                   {column.is_fk && <Key size={10} className="text-amber-400 shrink-0" />}
-                  <span className="text-text text-xs">{column.name}</span>
-                  <span className="text-[10px] text-text-muted/50 shrink-0" title={column.data_type}>
+                  <span className="text-text text-xs max-md:min-w-0 max-md:truncate">{column.name}</span>
+                  <span
+                    className="text-[10px] text-text-muted/50 shrink-0 max-md:shrink max-md:min-w-0 max-md:truncate"
+                    title={column.data_type}
+                  >
                     {abbreviateType(column.data_type)}
                   </span>
                   {sort?.col === index && (
@@ -228,14 +246,12 @@ export default function DataGrid({
                 key={rowKey}
                 role="row"
                 aria-selected={isSelected}
-                className={`flex items-center border-b border-border hover:bg-surface/50 ${
+                className={`flex w-full min-w-max items-center border-b border-border hover:bg-surface/50 ${
                   isSelected ? "bg-accent/5" : ""
                 }`}
-                style={{ minWidth: totalWidth }}
               >
                 <div
-                  style={{ width: GUTTER_WIDTH, minWidth: GUTTER_WIDTH }}
-                  className="flex items-center justify-center border-r border-border self-stretch"
+                  className={`${GUTTER} flex items-center justify-center border-r border-border self-stretch`}
                 >
                   <input
                     type="checkbox"
@@ -272,12 +288,11 @@ export default function DataGrid({
                           beginEdit(row, cell);
                         }
                       }}
-                      className={`relative px-3 py-2 font-heading text-xs truncate select-text border-r border-border self-stretch ${
+                      className={`${COLUMN} relative px-3 py-2 font-heading text-xs truncate select-text border-r border-border self-stretch ${
                         isJson ? "cursor-pointer text-accent/80 hover:text-accent" : ""
                       } ${isActive && !isEditing ? "bg-accent/10 ring-1 ring-inset ring-accent outline-none" : ""} ${
                         isEditing ? "outline outline-2 outline-amber-400 outline-offset-[-2px]" : ""
                       } ${pending !== undefined && !isEditing ? "animate-pending-ring" : ""}`}
-                      style={{ width: COL_WIDTH, minWidth: COL_WIDTH }}
                     >
                       {isEditing ? (
                         <input
@@ -303,9 +318,9 @@ export default function DataGrid({
                       ) : isNull ? (
                         <span className="italic text-text-muted">NULL</span>
                       ) : isJson ? (
-                        <span className="inline-flex items-center gap-0.5">
+                        <span className="inline-flex min-w-0 max-w-full items-center gap-0.5">
                           <Braces size={10} className="shrink-0" />
-                          {cellText(value)}
+                          <span className="min-w-0 truncate">{cellText(value)}</span>
                         </span>
                       ) : column.is_fk ? (
                         <span className="inline-flex items-center gap-1 min-w-0">

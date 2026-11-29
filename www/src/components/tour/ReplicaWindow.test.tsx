@@ -128,8 +128,11 @@ describe("panels scroll inside the ratio box, they do not overflow it", () => {
     const rail = within(box).getByRole("navigation", { name: "Demo replica navigation" });
     expect(rail, "the rail is not inside the replica window").toBeTruthy();
     // The rail spans the box's height: it is a stretched child of the row that
-    // fills the box, not a strip with its own height beside the panel.
-    expect(tokens(rail), "the rail does not take the box's height").toContain("flex-col");
+    // fills the box, not a strip with its own height beside the panel. Below `md`
+    // it is the same rail laid across the top instead — the column is the app's
+    // desktop shape, which is what this asserts, and `replica-narrow.test.tsx`
+    // holds the phone one.
+    expect(tokens(rail), "the rail does not take the box's height above md").toContain("md:flex-col");
     const row = rail.parentElement;
     expect(row, "the rail is not inside the window's content row").toBeTruthy();
     expect(tokens(row as HTMLElement), "the window's content row does not fill the box").toContain(

@@ -156,7 +156,12 @@ export default function TourIsland() {
         </p>
 
         <div className="flex shrink-0 flex-wrap items-center gap-4">
-          <nav aria-label="Guided tour" className="flex items-center gap-1">
+          {/* One target per stop, 40×40 (`p-4` around an 8px dot): the dot stays
+              the 8px mark the design draws, while the thing a thumb aims at is
+              `p-4` of padding around it — 24×24 was the AA floor and no more.
+              The group wraps rather than overflowing, so seven stops fit the
+              width a phone gives them (7×40 + 6×4 = 304 of 342 at 390px). */}
+          <nav aria-label="Guided tour" className="flex flex-wrap items-center gap-1">
             {TOUR_STOPS.map((candidate) => {
               const current = candidate.id === stopId;
               return (
@@ -167,7 +172,7 @@ export default function TourIsland() {
                   aria-current={current ? "step" : undefined}
                   title={candidate.caption}
                   onClick={() => selectStop(candidate.id)}
-                  className="group rounded-full p-2"
+                  className="group rounded-full p-4"
                 >
                   <span
                     aria-hidden="true"

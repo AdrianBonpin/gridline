@@ -393,7 +393,11 @@ function ObjectDetail({ type, item }: { type: ObjectType; item: DemoObjectItem }
     >
       {/* Header */}
       <div className="px-4 py-2 flex flex-col items-start gap-1 border-b border-border sm:flex-row sm:items-center sm:justify-between sm:gap-0">
-        <h2 className="text-lg font-semibold text-text font-mono min-w-0 truncate">
+        {/* The signature wraps below `md` instead of truncating: a phone window
+            is 342px wide, and `get_user_orders(uid int4, …)` cut at the comma
+            says nothing about the object it is naming. Above `md` the app's
+            single-line truncation is kept. */}
+        <h2 className="text-lg font-semibold text-text font-mono min-w-0 truncate max-md:whitespace-normal max-md:overflow-visible">
           {item.name}
           {item.signature}
         </h2>

@@ -413,8 +413,22 @@ export default function ToolsPanel() {
         </div>
 
         <div role="group" aria-label="Command" className="px-4 py-3">
-          <pre className="text-xs text-text bg-surface-raised p-3 whitespace-pre-wrap break-all font-mono leading-relaxed">
-            {command}
+          {/* Wrapped by the word, never through one. `break-all` tore the command
+              apart at whichever character filled the line (`--sche ma=public`,
+              `--file=sh op.dump`); `break-words` still breaks after the hyphens
+              inside a flag, because a hyphen is a soft wrap opportunity. So each
+              whitespace-separated token is its own nowrap span: the command wraps
+              at the gaps between flags, which is where a command is readable,
+              and the only thing that can overflow a line is a token too long to
+              fit one (the connection URL), which the `overflow-x-auto` underneath
+              lets a reader scroll to instead of hiding. Copy still reads the
+              whole string: the spaces between the tokens are text nodes. */}
+          <pre className="overflow-x-auto text-xs text-text bg-surface-raised p-3 whitespace-pre-wrap break-words font-mono leading-relaxed">
+            {command.split(" ").map((token, index) => (
+              <span key={index}>
+                <span className="whitespace-nowrap">{token}</span>{" "}
+              </span>
+            ))}
           </pre>
           <p className="mt-2 text-[11px] leading-relaxed text-text-muted/70">
             This is the demonstration: the application runs these tools on your machine, against your

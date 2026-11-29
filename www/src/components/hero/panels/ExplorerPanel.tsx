@@ -56,7 +56,7 @@ export default function ExplorerPanel({ workspace, onSelectStop, replicaId }: Pa
     >
       <div className="flex flex-1 min-h-0 overflow-hidden flex-col md:flex-row">
         {/* Table panel: DbViewerToolbar + TableTree, on the app's 280px column. */}
-        <div className="flex max-h-40 shrink-0 flex-col overflow-hidden border-b border-border md:max-h-none md:w-70 md:border-b-0 md:border-r">
+        <div className="flex max-h-32 shrink-0 flex-col overflow-hidden border-b border-border md:max-h-none md:w-70 md:border-b-0 md:border-r">
           <div className="px-3 pt-3 border-b border-border space-y-2 pb-3">
             <div className="flex items-center justify-between">
               <span className="text-sm font-normal text-text-muted">Tables</span>

@@ -243,6 +243,29 @@ const REVIEWED_HIDDEN_STATE = [
       "the other is the alternative the button offers",
   },
   {
+    scope: "media",
+    selector: "[inert] [role=grid] [role=row]>:nth-child(n+5)",
+    property: "display",
+    value: "none",
+    reason:
+      "the served replica copies' grid shows the columns that fit a phone (global.css). The " +
+      "copies are `inert` — a picture of the tour, not a second set of live controls — and inert " +
+      "subtrees take no pointer input, so a horizontal scroller there would hold columns a visitor " +
+      "could never bring into view. The live replica above keeps every column and scrolls. What " +
+      "is hidden is a grid column in an illustration; nothing a reader needs is behind it",
+  },
+  {
+    scope: "media",
+    selector: ".md:hidden",
+    property: "display",
+    value: "none",
+    reason:
+      "the phone's navigation disclosure (`chrome/SiteNav.astro`): the menu button and its panel " +
+      "are shown below `md` and swapped for the desktop link list above it. Both lists are served, " +
+      "with the same destinations, so nothing is missing at either width — this is the responsive " +
+      "swap the review allows inside a media query",
+  },
+  {
     scope: "base",
     selector: ".faq-summary::-webkit-details-marker",
     property: "display",
