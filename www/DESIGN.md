@@ -158,7 +158,9 @@ one value: `::selection` is `color-mix(in srgb, var(--primary) 30%, transparent)
 Three families, each with one job: **Literata** (serif) for display headings, because a database tool
 that shouts is exhausting; **Outfit** (sans) for everything a reader actually reads; **Space Mono**
 (mono) for labels, version strings, filenames and code. A page uses at most these three — a fourth
-face is a decision that belongs in this document.
+face is a decision that belongs in this document. Each also has a **metrically matched fallback**
+(`Literata Fallback`, `Outfit Fallback`, `Space Mono Fallback`), which is the same three families
+wearing each other's measurements rather than a fourth face; see *Metrically matched fallbacks* below.
 
 The scale is Tailwind's rendering with only these steps permitted. Below `base` is for labels and
 captions; `lg` and `xl` carry body copy in the hero and card headings; `3xl`–`8xl` are display. Sizes
@@ -174,9 +176,9 @@ needs to stop reading as a word). Letter spacing is a scale value: `tracking-tig
   "scale": "typography",
   "families": { "sans": "--font-sans", "serif": "--font-serif", "mono": "--font-mono" },
   "invariant": {
-    "--font-serif": "\"Literata Variable\", Georgia, serif",
-    "--font-sans": "\"Outfit Variable\", system-ui, sans-serif",
-    "--font-mono": "\"Space Mono\", ui-monospace, monospace"
+    "--font-serif": "\"Literata Variable\", \"Literata Fallback\", Georgia, serif",
+    "--font-sans": "\"Outfit Variable\", \"Outfit Fallback\", system-ui, sans-serif",
+    "--font-mono": "\"Space Mono\", \"Space Mono Fallback\", ui-monospace, monospace"
   },
   "size": {
     "xs": "0.75rem",
@@ -193,6 +195,80 @@ needs to stop reading as a word). Letter spacing is a scale value: `tracking-tig
   },
   "leading": { "display": "1.05", "relaxed": "1.625" },
   "tracking": { "tight": "-0.025em", "label": "0.15em" }
+}
+```
+
+### Metrically matched fallbacks
+
+The three faces arrive over the network in `@fontsource` packages whose stylesheets declare
+`font-display: swap` and ship no `optional` variant, so on a slow link the web font lands after first
+paint and the hero reflows when it does. Measured on a cold 4G mobile load, that swap moved the hero
+**50 px** (CLS 0.091 — see [`www/e2e/reports/06-performance.md`](./e2e/reports/06-performance.md)).
+
+Because the fix is a typography rule, it is decided here rather than in a stylesheet: **each family
+carries a fallback face that wears the web font's measurements**, and its stack names that face
+directly after the web font. `size-adjust` scales the local font until its advance widths average
+the same as the web font's, and the metric overrides put its baseline where the web font's baseline
+sits, so a line breaks at the same word before and after the swap and nothing moves.
+
+The descriptors below are measurements of the two files taken in the page at 100 px, and the
+stylesheet copies them into its `@font-face` rules verbatim — `designScale.test.ts` fails if the two
+disagree, and fails on an `@font-face` this document does not declare.
+
+The consequences, stated rather than hidden:
+
+- **The fallback is the local font named below.** With `Outfit Fallback` in the sans stack, body copy
+  renders in Arial (not the platform UI font) for the moment before Outfit arrives, and a glyph the
+  web fonts' latin subset does not cover (the `→` in a download filename) renders in the fallback face
+  even after the swap. That is the price of a metric the site can predict; the alternative is an
+  OS-dependent fallback whose reflow cannot be tuned at all. Checked, not assumed: `⌘↵` still comes
+  from the system font through `system-ui`, and the `→` is Courier New's own glyph, not a missing
+  one.
+- **A browser that does not understand the descriptors loses only the match.** `size-adjust` and the
+  metric overrides are CSS Fonts level 4/5; where one is unsupported it is ignored, so the face is the
+  plain local font — the behaviour the site had before. The typography is never wrong, only less steady
+  on the way in.
+- **The metric match removes the reflow, not the swap.** The faces still change, so a run of text can
+  move by a fraction of a pixel when its advance widths change — measured 0.000005 at 390 px and
+  0.0008 at 1440 px on a cold 4G load, against 0.091 and 0.0034 before. Removing even that would mean
+  `font-display: optional`, i.e. not applying the declared display face at all on a slow connection,
+  which this document does not accept.
+
+```json design-scale
+{
+  "scale": "font-fallbacks",
+  "fallbacks": {
+    "Literata Fallback": {
+      "for": "Literata Variable",
+      "local": ["Georgia", "Times New Roman"],
+      "metrics": {
+        "size-adjust": "105.66%",
+        "ascent-override": "111.68%",
+        "descent-override": "29.34%",
+        "line-gap-override": "0%"
+      }
+    },
+    "Outfit Fallback": {
+      "for": "Outfit Variable",
+      "local": ["Arial", "Helvetica", "Liberation Sans"],
+      "metrics": {
+        "size-adjust": "98.15%",
+        "ascent-override": "101.88%",
+        "descent-override": "26.49%",
+        "line-gap-override": "0%"
+      }
+    },
+    "Space Mono Fallback": {
+      "for": "Space Mono",
+      "local": ["Courier New", "Liberation Mono"],
+      "metrics": {
+        "size-adjust": "101.98%",
+        "ascent-override": "109.82%",
+        "descent-override": "35.3%",
+        "line-gap-override": "0%"
+      }
+    }
+  }
 }
 ```
 

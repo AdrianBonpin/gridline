@@ -1,5 +1,5 @@
 {
-  "measuredAt": "2026-11-29T06:11:15.068Z",
+  "measuredAt": "2026-11-29T06:49:28.518Z",
   "url": "http://127.0.0.1:4399/",
   "engine": "Google Chrome for Testing 153.0.8010.12",
   "method": "Chrome DevTools Protocol (Emulation.setCPUThrottlingRate + Network.emulateNetworkConditions + Network.setCacheDisabled), LCP/CLS from PerformanceObserver in the page. Lab measurement, not field data.",
@@ -7,76 +7,50 @@
     {
       "name": "mobile-4g",
       "profile": "390x844 DPR3, 150 ms RTT / 1.6 Mbps down / 750 kbps up, 4x CPU, cold cache",
-      "loadWallClockMs": 2972,
+      "loadWallClockMs": 2979,
       "beforeScroll": {
-        "lcp": 1276,
-        "lcpElement": "p mt-6 text-lg md:text-xl text-[var(--text-muted)] max-w-xl mx",
-        "lcpSize": 35490,
-        "fcp": 1276,
-        "cls": 0.09100076918514469,
-        "shiftCount": 2,
+        "lcp": 1264,
+        "lcpElement": "h1 font-serif text-5xl md:text-7xl lg:text-8xl leading-display",
+        "lcpSize": 58993,
+        "fcp": 1264,
+        "cls": 0.000004776178081331829,
+        "shiftCount": 1,
         "worstShifts": [
           {
-            "value": 0.0824,
-            "at": 2552.5,
+            "value": 0,
+            "at": 2244.7,
             "sources": [
-              "DIV.hero-screenshot.mt-14 y:539->589",
-              "P.mt-6.text-lg y:289->339",
-              "#text y:161->153",
-              "#text y:211->254"
-            ]
-          },
-          {
-            "value": 0.0086,
-            "at": 2222.9,
-            "sources": [
-              "#text y:292->291",
-              "#text y:736->736",
-              "BUTTON.flex.shrink-0 y:578->578",
-              "BUTTON.flex.shrink-0 y:605->605"
+              "#text y:805->805"
             ]
           }
         ],
         "navigation": {
-          "ttfb": 2.1,
-          "domContentLoaded": 2965.4,
+          "ttfb": 2,
+          "domContentLoaded": 2972.2,
           "load": 0,
           "transferSize": 185053
         },
         "lcpUrl": null
       },
       "afterScroll": {
-        "lcp": 1276,
-        "lcpElement": "p mt-6 text-lg md:text-xl text-[var(--text-muted)] max-w-xl mx",
-        "lcpSize": 35490,
-        "fcp": 1276,
-        "cls": 0.09100076918514469,
-        "shiftCount": 2,
+        "lcp": 1264,
+        "lcpElement": "h1 font-serif text-5xl md:text-7xl lg:text-8xl leading-display",
+        "lcpSize": 58993,
+        "fcp": 1264,
+        "cls": 0.000004776178081331829,
+        "shiftCount": 1,
         "worstShifts": [
           {
-            "value": 0.0824,
-            "at": 2552.5,
+            "value": 0,
+            "at": 2244.7,
             "sources": [
-              "DIV.hero-screenshot.mt-14 y:539->589",
-              "P.mt-6.text-lg y:289->339",
-              "#text y:161->153",
-              "#text y:211->254"
-            ]
-          },
-          {
-            "value": 0.0086,
-            "at": 2222.9,
-            "sources": [
-              "#text y:292->291",
-              "#text y:736->736",
-              "BUTTON.flex.shrink-0 y:578->578",
-              "BUTTON.flex.shrink-0 y:605->605"
+              "#text y:805->805"
             ]
           }
         ],
         "navigation": {
-          "ttfb": 2.1,
-          "domContentLoaded": 2965.4,
+          "ttfb": 2,
+          "domContentLoaded": 2972.2,
           "load": 0,
           "transferSize": 185053
         },
@@ -89,18 +63,41 @@
         "fontRequests": [
           {
             "name": "space-mono-latin-400-normal.Rg4St2Dn.woff2",
-            "start": 1206,
-            "end": 1835
+            "start": 1214,
+            "end": 1836
           },
           {
             "name": "outfit-latin-wght-normal.Bc-8i84L.woff2",
-            "start": 1206,
-            "end": 2115
+            "start": 1214,
+            "end": 2144
           },
           {
             "name": "literata-latin-wght-normal.DLxlUchJ.woff2",
-            "start": 1206,
-            "end": 2530
+            "start": 1215,
+            "end": 2550
+          }
+        ],
+        "fontProof": [
+          {
+            "family": "Literata Variable",
+            "fallback": "Literata Fallback",
+            "loaded": true,
+            "webFontWidth": 2217.5,
+            "fallbackWidth": 2226.55
+          },
+          {
+            "family": "Outfit Variable",
+            "fallback": "Outfit Fallback",
+            "loaded": true,
+            "webFontWidth": 2073.98,
+            "fallbackWidth": 2100.41
+          },
+          {
+            "family": "Space Mono",
+            "fallback": "Space Mono Fallback",
+            "loaded": true,
+            "webFontWidth": 2815.2,
+            "fallbackWidth": 2815.11
           }
         ]
       }
@@ -108,76 +105,50 @@
     {
       "name": "mobile-4g-repeat",
       "profile": "390x844 DPR3, 150 ms RTT / 1.6 Mbps down / 750 kbps up, 4x CPU, cold cache",
-      "loadWallClockMs": 2990,
+      "loadWallClockMs": 2976,
       "beforeScroll": {
-        "lcp": 1280,
-        "lcpElement": "p mt-6 text-lg md:text-xl text-[var(--text-muted)] max-w-xl mx",
-        "lcpSize": 35490,
-        "fcp": 1280,
-        "cls": 0.09100076918514469,
-        "shiftCount": 2,
+        "lcp": 1264,
+        "lcpElement": "h1 font-serif text-5xl md:text-7xl lg:text-8xl leading-display",
+        "lcpSize": 58993,
+        "fcp": 1264,
+        "cls": 0.000004776178081331829,
+        "shiftCount": 1,
         "worstShifts": [
           {
-            "value": 0.0824,
-            "at": 2558.8,
+            "value": 0,
+            "at": 2215,
             "sources": [
-              "DIV.hero-screenshot.mt-14 y:539->589",
-              "P.mt-6.text-lg y:289->339",
-              "#text y:161->153",
-              "#text y:211->254"
-            ]
-          },
-          {
-            "value": 0.0086,
-            "at": 2271,
-            "sources": [
-              "#text y:292->291",
-              "#text y:736->736",
-              "BUTTON.flex.shrink-0 y:578->578",
-              "BUTTON.flex.shrink-0 y:605->605"
+              "#text y:805->805"
             ]
           }
         ],
         "navigation": {
-          "ttfb": 3.3,
-          "domContentLoaded": 2983.8,
+          "ttfb": 2.3,
+          "domContentLoaded": 2969.9,
           "load": 0,
           "transferSize": 185053
         },
         "lcpUrl": null
       },
       "afterScroll": {
-        "lcp": 1280,
-        "lcpElement": "p mt-6 text-lg md:text-xl text-[var(--text-muted)] max-w-xl mx",
-        "lcpSize": 35490,
-        "fcp": 1280,
-        "cls": 0.09100076918514469,
-        "shiftCount": 2,
+        "lcp": 1264,
+        "lcpElement": "h1 font-serif text-5xl md:text-7xl lg:text-8xl leading-display",
+        "lcpSize": 58993,
+        "fcp": 1264,
+        "cls": 0.000004776178081331829,
+        "shiftCount": 1,
         "worstShifts": [
           {
-            "value": 0.0824,
-            "at": 2558.8,
+            "value": 0,
+            "at": 2215,
             "sources": [
-              "DIV.hero-screenshot.mt-14 y:539->589",
-              "P.mt-6.text-lg y:289->339",
-              "#text y:161->153",
-              "#text y:211->254"
-            ]
-          },
-          {
-            "value": 0.0086,
-            "at": 2271,
-            "sources": [
-              "#text y:292->291",
-              "#text y:736->736",
-              "BUTTON.flex.shrink-0 y:578->578",
-              "BUTTON.flex.shrink-0 y:605->605"
+              "#text y:805->805"
             ]
           }
         ],
         "navigation": {
-          "ttfb": 3.3,
-          "domContentLoaded": 2983.8,
+          "ttfb": 2.3,
+          "domContentLoaded": 2969.9,
           "load": 0,
           "transferSize": 185053
         },
@@ -190,18 +161,41 @@
         "fontRequests": [
           {
             "name": "space-mono-latin-400-normal.Rg4St2Dn.woff2",
-            "start": 1212,
-            "end": 1830
+            "start": 1213,
+            "end": 1843
           },
           {
             "name": "outfit-latin-wght-normal.Bc-8i84L.woff2",
-            "start": 1212,
-            "end": 2130
+            "start": 1213,
+            "end": 2121
           },
           {
             "name": "literata-latin-wght-normal.DLxlUchJ.woff2",
             "start": 1213,
-            "end": 2538
+            "end": 2537
+          }
+        ],
+        "fontProof": [
+          {
+            "family": "Literata Variable",
+            "fallback": "Literata Fallback",
+            "loaded": true,
+            "webFontWidth": 2217.5,
+            "fallbackWidth": 2226.55
+          },
+          {
+            "family": "Outfit Variable",
+            "fallback": "Outfit Fallback",
+            "loaded": true,
+            "webFontWidth": 2073.98,
+            "fallbackWidth": 2100.41
+          },
+          {
+            "family": "Space Mono",
+            "fallback": "Space Mono Fallback",
+            "loaded": true,
+            "webFontWidth": 2815.2,
+            "fallbackWidth": 2815.11
           }
         ]
       }
@@ -209,34 +203,34 @@
     {
       "name": "mobile-unthrottled",
       "profile": "390x844 DPR3, no network or CPU throttle, cold cache",
-      "loadWallClockMs": 104,
+      "loadWallClockMs": 105,
       "beforeScroll": {
-        "lcp": 40,
-        "lcpElement": "p mt-6 text-lg md:text-xl text-[var(--text-muted)] max-w-xl mx",
-        "lcpSize": 35490,
-        "fcp": 40,
+        "lcp": 44,
+        "lcpElement": "h1 font-serif text-5xl md:text-7xl lg:text-8xl leading-display",
+        "lcpSize": 58993,
+        "fcp": 44,
         "cls": 0,
         "shiftCount": 0,
         "worstShifts": [],
         "navigation": {
-          "ttfb": 2,
-          "domContentLoaded": 99.3,
+          "ttfb": 1.7,
+          "domContentLoaded": 102.3,
           "load": 0,
           "transferSize": 185053
         },
         "lcpUrl": null
       },
       "afterScroll": {
-        "lcp": 40,
-        "lcpElement": "p mt-6 text-lg md:text-xl text-[var(--text-muted)] max-w-xl mx",
-        "lcpSize": 35490,
-        "fcp": 40,
+        "lcp": 44,
+        "lcpElement": "h1 font-serif text-5xl md:text-7xl lg:text-8xl leading-display",
+        "lcpSize": 58993,
+        "fcp": 44,
         "cls": 0,
         "shiftCount": 0,
         "worstShifts": [],
         "navigation": {
-          "ttfb": 2,
-          "domContentLoaded": 99.3,
+          "ttfb": 1.7,
+          "domContentLoaded": 102.3,
           "load": 0,
           "transferSize": 185053
         },
@@ -249,18 +243,41 @@
         "fontRequests": [
           {
             "name": "outfit-latin-wght-normal.Bc-8i84L.woff2",
-            "start": 16,
-            "end": 19
-          },
-          {
-            "name": "space-mono-latin-400-normal.Rg4St2Dn.woff2",
-            "start": 16,
-            "end": 18
+            "start": 12,
+            "end": 14
           },
           {
             "name": "literata-latin-wght-normal.DLxlUchJ.woff2",
-            "start": 16,
-            "end": 21
+            "start": 12,
+            "end": 14
+          },
+          {
+            "name": "space-mono-latin-400-normal.Rg4St2Dn.woff2",
+            "start": 12,
+            "end": 14
+          }
+        ],
+        "fontProof": [
+          {
+            "family": "Literata Variable",
+            "fallback": "Literata Fallback",
+            "loaded": true,
+            "webFontWidth": 2217.5,
+            "fallbackWidth": 2226.55
+          },
+          {
+            "family": "Outfit Variable",
+            "fallback": "Outfit Fallback",
+            "loaded": true,
+            "webFontWidth": 2073.98,
+            "fallbackWidth": 2100.41
+          },
+          {
+            "family": "Space Mono",
+            "fallback": "Space Mono Fallback",
+            "loaded": true,
+            "webFontWidth": 2815.2,
+            "fallbackWidth": 2815.11
           }
         ]
       }
@@ -268,34 +285,34 @@
     {
       "name": "mobile-unthrottled-repeat",
       "profile": "390x844 DPR3, no network or CPU throttle, cold cache",
-      "loadWallClockMs": 95,
+      "loadWallClockMs": 107,
       "beforeScroll": {
-        "lcp": 44,
-        "lcpElement": "p mt-6 text-lg md:text-xl text-[var(--text-muted)] max-w-xl mx",
-        "lcpSize": 35490,
-        "fcp": 44,
+        "lcp": 56,
+        "lcpElement": "h1 font-serif text-5xl md:text-7xl lg:text-8xl leading-display",
+        "lcpSize": 58993,
+        "fcp": 56,
         "cls": 0,
         "shiftCount": 0,
         "worstShifts": [],
         "navigation": {
-          "ttfb": 1.9,
-          "domContentLoaded": 92.9,
+          "ttfb": 2,
+          "domContentLoaded": 103.5,
           "load": 0,
           "transferSize": 185053
         },
         "lcpUrl": null
       },
       "afterScroll": {
-        "lcp": 44,
-        "lcpElement": "p mt-6 text-lg md:text-xl text-[var(--text-muted)] max-w-xl mx",
-        "lcpSize": 35490,
-        "fcp": 44,
+        "lcp": 56,
+        "lcpElement": "h1 font-serif text-5xl md:text-7xl lg:text-8xl leading-display",
+        "lcpSize": 58993,
+        "fcp": 56,
         "cls": 0,
         "shiftCount": 0,
         "worstShifts": [],
         "navigation": {
-          "ttfb": 1.9,
-          "domContentLoaded": 92.9,
+          "ttfb": 2,
+          "domContentLoaded": 103.5,
           "load": 0,
           "transferSize": 185053
         },
@@ -307,6 +324,11 @@
         "scriptTransferBytes": 273687,
         "fontRequests": [
           {
+            "name": "space-mono-latin-400-normal.Rg4St2Dn.woff2",
+            "start": 12,
+            "end": 14
+          },
+          {
             "name": "outfit-latin-wght-normal.Bc-8i84L.woff2",
             "start": 12,
             "end": 14
@@ -314,12 +336,30 @@
           {
             "name": "literata-latin-wght-normal.DLxlUchJ.woff2",
             "start": 12,
-            "end": 15
+            "end": 14
+          }
+        ],
+        "fontProof": [
+          {
+            "family": "Literata Variable",
+            "fallback": "Literata Fallback",
+            "loaded": true,
+            "webFontWidth": 2217.5,
+            "fallbackWidth": 2226.55
           },
           {
-            "name": "space-mono-latin-400-normal.Rg4St2Dn.woff2",
-            "start": 12,
-            "end": 14
+            "family": "Outfit Variable",
+            "fallback": "Outfit Fallback",
+            "loaded": true,
+            "webFontWidth": 2073.98,
+            "fallbackWidth": 2100.41
+          },
+          {
+            "family": "Space Mono",
+            "fallback": "Space Mono Fallback",
+            "loaded": true,
+            "webFontWidth": 2815.2,
+            "fallbackWidth": 2815.11
           }
         ]
       }
@@ -327,34 +367,34 @@
     {
       "name": "mobile-4g-fonts-blocked",
       "profile": "as mobile-4g with every .woff2 blocked — the control for the font swap",
-      "loadWallClockMs": 2700,
+      "loadWallClockMs": 2609,
       "beforeScroll": {
-        "lcp": 1260,
-        "lcpElement": "p mt-6 text-lg md:text-xl text-[var(--text-muted)] max-w-xl mx",
-        "lcpSize": 35490,
-        "fcp": 1260,
+        "lcp": 1268,
+        "lcpElement": "h1 font-serif text-5xl md:text-7xl lg:text-8xl leading-display",
+        "lcpSize": 58993,
+        "fcp": 1268,
         "cls": 0,
         "shiftCount": 0,
         "worstShifts": [],
         "navigation": {
-          "ttfb": 1.8,
-          "domContentLoaded": 2693.1,
+          "ttfb": 1.9,
+          "domContentLoaded": 2603.5,
           "load": 0,
           "transferSize": 185053
         },
         "lcpUrl": null
       },
       "afterScroll": {
-        "lcp": 1260,
-        "lcpElement": "p mt-6 text-lg md:text-xl text-[var(--text-muted)] max-w-xl mx",
-        "lcpSize": 35490,
-        "fcp": 1260,
+        "lcp": 1268,
+        "lcpElement": "h1 font-serif text-5xl md:text-7xl lg:text-8xl leading-display",
+        "lcpSize": 58993,
+        "fcp": 1268,
         "cls": 0,
         "shiftCount": 0,
         "worstShifts": [],
         "navigation": {
-          "ttfb": 1.8,
-          "domContentLoaded": 2693.1,
+          "ttfb": 1.9,
+          "domContentLoaded": 2603.5,
           "load": 0,
           "transferSize": 185053
         },
@@ -367,78 +407,101 @@
         "fontRequests": [
           {
             "name": "literata-cyrillic-ext-wght-normal.CGKlZYBf.woff2",
-            "start": 1203,
-            "end": 1203
+            "start": 1204,
+            "end": 1204
           },
           {
             "name": "literata-cyrillic-wght-normal.DLqwHbi6.woff2",
-            "start": 1203,
-            "end": 1203
+            "start": 1204,
+            "end": 1204
           },
           {
             "name": "literata-greek-ext-wght-normal.e3e57Shi.woff2",
-            "start": 1203,
-            "end": 1203
+            "start": 1204,
+            "end": 1204
           },
           {
             "name": "literata-greek-wght-normal.CO1l-giJ.woff2",
-            "start": 1203,
-            "end": 1203
+            "start": 1204,
+            "end": 1204
           },
           {
             "name": "literata-vietnamese-wght-normal.LcSrhZ7T.woff2",
-            "start": 1203,
-            "end": 1203
+            "start": 1204,
+            "end": 1204
           },
           {
             "name": "literata-latin-ext-wght-normal.BnEbWgdZ.woff2",
-            "start": 1203,
-            "end": 1203
+            "start": 1204,
+            "end": 1204
           },
           {
             "name": "literata-latin-wght-normal.DLxlUchJ.woff2",
-            "start": 1203,
-            "end": 1203
+            "start": 1204,
+            "end": 1204
           },
           {
             "name": "outfit-latin-ext-wght-normal.DdQaqQDo.woff2",
-            "start": 1203,
-            "end": 1203
+            "start": 1204,
+            "end": 1204
           },
           {
             "name": "outfit-latin-wght-normal.Bc-8i84L.woff2",
-            "start": 1203,
-            "end": 1203
+            "start": 1204,
+            "end": 1204
           },
           {
             "name": "space-mono-vietnamese-400-normal.BNOj0Qhp.woff2",
-            "start": 1203,
-            "end": 1203
+            "start": 1205,
+            "end": 1205
           },
           {
             "name": "space-mono-latin-ext-400-normal.DTLbW2xa.woff2",
-            "start": 1204,
-            "end": 1204
+            "start": 1205,
+            "end": 1205
           },
           {
             "name": "space-mono-latin-400-normal.Rg4St2Dn.woff2",
-            "start": 1204,
-            "end": 1204
+            "start": 1205,
+            "end": 1205
           },
           {
             "name": "space-mono-vietnamese-700-normal.DWQgDHuA.woff2",
-            "start": 1204,
-            "end": 1204
+            "start": 1205,
+            "end": 1205
           },
           {
             "name": "space-mono-latin-ext-700-normal.B2s3bDs2.woff2",
-            "start": 1204,
-            "end": 1204
+            "start": 1205,
+            "end": 1205
           },
           {
             "name": "space-mono-latin-700-normal.mWgeinG7.woff2",
-            "start": 1204,
-            "end": 1204
+            "start": 1205,
+            "end": 1205
+          }
+        ],
+        "fontProof": [
+          {
+            "family": "Literata Variable",
+            "fallback": "Literata Fallback",
+            "loaded": false,
+            "webFontWidth": 1969.09,
+            "fallbackWidth": 2226.55
+          },
+          {
+            "family": "Outfit Variable",
+            "fallback": "Outfit Fallback",
+            "loaded": false,
+            "webFontWidth": 1969.09,
+            "fallbackWidth": 2100.41
+          },
+          {
+            "family": "Space Mono",
+            "fallback": "Space Mono Fallback",
+            "loaded": true,
+            "webFontWidth": 2815.2,
+            "fallbackWidth": 2815.11
           }
         ]
       }
@@ -446,34 +509,34 @@
     {
       "name": "mobile-4g-fonts-blocked-repeat",
       "profile": "as mobile-4g with every .woff2 blocked — the control for the font swap",
-      "loadWallClockMs": 2698,
+      "loadWallClockMs": 2616,
       "beforeScroll": {
-        "lcp": 1264,
-        "lcpElement": "p mt-6 text-lg md:text-xl text-[var(--text-muted)] max-w-xl mx",
-        "lcpSize": 35490,
-        "fcp": 1264,
+        "lcp": 1272,
+        "lcpElement": "h1 font-serif text-5xl md:text-7xl lg:text-8xl leading-display",
+        "lcpSize": 58993,
+        "fcp": 1272,
         "cls": 0,
         "shiftCount": 0,
         "worstShifts": [],
         "navigation": {
-          "ttfb": 2.3,
-          "domContentLoaded": 2690.8,
+          "ttfb": 1.7,
+          "domContentLoaded": 2609.1,
           "load": 0,
           "transferSize": 185053
         },
         "lcpUrl": null
       },
       "afterScroll": {
-        "lcp": 1264,
-        "lcpElement": "p mt-6 text-lg md:text-xl text-[var(--text-muted)] max-w-xl mx",
-        "lcpSize": 35490,
-        "fcp": 1264,
+        "lcp": 1272,
+        "lcpElement": "h1 font-serif text-5xl md:text-7xl lg:text-8xl leading-display",
+        "lcpSize": 58993,
+        "fcp": 1272,
         "cls": 0,
         "shiftCount": 0,
         "worstShifts": [],
         "navigation": {
-          "ttfb": 2.3,
-          "domContentLoaded": 2690.8,
+          "ttfb": 1.7,
+          "domContentLoaded": 2609.1,
           "load": 0,
           "transferSize": 185053
         },
@@ -486,78 +549,101 @@
         "fontRequests": [
           {
             "name": "literata-cyrillic-ext-wght-normal.CGKlZYBf.woff2",
-            "start": 1208,
-            "end": 1208
+            "start": 1204,
+            "end": 1204
           },
           {
             "name": "literata-cyrillic-wght-normal.DLqwHbi6.woff2",
-            "start": 1209,
-            "end": 1209
+            "start": 1204,
+            "end": 1204
           },
           {
             "name": "literata-greek-ext-wght-normal.e3e57Shi.woff2",
-            "start": 1209,
-            "end": 1209
+            "start": 1205,
+            "end": 1205
           },
           {
             "name": "literata-greek-wght-normal.CO1l-giJ.woff2",
-            "start": 1209,
-            "end": 1209
+            "start": 1205,
+            "end": 1205
           },
           {
             "name": "literata-vietnamese-wght-normal.LcSrhZ7T.woff2",
-            "start": 1209,
-            "end": 1209
+            "start": 1205,
+            "end": 1205
           },
           {
             "name": "literata-latin-ext-wght-normal.BnEbWgdZ.woff2",
-            "start": 1209,
-            "end": 1209
+            "start": 1205,
+            "end": 1205
           },
           {
             "name": "literata-latin-wght-normal.DLxlUchJ.woff2",
-            "start": 1209,
-            "end": 1209
+            "start": 1205,
+            "end": 1205
           },
           {
             "name": "outfit-latin-ext-wght-normal.DdQaqQDo.woff2",
-            "start": 1209,
-            "end": 1209
+            "start": 1205,
+            "end": 1205
           },
           {
             "name": "outfit-latin-wght-normal.Bc-8i84L.woff2",
-            "start": 1209,
-            "end": 1209
+            "start": 1205,
+            "end": 1205
           },
           {
             "name": "space-mono-vietnamese-400-normal.BNOj0Qhp.woff2",
-            "start": 1209,
-            "end": 1209
+            "start": 1205,
+            "end": 1205
           },
           {
             "name": "space-mono-latin-ext-400-normal.DTLbW2xa.woff2",
-            "start": 1209,
-            "end": 1209
+            "start": 1205,
+            "end": 1205
           },
           {
             "name": "space-mono-latin-400-normal.Rg4St2Dn.woff2",
-            "start": 1209,
-            "end": 1209
+            "start": 1206,
+            "end": 1206
           },
           {
             "name": "space-mono-vietnamese-700-normal.DWQgDHuA.woff2",
-            "start": 1209,
-            "end": 1209
+            "start": 1206,
+            "end": 1206
           },
           {
             "name": "space-mono-latin-ext-700-normal.B2s3bDs2.woff2",
-            "start": 1209,
-            "end": 1209
+            "start": 1206,
+            "end": 1206
           },
           {
             "name": "space-mono-latin-700-normal.mWgeinG7.woff2",
-            "start": 1209,
-            "end": 1209
+            "start": 1206,
+            "end": 1206
+          }
+        ],
+        "fontProof": [
+          {
+            "family": "Literata Variable",
+            "fallback": "Literata Fallback",
+            "loaded": false,
+            "webFontWidth": 1969.09,
+            "fallbackWidth": 2226.55
+          },
+          {
+            "family": "Outfit Variable",
+            "fallback": "Outfit Fallback",
+            "loaded": false,
+            "webFontWidth": 1969.09,
+            "fallbackWidth": 2100.41
+          },
+          {
+            "family": "Space Mono",
+            "fallback": "Space Mono Fallback",
+            "loaded": true,
+            "webFontWidth": 2815.2,
+            "fallbackWidth": 2815.11
           }
         ]
       }
@@ -565,70 +651,66 @@
     {
       "name": "desktop-4g",
       "profile": "1440x900, the same 4G / 4x CPU surrogate, cold cache",
-      "loadWallClockMs": 2979,
+      "loadWallClockMs": 2972,
       "beforeScroll": {
-        "lcp": 1272,
+        "lcp": 1248,
         "lcpElement": "h1 font-serif text-5xl md:text-7xl lg:text-8xl leading-display",
-        "lcpSize": 135870,
-        "fcp": 1272,
-        "cls": 0.003425369760856053,
+        "lcpSize": 167384,
+        "fcp": 1248,
+        "cls": 0.0007772880899562757,
         "shiftCount": 2,
         "worstShifts": [
           {
-            "value": 0.0032,
-            "at": 2558.1,
+            "value": 0.0007,
+            "at": 2552.5,
             "sources": [
-              "#text y:207->190"
+              "#text y:190->190"
             ]
           },
           {
-            "value": 0.0002,
-            "at": 2259.7,
+            "value": 0,
+            "at": 2239.9,
             "sources": [
-              "#text y:440->439",
               "DIV.hidden.md:flex y:16->16",
-              "#text y:790->790",
-              "#text y:790->790"
+              "#text y:809->809"
             ]
           }
         ],
         "navigation": {
-          "ttfb": 1.7,
-          "domContentLoaded": 2972.8,
+          "ttfb": 1.9,
+          "domContentLoaded": 2966.5,
           "load": 0,
           "transferSize": 185053
         },
         "lcpUrl": null
       },
       "afterScroll": {
-        "lcp": 1272,
+        "lcp": 1248,
         "lcpElement": "h1 font-serif text-5xl md:text-7xl lg:text-8xl leading-display",
-        "lcpSize": 135870,
-        "fcp": 1272,
-        "cls": 0.003425369760856053,
+        "lcpSize": 167384,
+        "fcp": 1248,
+        "cls": 0.0007772880899562757,
         "shiftCount": 2,
         "worstShifts": [
           {
-            "value": 0.0032,
-            "at": 2558.1,
+            "value": 0.0007,
+            "at": 2552.5,
             "sources": [
-              "#text y:207->190"
+              "#text y:190->190"
             ]
           },
           {
-            "value": 0.0002,
-            "at": 2259.7,
+            "value": 0,
+            "at": 2239.9,
             "sources": [
-              "#text y:440->439",
               "DIV.hidden.md:flex y:16->16",
-              "#text y:790->790",
-              "#text y:790->790"
+              "#text y:809->809"
             ]
           }
         ],
         "navigation": {
-          "ttfb": 1.7,
-          "domContentLoaded": 2972.8,
+          "ttfb": 1.9,
+          "domContentLoaded": 2966.5,
           "load": 0,
           "transferSize": 185053
         },
@@ -641,18 +723,41 @@
         "fontRequests": [
           {
             "name": "outfit-latin-wght-normal.Bc-8i84L.woff2",
-            "start": 1214,
-            "end": 2149
+            "start": 1206,
+            "end": 2130
           },
           {
             "name": "space-mono-latin-400-normal.Rg4St2Dn.woff2",
-            "start": 1215,
-            "end": 1828
+            "start": 1207,
+            "end": 1835
           },
           {
             "name": "literata-latin-wght-normal.DLxlUchJ.woff2",
-            "start": 1215,
-            "end": 2536
+            "start": 1207,
+            "end": 2530
+          }
+        ],
+        "fontProof": [
+          {
+            "family": "Literata Variable",
+            "fallback": "Literata Fallback",
+            "loaded": true,
+            "webFontWidth": 2217.5,
+            "fallbackWidth": 2226.55
+          },
+          {
+            "family": "Outfit Variable",
+            "fallback": "Outfit Fallback",
+            "loaded": true,
+            "webFontWidth": 2073.98,
+            "fallbackWidth": 2100.41
+          },
+          {
+            "family": "Space Mono",
+            "fallback": "Space Mono Fallback",
+            "loaded": true,
+            "webFontWidth": 2815.2,
+            "fallbackWidth": 2815.11
           }
         ]
       }
@@ -662,68 +767,64 @@
       "profile": "1440x900, the same 4G / 4x CPU surrogate, cold cache",
       "loadWallClockMs": 2983,
       "beforeScroll": {
-        "lcp": 1276,
+        "lcp": 1272,
         "lcpElement": "h1 font-serif text-5xl md:text-7xl lg:text-8xl leading-display",
-        "lcpSize": 135870,
-        "fcp": 1276,
-        "cls": 0.003425369760856053,
+        "lcpSize": 167384,
+        "fcp": 1272,
+        "cls": 0.0007772880899562757,
         "shiftCount": 2,
         "worstShifts": [
           {
-            "value": 0.0032,
-            "at": 2562.6,
+            "value": 0.0007,
+            "at": 2557.7,
             "sources": [
-              "#text y:207->190"
+              "#text y:190->190"
             ]
           },
           {
-            "value": 0.0002,
-            "at": 2264.5,
+            "value": 0,
+            "at": 2237.1,
             "sources": [
-              "#text y:440->439",
               "DIV.hidden.md:flex y:16->16",
-              "#text y:790->790",
-              "#text y:790->790"
+              "#text y:809->809"
             ]
           }
         ],
         "navigation": {
-          "ttfb": 2.3,
-          "domContentLoaded": 2977.2,
+          "ttfb": 1.9,
+          "domContentLoaded": 2977.3,
           "load": 0,
           "transferSize": 185053
         },
         "lcpUrl": null
       },
       "afterScroll": {
-        "lcp": 1276,
+        "lcp": 1272,
         "lcpElement": "h1 font-serif text-5xl md:text-7xl lg:text-8xl leading-display",
-        "lcpSize": 135870,
-        "fcp": 1276,
-        "cls": 0.003425369760856053,
+        "lcpSize": 167384,
+        "fcp": 1272,
+        "cls": 0.0007772880899562757,
         "shiftCount": 2,
         "worstShifts": [
           {
-            "value": 0.0032,
-            "at": 2562.6,
+            "value": 0.0007,
+            "at": 2557.7,
             "sources": [
-              "#text y:207->190"
+              "#text y:190->190"
             ]
           },
           {
-            "value": 0.0002,
-            "at": 2264.5,
+            "value": 0,
+            "at": 2237.1,
             "sources": [
-              "#text y:440->439",
               "DIV.hidden.md:flex y:16->16",
-              "#text y:790->790",
-              "#text y:790->790"
+              "#text y:809->809"
             ]
           }
         ],
         "navigation": {
-          "ttfb": 2.3,
-          "domContentLoaded": 2977.2,
+          "ttfb": 1.9,
+          "domContentLoaded": 2977.3,
           "load": 0,
           "transferSize": 185053
         },
@@ -737,17 +838,40 @@
           {
             "name": "outfit-latin-wght-normal.Bc-8i84L.woff2",
             "start": 1211,
-            "end": 2128
+            "end": 2143
           },
           {
             "name": "space-mono-latin-400-normal.Rg4St2Dn.woff2",
-            "start": 1211,
-            "end": 1828
+            "start": 1212,
+            "end": 1821
           },
           {
             "name": "literata-latin-wght-normal.DLxlUchJ.woff2",
-            "start": 1211,
-            "end": 2544
+            "start": 1212,
+            "end": 2537
+          }
+        ],
+        "fontProof": [
+          {
+            "family": "Literata Variable",
+            "fallback": "Literata Fallback",
+            "loaded": true,
+            "webFontWidth": 2217.5,
+            "fallbackWidth": 2226.55
+          },
+          {
+            "family": "Outfit Variable",
+            "fallback": "Outfit Fallback",
+            "loaded": true,
+            "webFontWidth": 2073.98,
+            "fallbackWidth": 2100.41
+          },
+          {
+            "family": "Space Mono",
+            "fallback": "Space Mono Fallback",
+            "loaded": true,
+            "webFontWidth": 2815.2,
+            "fallbackWidth": 2815.11
           }
         ]
       }
@@ -755,50 +879,52 @@
     {
       "name": "desktop-unthrottled",
       "profile": "1440x900, no network or CPU throttle, cold cache",
-      "loadWallClockMs": 148,
+      "loadWallClockMs": 95,
       "beforeScroll": {
-        "lcp": 132,
+        "lcp": 44,
         "lcpElement": "h1 font-serif text-5xl md:text-7xl lg:text-8xl leading-display",
-        "lcpSize": 135870,
-        "fcp": 132,
-        "cls": 0.000021582031249999998,
+        "lcpSize": 167384,
+        "fcp": 44,
+        "cls": 0.0007799292963391632,
         "shiftCount": 1,
         "worstShifts": [
           {
-            "value": 0,
-            "at": 150.4,
+            "value": 0.0008,
+            "at": 81.9,
             "sources": [
+              "#text y:190->190",
               "DIV.hidden.md:flex y:16->16"
             ]
           }
         ],
         "navigation": {
-          "ttfb": 1.8,
-          "domContentLoaded": 145.8,
+          "ttfb": 1.7,
+          "domContentLoaded": 92.8,
           "load": 0,
           "transferSize": 185053
         },
         "lcpUrl": null
       },
       "afterScroll": {
-        "lcp": 132,
+        "lcp": 44,
         "lcpElement": "h1 font-serif text-5xl md:text-7xl lg:text-8xl leading-display",
-        "lcpSize": 135870,
-        "fcp": 132,
-        "cls": 0.000021582031249999998,
+        "lcpSize": 167384,
+        "fcp": 44,
+        "cls": 0.0007799292963391632,
         "shiftCount": 1,
         "worstShifts": [
           {
-            "value": 0,
-            "at": 150.4,
+            "value": 0.0008,
+            "at": 81.9,
             "sources": [
+              "#text y:190->190",
               "DIV.hidden.md:flex y:16->16"
             ]
           }
         ],
         "navigation": {
-          "ttfb": 1.8,
-          "domContentLoaded": 145.8,
+          "ttfb": 1.7,
+          "domContentLoaded": 92.8,
           "load": 0,
           "transferSize": 185053
         },
@@ -810,19 +936,42 @@
         "scriptTransferBytes": 273687,
         "fontRequests": [
           {
-            "name": "space-mono-latin-400-normal.Rg4St2Dn.woff2",
-            "start": 41,
-            "end": 42
+            "name": "literata-latin-wght-normal.DLxlUchJ.woff2",
+            "start": 14,
+            "end": 16
           },
           {
             "name": "outfit-latin-wght-normal.Bc-8i84L.woff2",
-            "start": 41,
-            "end": 43
+            "start": 14,
+            "end": 16
           },
           {
-            "name": "literata-latin-wght-normal.DLxlUchJ.woff2",
-            "start": 41,
-            "end": 43
+            "name": "space-mono-latin-400-normal.Rg4St2Dn.woff2",
+            "start": 14,
+            "end": 16
+          }
+        ],
+        "fontProof": [
+          {
+            "family": "Literata Variable",
+            "fallback": "Literata Fallback",
+            "loaded": true,
+            "webFontWidth": 2217.5,
+            "fallbackWidth": 2226.55
+          },
+          {
+            "family": "Outfit Variable",
+            "fallback": "Outfit Fallback",
+            "loaded": true,
+            "webFontWidth": 2073.98,
+            "fallbackWidth": 2100.41
+          },
+          {
+            "family": "Space Mono",
+            "fallback": "Space Mono Fallback",
+            "loaded": true,
+            "webFontWidth": 2815.2,
+            "fallbackWidth": 2815.11
           }
         ]
       }
@@ -830,56 +979,52 @@
     {
       "name": "desktop-unthrottled-repeat",
       "profile": "1440x900, no network or CPU throttle, cold cache",
-      "loadWallClockMs": 178,
+      "loadWallClockMs": 126,
       "beforeScroll": {
-        "lcp": 152,
+        "lcp": 64,
         "lcpElement": "h1 font-serif text-5xl md:text-7xl lg:text-8xl leading-display",
-        "lcpSize": 135870,
-        "fcp": 152,
-        "cls": 0.003869338315275635,
+        "lcpSize": 167384,
+        "fcp": 64,
+        "cls": 0.0007799292963391632,
         "shiftCount": 1,
         "worstShifts": [
           {
-            "value": 0.0039,
-            "at": 163.8,
+            "value": 0.0008,
+            "at": 110,
             "sources": [
-              "#text y:207->190",
-              "#text y:440->439",
-              "DIV.hidden.md:flex y:16->16",
-              "#text y:790->790"
+              "#text y:190->190",
+              "DIV.hidden.md:flex y:16->16"
             ]
           }
         ],
         "navigation": {
-          "ttfb": 4.7,
-          "domContentLoaded": 175.7,
+          "ttfb": 3.2,
+          "domContentLoaded": 123.7,
           "load": 0,
           "transferSize": 185053
         },
         "lcpUrl": null
       },
       "afterScroll": {
-        "lcp": 152,
+        "lcp": 64,
         "lcpElement": "h1 font-serif text-5xl md:text-7xl lg:text-8xl leading-display",
-        "lcpSize": 135870,
-        "fcp": 152,
-        "cls": 0.003869338315275635,
+        "lcpSize": 167384,
+        "fcp": 64,
+        "cls": 0.0007799292963391632,
         "shiftCount": 1,
         "worstShifts": [
           {
-            "value": 0.0039,
-            "at": 163.8,
+            "value": 0.0008,
+            "at": 110,
             "sources": [
-              "#text y:207->190",
-              "#text y:440->439",
-              "DIV.hidden.md:flex y:16->16",
-              "#text y:790->790"
+              "#text y:190->190",
+              "DIV.hidden.md:flex y:16->16"
             ]
           }
         ],
         "navigation": {
-          "ttfb": 4.7,
-          "domContentLoaded": 175.7,
+          "ttfb": 3.2,
+          "domContentLoaded": 123.7,
           "load": 0,
           "transferSize": 185053
         },
@@ -892,18 +1037,41 @@
         "fontRequests": [
           {
             "name": "outfit-latin-wght-normal.Bc-8i84L.woff2",
-            "start": 48,
-            "end": 52
+            "start": 18,
+            "end": 20
           },
           {
             "name": "space-mono-latin-400-normal.Rg4St2Dn.woff2",
-            "start": 50,
-            "end": 54
+            "start": 18,
+            "end": 20
           },
           {
             "name": "literata-latin-wght-normal.DLxlUchJ.woff2",
-            "start": 50,
-            "end": 55
+            "start": 18,
+            "end": 20
+          }
+        ],
+        "fontProof": [
+          {
+            "family": "Literata Variable",
+            "fallback": "Literata Fallback",
+            "loaded": true,
+            "webFontWidth": 2217.5,
+            "fallbackWidth": 2226.55
+          },
+          {
+            "family": "Outfit Variable",
+            "fallback": "Outfit Fallback",
+            "loaded": true,
+            "webFontWidth": 2073.98,
+            "fallbackWidth": 2100.41
+          },
+          {
+            "family": "Space Mono",
+            "fallback": "Space Mono Fallback",
+            "loaded": true,
+            "webFontWidth": 2815.2,
+            "fallbackWidth": 2815.11
           }
         ]
       }

@@ -87,6 +87,14 @@ export interface DeclaredScale {
     leading: Record<string, string>;
     tracking: Record<string, string>;
   };
+  /**
+   * A local face that wears a web font's measurements, so a font swap does not
+   * reflow the page. Declared by name, because the stylesheet writes that name
+   * in an `@font-face` and in the family's stack — and the descriptors are
+   * measurements of two font files, which belong to the document for the same
+   * reason a type size does.
+   */
+  fontFallbacks: Record<string, FontFallback>;
   spacing: { unit: string; steps: Record<string, string> };
   measure: Record<string, string>;
   radius: Record<string, string>;
@@ -94,6 +102,16 @@ export interface DeclaredScale {
   motion: { durations: Record<string, string>; easings: Record<string, string> };
   elevation: { tokens: Record<string, string>; keywords: string[] };
   colour: { keywords: string[]; themes: { dark: Record<string, string>; light: Record<string, string> } };
+}
+
+/** One metrically matched fallback face, as `DESIGN.md` declares it. */
+export interface FontFallback {
+  /** The web font this face stands in for (`Literata Variable`). */
+  for: string;
+  /** The local families it prefers, in order; the stylesheet must name the same ones. */
+  local: string[];
+  /** `size-adjust` / `ascent-override` / `descent-override` / `line-gap-override`, as written. */
+  metrics: Record<string, string>;
 }
 
 /** The custom properties a stylesheet declares, split by where they live. */
@@ -150,6 +168,7 @@ const DECLARATION_BLOCK = /^```json design-scale[ \t]*\r?\n([\s\S]*?)^```[ \t]*$
 const BLOCK_KEYS = [
   "scope",
   "typography",
+  "font-fallbacks",
   "spacing",
   "measure",
   "radius",
@@ -159,6 +178,19 @@ const BLOCK_KEYS = [
   "colour",
 ] as const;
 type BlockKey = (typeof BLOCK_KEYS)[number];
+
+/**
+ * The descriptors a metrically matched fallback is made of. They are the whole
+ * point of the face, so a fallback that declares only some of them is a
+ * half-done match: `size-adjust` alone moves the line breaks, and the overrides
+ * alone move the baseline.
+ */
+export const FONT_METRIC_DESCRIPTORS = [
+  "size-adjust",
+  "ascent-override",
+  "descent-override",
+  "line-gap-override",
+] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -218,6 +250,7 @@ export function parseDesignDocument(markdown: string): { scale: DeclaredScale; p
   const scale: DeclaredScale = {
     exempt: [],
     typography: { invariant: {}, families: {}, size: {}, leading: {}, tracking: {} },
+    fontFallbacks: {},
     spacing: { unit: "", steps: {} },
     measure: {},
     radius: {},
@@ -266,6 +299,37 @@ export function parseDesignDocument(markdown: string): { scale: DeclaredScale; p
     for (const [name, token] of Object.entries(scale.typography.families)) {
       if (!token.startsWith("--")) {
         problems.push(`${DESIGN_DOCUMENT}: the font family ${name} names ${token}, which is not a custom property`);
+      }
+    }
+  }
+
+  const fallbackBlock = blocks["font-fallbacks"];
+  if (fallbackBlock) {
+    const entries = isRecord(fallbackBlock.fallbacks) ? fallbackBlock.fallbacks : null;
+    if (!entries) {
+      problems.push(`${DESIGN_DOCUMENT}: the font-fallbacks block declares no fallbacks map`);
+    } else {
+      for (const [name, entry] of Object.entries(entries)) {
+        const record = isRecord(entry) ? entry : null;
+        const standsFor = record && typeof record.for === "string" ? record.for.trim() : "";
+        const local = record ? stringList(record.local) : null;
+        const metrics = record ? stringRecord(record.metrics) : null;
+        if (!standsFor) {
+          problems.push(`${DESIGN_DOCUMENT}: the font fallback ${name} does not declare which web font it stands in for`);
+        }
+        if (!local || local.length === 0) {
+          problems.push(`${DESIGN_DOCUMENT}: the font fallback ${name} declares no local families to prefer`);
+        }
+        if (!metrics) {
+          problems.push(`${DESIGN_DOCUMENT}: the font fallback ${name} declares no metrics map`);
+        } else {
+          for (const descriptor of FONT_METRIC_DESCRIPTORS) {
+            if (metrics[descriptor] === undefined) {
+              problems.push(`${DESIGN_DOCUMENT}: the font fallback ${name} does not declare ${descriptor}`);
+            }
+          }
+        }
+        scale.fontFallbacks[name] = { for: standsFor, local: local ?? [], metrics: metrics ?? {} };
       }
     }
   }
@@ -356,7 +420,12 @@ export function parseDeclarations(body: string): Array<{ property: string; value
 
 /** The bodies of every rule whose selector list starts with `selector`. */
 function ruleBodies(css: string, selector: RegExp): string[] {
-  const bodies: string[] = [];
+  return ruleBlocks(css, selector).map((block) => block.body);
+}
+
+/** The same, keeping where each rule starts, so a failure can name a line. */
+function ruleBlocks(css: string, selector: RegExp): Array<{ body: string; index: number }> {
+  const blocks: Array<{ body: string; index: number }> = [];
   const source = stripComments(css);
   for (const match of source.matchAll(selector)) {
     const open = source.indexOf("{", match.index);
@@ -367,13 +436,13 @@ function ruleBodies(css: string, selector: RegExp): string[] {
       else if (source[index] === "}") {
         depth -= 1;
         if (depth === 0) {
-          bodies.push(source.slice(open + 1, index));
+          blocks.push({ body: source.slice(open + 1, index), index: match.index });
           break;
         }
       }
     }
   }
-  return bodies;
+  return blocks;
 }
 
 function declarationsToRecord(bodies: string[]): Record<string, string> {
@@ -405,6 +474,125 @@ export function parseStylesheetTokens(css: string): StylesheetTokens {
  */
 export function parseFrameworkTheme(css: string): Record<string, string> {
   return declarationsToRecord(ruleBodies(css, /(^|\n)\s*@theme\b/g));
+}
+
+/** One `@font-face` rule, as written. */
+export interface FontFaceRule {
+  /** The `font-family` descriptor, unquoted. */
+  family: string;
+  /** The families its `src` prefers, in order (`local(…)` only). */
+  locals: string[];
+  /** The metric descriptors it declares, as written. */
+  metrics: Record<string, string>;
+  /** Offset in the stylesheet, for a failure message that names a line. */
+  index: number;
+}
+
+/** Every `@font-face` a stylesheet writes, with its family and descriptors. */
+export function parseFontFaces(css: string): FontFaceRule[] {
+  const faces: FontFaceRule[] = [];
+  for (const block of ruleBlocks(css, /(^|\n)\s*@font-face\b/g)) {
+    const declarations = parseDeclarations(block.body);
+    const family = declarations.find((declaration) => declaration.property === "font-family");
+    const src = declarations.find((declaration) => declaration.property === "src");
+    const metrics: Record<string, string> = {};
+    for (const declaration of declarations) {
+      if ((FONT_METRIC_DESCRIPTORS as readonly string[]).includes(declaration.property)) {
+        metrics[declaration.property] = declaration.value;
+      }
+    }
+    faces.push({
+      family: family ? unquoteValue(family.value) : "",
+      locals: src ? [...src.value.matchAll(/local\(([^)]*)\)/g)].map((match) => unquoteValue(match[1])) : [],
+      metrics,
+      index: block.index,
+    });
+  }
+  return faces;
+}
+
+/**
+ * The declared fallback faces and the stylesheet must agree, in both directions.
+ *
+ * A metrically matched fallback is a value the site writes — four descriptors,
+ * an ordered list of local families and the name in the family's stack — so it
+ * is judged like every other value: the document declares it, the stylesheet
+ * must write exactly that, and an `@font-face` the document does not declare is
+ * a typography decision nobody wrote down.
+ */
+export function verifyFontFallbacks(
+  scale: DeclaredScale,
+  css: string,
+  path = "www/src/styles/global.css",
+): string[] {
+  const problems: string[] = [];
+  const faces = parseFontFaces(css);
+  const declared = Object.entries(scale.fontFallbacks);
+  if (declared.length === 0) {
+    return [`${DESIGN_DOCUMENT}: declares no font-fallbacks block, so no fallback face can be checked`];
+  }
+
+  const stacks = Object.entries(scale.typography.invariant)
+    .map(([property, value]) => `${property}: ${value}`)
+    .join("\n")
+    .toLowerCase();
+
+  for (const [name, fallback] of declared) {
+    const matching = faces.filter((face) => face.family.toLowerCase() === name.toLowerCase());
+    if (matching.length !== 1) {
+      problems.push(
+        `the stylesheet writes ${matching.length} @font-face rules for "${name}", but ${DESIGN_DOCUMENT} declares that fallback once`,
+      );
+      continue;
+    }
+    const face = matching[0];
+    const where = `${path}:${lineAt(css, face.index)}`;
+
+    for (const descriptor of FONT_METRIC_DESCRIPTORS) {
+      const declaredValue = fallback.metrics[descriptor];
+      const written = face.metrics[descriptor];
+      if (declaredValue === undefined) continue;
+      if (written === undefined) {
+        problems.push(`${where} declares no ${descriptor} for "${name}"; ${DESIGN_DOCUMENT} declares ${declaredValue}`);
+      } else if (!sameValue(written, declaredValue)) {
+        problems.push(
+          `${where} declares ${descriptor}: ${written} for "${name}", but ${DESIGN_DOCUMENT} declares ${declaredValue}`,
+        );
+      }
+    }
+
+    const writtenLocals = face.locals.map((local) => local.toLowerCase());
+    const declaredLocals = fallback.local.map((local) => local.toLowerCase());
+    if (writtenLocals.join("\n") !== declaredLocals.join("\n")) {
+      problems.push(
+        `${where} prefers ${face.locals.join(", ") || "no local family"} for "${name}"; ` +
+          `${DESIGN_DOCUMENT} declares ${fallback.local.join(", ")}, in that order`,
+      );
+    }
+
+    if (!stacks.includes(name.toLowerCase())) {
+      problems.push(
+        `"${name}" is declared in ${DESIGN_DOCUMENT}, but no font stack in its typography block names it, so it never renders`,
+      );
+    }
+    if (fallback.for && !stacks.includes(fallback.for.toLowerCase())) {
+      problems.push(
+        `"${name}" says it stands in for ${fallback.for}, which no font stack in ${DESIGN_DOCUMENT} names`,
+      );
+    }
+  }
+
+  for (const face of faces) {
+    const known = declared.some(([name]) => name.toLowerCase() === face.family.toLowerCase());
+    if (!known) {
+      problems.push(
+        `${path}:${lineAt(css, face.index)} writes an @font-face for ${face.family || "an unnamed family"}, ` +
+          `which ${DESIGN_DOCUMENT} does not declare — a font face is a typography decision, so declare it there`,
+      );
+    }
+  }
+
+  return problems;
 }
 
 /* ------------------------------------------------------------------------- *
@@ -1242,6 +1430,14 @@ function resolves(scale: DeclaredScale, usage: ValueUsage): boolean {
       return usage.value !== undefined && scale.elevation.keywords.includes(usage.value.toLowerCase());
     case "font":
       if (usage.step !== undefined) return usage.step in scale.typography.families;
+      // A `font-family` written in CSS (an `@font-face`'s own name, or a stack)
+      // resolves when it names a declared fallback face. The faces in a stack
+      // are not values: `Georgia`, `serif` and `system-ui` are what the fallback
+      // face prefers on a machine, not something the site chose.
+      if (usage.value !== undefined) {
+        const family = unquoteValue(usage.value).toLowerCase();
+        return Object.keys(scale.fontFallbacks).some((name) => name.toLowerCase() === family);
+      }
       return false;
     case "motion": {
       const values = declaredValues(scale.motion.durations);
@@ -1313,7 +1509,9 @@ function problemFor(scale: DeclaredScale, usage: ValueUsage): ScaleProblem {
       kind: usage.kind,
       value,
       location: usage.location,
-      message: `${usage.location} uses the font family ${value} in ${usage.literal}; declared families: ${listFor(scale.typography.families)}`,
+      message:
+        `${usage.location} uses the font family ${value} in ${usage.literal}; declared families: ${listFor(scale.typography.families)}` +
+        `, declared fallback faces: ${listFor(scale.fontFallbacks)}`,
     };
   }
   if (usage.kind === "motion") {
