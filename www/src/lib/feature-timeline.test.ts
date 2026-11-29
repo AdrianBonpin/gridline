@@ -376,3 +376,160 @@ describe.skipIf(!built && !required)("the timeline reuses the tour's panel modul
     }
   });
 });
+
+/**
+ * The step's panel is a box, and a box is never clipped.
+ *
+ * The defect this holds: a two-column card is 596px wide at a 1440px viewport,
+ * so the panel inside it gets **546px** — half what the same panel gets in the
+ * replica window. The panels used to decide their split from `md:`, which is a
+ * statement about the *window*, so at that width the Objects step drew its
+ * desktop layout (a 280px object list beside a 256px detail pane). One field
+ * pair — `px-4` and a `w-24` label — is 128px, so every value in the SIGNATURE
+ * rows collapsed to `clientWidth: 0` (its `scrollWidth` 51, "SETOF orders") and
+ * overlapped the next row's label, and the object's name was cut to
+ * `get_user_or…`. Measured in Chrome 148 at 1440×900, dark; the same panel was
+ * fine by accident at 390 (where `md:` is off) and clipped again at 768, where
+ * a two-column card is only 290px.
+ *
+ * The fix is markup, not a script: the wrapper that serves a panel declares
+ * itself a container (`@container`), and a panel's split also requires that
+ * container to be wide enough (`md:@xl:` — 576px, above the 546 a card gives it
+ * and below the 662px the replica window always has when `md` applies, so the
+ * hero is untouched). The detail's own rows ask the *detail pane's* container
+ * (`sm:@xs:` — 320px, under the 382px the hero's narrowest detail pane is).
+ *
+ * jsdom lays nothing out, so this cannot re-measure that. What it can hold is
+ * the markup the fix consists of, which is exactly what a regression would
+ * revert: after this, the browser check above is the evidence that the layout
+ * is right, and these assertions are the evidence that the markup still asks the
+ * question at all.
+ */
+describe.skipIf(!built && !required)("a served step's panel is asked for its own width", () => {
+  /** One card's served markup, from its `data-timeline-step` to the next. */
+  const stepChunks = (): string[] =>
+    decodeEntities(stripComments(section(builtIndexHtml, "timeline")))
+      .split(/data-timeline-step="/)
+      .slice(1);
+
+  /**
+   * The panel region of a card: the wrapper that holds the panel, which is the
+   * `inert` one — everything after it in the chunk is the panel itself.
+   */
+  const panelRegion = (chunk: string): string => {
+    const at = chunk.search(/<div [^>]*\binert\b/);
+    return at === -1 ? "" : chunk.slice(at);
+  };
+
+  /** Every `class` value inside a fragment. */
+  const classValues = (fragment: string): string[] =>
+    [...fragment.matchAll(/\bclass="([^"]*)"/g)].map((match) => match[1]);
+
+  it("declares the container every step's panel is measured against", () => {
+    const chunks = stepChunks();
+    expect(chunks.length, "the served timeline has no steps").toBe(TIMELINE_STEPS.length);
+
+    TIMELINE_STEPS.forEach((step, index) => {
+      const region = panelRegion(chunks[index] ?? "");
+      expect(region, `step "${step.id}" has no inert panel wrapper`).not.toBe("");
+      expect(
+        classValues(region).some((value) => value.split(/\s+/).includes("@container")),
+        `step "${step.id}" does not declare its panel a container, so the panel can only decide its ` +
+          `layout from the viewport — which is what clipped it`,
+      ).toBe(true);
+    });
+  });
+
+  it("never lets a viewport breakpoint alone decide a served panel's layout", () => {
+    const viewportKeyed = /^(?:sm|md|lg|xl):/;
+    const containerKeyed = /@(?:[a-z0-9]+|min-\[[^\]]+\]):/i;
+    // A **direction** token is the decision that clipped: it is what turns the
+    // panel into a 280px list beside a detail pane. A width on its own is not
+    // — `sm:w-40` widens the tools panel's label column, and one label column
+    // cannot cut another off — and a container query is `inline-size`, so a
+    // height (`md:h-28`, a taller editor on a bigger window) cannot be asked of
+    // one at all. Both are left to the viewport on purpose.
+    const directionUtility = /^(?:flex-row|flex-row-reverse|flex-col|flex-col-reverse)$/;
+
+    TIMELINE_STEPS.forEach((step, index) => {
+      const region = panelRegion(stepChunks()[index] ?? "");
+      for (const value of classValues(region)) {
+        for (const token of value.split(/\s+/)) {
+          if (!viewportKeyed.test(token) || containerKeyed.test(token)) continue;
+          if (!directionUtility.test(token.split(":").pop() ?? "")) continue;
+          throw new Error(
+            `step "${step.id}" keys \`${token}\` to the viewport alone: a panel served into a ` +
+              `two-column card is ~546px wide, so a viewport breakpoint draws its desktop layout ` +
+              `in half the room and the panel's own \`overflow-hidden\` cuts the result off. ` +
+              `Pair it with the container step that is wide enough (e.g. \`md:@xl:\`).`,
+          );
+        }
+      }
+    });
+  });
+
+  it("asks for enough of the panel before setting a 280px list beside its detail", () => {
+    // A 280px list plus a detail that can hold one field pair needs ~500px of
+    // panel, so the split's container step has to be one a 546px card *fails*
+    // (`@lg` = 512, `@xl` = 576). A smaller step (`@sm`, `@md`) would put the
+    // desktop split back inside the card, and the defect with it; removing the
+    // split would lose the panel's desktop layout entirely. The panels are the
+    // authority here because the numbers are theirs, not the timeline's.
+    const splits = ["ObjectsPanel", "QueryPanel", "ExplorerPanel"].map((name) => ({
+      name,
+      source: readFileSync(join(WWW_ROOT, `src/components/hero/panels/${name}.tsx`), "utf8"),
+    }));
+
+    for (const { name, source } of splits) {
+      expect(source, `${name} splits from the viewport alone`).not.toMatch(/\bmd:flex-row\b/);
+      expect(
+        source,
+        `${name} does not set its 280px list beside the detail only when the panel is wide enough ` +
+          `(\`md:@lg:\` or \`md:@xl:\`)`,
+      ).toMatch(/\bmd:@(?:lg|xl):flex-row\b/);
+    }
+  });
+
+  it("ships the container queries those classes depend on", () => {
+    // Tailwind drops a variant it does not know, and the panel would then never
+    // split at all — in the replica window too. So the emitted stylesheet has to
+    // carry the steps the markup asks for.
+    for (const step of ["20rem", "32rem", "36rem"]) {
+      expect(
+        css.includes(`@container (width>=${step})`),
+        `the served stylesheet has no \`${step}\` container query, so the panel's split is dead CSS`,
+      ).toBe(true);
+    }
+    // ...and it is the *nested* one: the container step sits inside an `md`
+    // media query, so a narrow window never splits even when it happens to be
+    // wide enough — the replica window's own behaviour, kept.
+    const mediaBlocks = (query: string): string[] => {
+      const blocks: string[] = [];
+      let from = 0;
+      for (;;) {
+        const at = css.indexOf(query, from);
+        if (at === -1) return blocks;
+        let depth = 0;
+        let end = css.length;
+        for (let index = at; index < css.length; index += 1) {
+          if (css[index] === "{") depth += 1;
+          else if (css[index] === "}") {
+            depth -= 1;
+            if (depth === 0) {
+              end = index;
+              break;
+            }
+          }
+        }
+        blocks.push(css.slice(at, end));
+        from = at + query.length;
+      }
+    };
+    expect(
+      mediaBlocks("@media (width>=48rem){").some((block) =>
+        block.includes("@container (width>=36rem)"),
+      ),
+      "the container step is not gated on the viewport too, so a narrow window would still split",
+    ).toBe(true);
+  });
+});

@@ -75,13 +75,18 @@ export default function QueryPanel({ workspace, onSelectStop, replicaId }: Panel
     );
 
   return (
+    // The split is the container's, not the viewport's — see the long note in
+    // `ObjectsPanel`, it is the same defect. At the 546px the feature timeline
+    // gives this panel, a `md:` split left the run pane 256px wide and its
+    // status row ("POSTGRESQL · DEMO REPLICA · NO DATABASE") overflowed by 11px
+    // into the pane's `overflow-hidden`, cutting the word mid-way.
     <section
       role="region"
       aria-label="Query editor panel"
-      className="replica-surface flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row"
+      className="replica-surface flex min-h-0 flex-1 flex-col overflow-hidden md:@xl:flex-row"
     >
       {/* QueriesPanel */}
-      <div className="flex max-h-48 shrink-0 flex-col overflow-hidden border-b border-border md:max-h-none md:w-70 md:border-b-0 md:border-r">
+      <div className="flex max-h-48 shrink-0 flex-col overflow-hidden border-b border-border md:@xl:max-h-none md:@xl:w-70 md:@xl:border-b-0 md:@xl:border-r">
         <div className="px-3 pt-3 pb-3 border-b border-border space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-sm font-normal text-text-muted">Queries</span>
@@ -253,7 +258,7 @@ export default function QueryPanel({ workspace, onSelectStop, replicaId }: Panel
         </div>
       </div>
 
-      <div className="flex-1 min-w-0 flex flex-col overflow-hidden md:w-0">
+      <div className="flex-1 min-w-0 flex flex-col overflow-hidden md:@xl:w-0">
         <TabBar
           tabs={workspace.tabs}
           activeTabId={workspace.activeTabId}

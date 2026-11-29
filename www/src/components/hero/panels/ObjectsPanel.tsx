@@ -332,7 +332,7 @@ function Field({
   divided?: boolean;
 }) {
   return (
-    <div className={`px-4 py-2 flex items-center sm:flex-2 min-w-0 ${divided ? "sm:border-r border-border" : ""}`}>
+    <div className={`px-4 py-2 flex items-center sm:@xs:flex-2 min-w-0 ${divided ? "sm:@xs:border-r border-border" : ""}`}>
       <span className={`text-xs text-text-muted ${labelWidth} shrink-0`}>{label}</span>
       <span
         className={`text-sm ${accent ? "text-accent" : "text-text"} ${mono ? "font-mono" : ""} min-w-0`}
@@ -357,7 +357,7 @@ function FieldRows({
   return (
     <>
       {pairs.map((pair, index) => (
-        <div key={index} className="border-b border-border sm:flex sm:flex-row">
+        <div key={index} className="border-b border-border sm:@xs:flex sm:@xs:flex-row">
           {pair.map((row, position) => (
             <Field
               key={row.label}
@@ -392,7 +392,7 @@ function ObjectDetail({ type, item }: { type: ObjectType; item: DemoObjectItem }
       className="min-h-0 flex-1 overflow-y-auto outline-none"
     >
       {/* Header */}
-      <div className="px-4 py-2 flex flex-col items-start gap-1 border-b border-border sm:flex-row sm:items-center sm:justify-between sm:gap-0">
+      <div className="px-4 py-2 flex flex-col items-start gap-1 border-b border-border sm:@xs:flex-row sm:@xs:items-center sm:@xs:justify-between sm:@xs:gap-0">
         <h2 className="text-lg font-semibold text-text font-mono min-w-0 truncate">
           {item.name}
           {item.signature}
@@ -482,13 +482,38 @@ export default function ObjectsPanel() {
   };
 
   return (
+    // The split is the **container's**, not the viewport's.
+    //
+    // `md:` alone is a statement about the window, and the panel is not always
+    // as wide as the window: the feature timeline serves this same panel inside
+    // a two-column card, where it gets **546px** at a 1440px viewport. A `md:`
+    // split there gave the 280px list its column and left the detail pane 256px
+    // — narrower than one field pair (a `w-24` label and its `px-4` padding are
+    // 128px), so every value in the detail's SIGNATURE rows collapsed to 0px
+    // and overlapped its neighbour's label, and the object's name was cut to
+    // `get_user_or…`.
+    //
+    // So the split additionally requires the panel's **own** box to clear the
+    // container step `@xl` (576px), declared by whatever serves the panel: the
+    // replica window, the timeline card, the feature section's evidence. 576 is
+    // past the 546 a timeline card gives it (so a card gets the panel's narrow
+    // layout) and below the narrowest the split can ever be in the replica
+    // window (662px at a 768px viewport), so the hero keeps exactly the layout
+    // it had at every width.
+    //
+    // The detail's own rows get the same treatment one level down, against the
+    // **detail pane's** container (`@xs`, 320px): two cells need 2 × (`px-4` +
+    // a `w-24` label) = 256px before a value has any room, and below 320 the
+    // pair stacks so the label and value each get the full width. 320 is under
+    // the 382px the hero's narrowest detail pane is at (a 768px viewport), so
+    // the hero's rows sit side by side exactly where they always did.
     <section
       role="region"
       aria-label="Objects panel"
-      className="replica-surface flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas md:flex-row"
+      className="replica-surface flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas md:@xl:flex-row"
     >
       {/* Left panel: toolbar + object list */}
-      <div className="flex max-h-56 shrink-0 flex-col overflow-hidden border-b border-border md:max-h-none md:w-[280px] md:border-b-0 md:border-r">
+      <div className="flex max-h-56 shrink-0 flex-col overflow-hidden border-b border-border md:@xl:max-h-none md:@xl:w-[280px] md:@xl:border-b-0 md:@xl:border-r">
         <div className="p-3 border-b border-border space-y-2">
           <div className="flex items-center justify-between">
             {/* The app's ghost SelectDropdown, as a native select. */}
@@ -613,8 +638,11 @@ export default function ObjectsPanel() {
         </p>
       </div>
 
-      {/* Right panel: detail view */}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      {/* Right panel: detail view.
+          `@container` here, not on the panel: its rows are two cells *within the
+          detail*, so their own width — not the whole panel's — is what decides
+          whether two cells can sit side by side. */}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden @container">
         {current ? (
           <ObjectDetail type={type} item={current} />
         ) : (
