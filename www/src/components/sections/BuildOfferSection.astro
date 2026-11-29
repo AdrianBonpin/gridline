@@ -19,6 +19,11 @@
  *    are ordinary in-page links to that same offer, which is why the control
  *    never has to be hidden.
  *
+ * **Every URL the page's script uses is rendered here, from the resolver**: each
+ * offer's own versioned `href`, and the releases page as `data-releases-url`.
+ * `landing.js` reads them and never forms an asset name or a download path of its
+ * own, so there is exactly one place a filename can change.
+ *
  * Copy rule (AGENTS.md → Linux support claims and issue #62): the Linux text
  * states verified reality. One Ubuntu 22.04 x86_64 build repackaged three ways,
  * no per-distribution certification, no ARM build, and the Fedora black-window
@@ -82,7 +87,12 @@ const groups = BUILD_PLATFORM_ORDER.map((platform) => {
 });
 ---
 
-<section id="download" class="section-animate py-20 md:py-28" data-build-offer-section>
+<section
+  id="download"
+  class="section-animate py-20 md:py-28"
+  data-build-offer-section
+  data-releases-url={RELEASES_URL}
+>
   <div class="max-w-7xl mx-auto px-6">
     <p class="font-mono text-xs text-[var(--accent)] uppercase tracking-label text-center mb-3">Download</p>
     <h2 class="font-serif text-3xl md:text-5xl text-center mb-5">Pick the build for your machine.</h2>

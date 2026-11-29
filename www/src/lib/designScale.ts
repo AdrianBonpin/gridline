@@ -423,20 +423,30 @@ function ruleBodies(css: string, selector: RegExp): string[] {
   return ruleBlocks(css, selector).map((block) => block.body);
 }
 
-/** The same, keeping where each rule starts, so a failure can name a line. */
+/**
+ * The same, keeping where each rule starts, so a failure can name a line.
+ *
+ * The index is the offset of the **selector itself**, not of the match: every
+ * selector pattern here begins with a capture that matches the newline or
+ * separator before the rule (and may be followed by the rule's indentation), so
+ * reporting `match.index` reported the line above the rule — a blank line, or,
+ * when the pattern's whitespace ran back through a stripped comment, a line
+ * far above it.
+ */
 function ruleBlocks(css: string, selector: RegExp): Array<{ body: string; index: number }> {
   const blocks: Array<{ body: string; index: number }> = [];
   const source = stripComments(css);
   for (const match of source.matchAll(selector)) {
     const open = source.indexOf("{", match.index);
     if (open === -1) continue;
+    const start = match.index + (match[0].length - match[0].trimStart().length);
     let depth = 0;
     for (let index = open; index < source.length; index += 1) {
       if (source[index] === "{") depth += 1;
       else if (source[index] === "}") {
         depth -= 1;
         if (depth === 0) {
-          blocks.push({ body: source.slice(open + 1, index), index: match.index });
+          blocks.push({ body: source.slice(open + 1, index), index: start });
           break;
         }
       }
@@ -459,12 +469,12 @@ function declarationsToRecord(bodies: string[]): Record<string, string> {
 /** The custom properties a site stylesheet declares: `:root`, `html.light`, `@theme`. */
 export function parseStylesheetTokens(css: string): StylesheetTokens {
   return {
-    root: declarationsToRecord(ruleBodies(css, /(^|\n)\s*:root\b/g)),
+    root: declarationsToRecord(ruleBodies(css, /(^|\n)[ \t]*:root\b/g)),
     light: {
-      ...declarationsToRecord(ruleBodies(css, /(^|\n)\s*html\.light\b/g)),
-      ...declarationsToRecord(ruleBodies(css, /(^|\n)\s*\.light\b/g)),
+      ...declarationsToRecord(ruleBodies(css, /(^|\n)[ \t]*html\.light\b/g)),
+      ...declarationsToRecord(ruleBodies(css, /(^|\n)[ \t]*\.light\b/g)),
     },
-    theme: declarationsToRecord(ruleBodies(css, /(^|\n)\s*@theme\b/g)),
+    theme: declarationsToRecord(ruleBodies(css, /(^|\n)[ \t]*@theme\b/g)),
   };
 }
 
@@ -473,7 +483,7 @@ export function parseStylesheetTokens(css: string): StylesheetTokens {
  * so `DESIGN.md` cannot claim that `text-sm` renders at a size it does not.
  */
 export function parseFrameworkTheme(css: string): Record<string, string> {
-  return declarationsToRecord(ruleBodies(css, /(^|\n)\s*@theme\b/g));
+  return declarationsToRecord(ruleBodies(css, /(^|\n)[ \t]*@theme\b/g));
 }
 
 /** One `@font-face` rule, as written. */
@@ -491,7 +501,7 @@ export interface FontFaceRule {
 /** Every `@font-face` a stylesheet writes, with its family and descriptors. */
 export function parseFontFaces(css: string): FontFaceRule[] {
   const faces: FontFaceRule[] = [];
-  for (const block of ruleBlocks(css, /(^|\n)\s*@font-face\b/g)) {
+  for (const block of ruleBlocks(css, /(^|\n)[ \t]*@font-face\b/g)) {
     const declarations = parseDeclarations(block.body);
     const family = declarations.find((declaration) => declaration.property === "font-family");
     const src = declarations.find((declaration) => declaration.property === "src");

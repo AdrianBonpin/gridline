@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { TOUR_STOPS } from "./stops";
+import { BUILT_INDEX, REQUIRE_BUILT_SITE, builtPage, readBuiltPage } from "../../lib/builtSite";
 
 /**
  * The Guided Tour's first painted frame, judged on the served artifact.
@@ -21,14 +19,9 @@ import { TOUR_STOPS } from "./stops";
  * Skips itself on a checkout that has not built; `GRIDLINE_REQUIRE_BUILT_SITE=1`
  * makes a missing build a failure instead.
  */
-const required = process.env.GRIDLINE_REQUIRE_BUILT_SITE === "1";
-
-const WWW_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const DIST = join(WWW_ROOT, "dist");
-const BUILT_INDEX = join(DIST, "index.html");
-const built = existsSync(BUILT_INDEX);
-
-const html = built ? readFileSync(BUILT_INDEX, "utf8") : "";
+const required = REQUIRE_BUILT_SITE;
+const built = builtPage();
+const html = readBuiltPage();
 const stripComments = (source: string) => source.replace(/<!--[\s\S]*?-->/g, "");
 
 const NAMED_ENTITIES: Record<string, string> = {

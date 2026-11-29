@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { ROADMAP_FILE_URL, roadmapSlug } from "./roadmap";
+import {
+  BUILT_ROADMAP,
+  BUILD_HINT,
+  DIST,
+  REQUIRE_BUILT_SITE,
+  WWW_ROOT,
+  builtPage,
+  readBuiltPage,
+} from "./builtSite";
 
 /**
  * The roadmap page, judged on the served artifact.
@@ -22,20 +30,12 @@ import { ROADMAP_FILE_URL, roadmapSlug } from "./roadmap";
  * checkout that has not built; a flow that must judge the served output sets
  * `GRIDLINE_REQUIRE_BUILT_SITE=1` and then a missing build is a failure.
  */
-const required = process.env.GRIDLINE_REQUIRE_BUILT_SITE === "1";
-
-const WWW_ROOT = fileURLToPath(new URL("../..", import.meta.url));
+const required = REQUIRE_BUILT_SITE;
 const REPOSITORY_ROOT = join(WWW_ROOT, "..");
-const DIST = join(WWW_ROOT, "dist");
-const BUILT_ROADMAP = join(DIST, "roadmap", "index.html");
-const built = existsSync(BUILT_ROADMAP);
-
-const BUILD_HINT =
-  "the built site is missing — run `bun run build:www` before the tests (this file " +
-  "judges the served page, not the source templates)";
+const built = builtPage(BUILT_ROADMAP);
 
 const ROADMAP_TEXT = readFileSync(join(REPOSITORY_ROOT, "ROADMAP.md"), "utf8");
-const builtHtml = built ? readFileSync(BUILT_ROADMAP, "utf8") : "";
+const builtHtml = readBuiltPage(BUILT_ROADMAP);
 
 const stripComments = (html: string) => html.replace(/<!--[\s\S]*?-->/g, "");
 

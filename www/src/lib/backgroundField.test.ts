@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   BACKGROUND_FIELD,
   capDevicePixelRatio,
@@ -17,6 +16,7 @@ import {
   type FieldNode,
   type FieldPointer,
 } from "./backgroundField";
+import { WWW_ROOT } from "./builtSite";
 import { parseDesignDocument } from "./designScale";
 
 /**
@@ -35,7 +35,7 @@ import { parseDesignDocument } from "./designScale";
  * invented duration fails here instead of being noticed by nobody.
  */
 
-const WWW_ROOT = fileURLToPath(new URL("../..", import.meta.url));
+
 const { scale } = parseDesignDocument(readFileSync(join(WWW_ROOT, "DESIGN.md"), "utf8"));
 
 const DECLARED_DURATIONS_MS = Object.values(scale.motion.durations).map((value) =>

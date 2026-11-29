@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { FAQ_GROUPS, faqItems, faqServedItems, groupedFaqItems } from "./faq";
 import { buildFaqJsonLd } from "../lib/seo";
+import { BUILT_INDEX, BUILD_HINT, REQUIRE_BUILT_SITE, builtPage } from "../lib/builtSite";
 
 /**
  * The FAQ's contract, in two halves.
@@ -27,16 +27,8 @@ import { buildFaqJsonLd } from "../lib/seo";
  * and with the shape of the product, but only a person can confirm the product
  * still does what the README says it does.
  */
-const required = process.env.GRIDLINE_REQUIRE_BUILT_SITE === "1";
-
-const WWW_ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const DIST = join(WWW_ROOT, "dist");
-const BUILT_INDEX = join(DIST, "index.html");
-const built = existsSync(BUILT_INDEX);
-
-const BUILD_HINT =
-  "the built site is missing — run `bun run build:www` before the tests (this file " +
-  "judges the served markup, not the source templates)";
+const required = REQUIRE_BUILT_SITE;
+const built = builtPage();
 
 /** The FAQ section of the served page, comments removed. */
 function servedFaqSection(): string {

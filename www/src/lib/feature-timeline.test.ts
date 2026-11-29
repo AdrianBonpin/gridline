@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
 import { TIMELINE_STEPS } from "../data/timeline";
+import {
+  BUILT_INDEX,
+  BUILD_HINT,
+  DIST,
+  REQUIRE_BUILT_SITE,
+  WWW_ROOT,
+  builtPage,
+  readBuiltPage,
+} from "./builtSite";
 
 /**
  * The feature showcase and the pinned timeline, judged on the served artifact.
@@ -28,19 +36,10 @@ import { TIMELINE_STEPS } from "../data/timeline";
  * built; the release flow sets `GRIDLINE_REQUIRE_BUILT_SITE=1` so a missing build
  * is a failure instead.
  */
-const required = process.env.GRIDLINE_REQUIRE_BUILT_SITE === "1";
-
-const WWW_ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const REPO_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const DIST = join(WWW_ROOT, "dist");
-const BUILT_INDEX = join(DIST, "index.html");
-const built = existsSync(BUILT_INDEX);
-
-const BUILD_HINT =
-  "the built site is missing — run `bun run build:www` before the tests (this file judges the served " +
-  "markup and stylesheet, not the source templates)";
-
-const builtIndexHtml = built ? readFileSync(BUILT_INDEX, "utf8") : "";
+const required = REQUIRE_BUILT_SITE;
+const REPO_ROOT = join(WWW_ROOT, "..");
+const built = builtPage();
+const builtIndexHtml = readBuiltPage();
 
 const NAMED_ENTITIES: Record<string, string> = {
   amp: "&",

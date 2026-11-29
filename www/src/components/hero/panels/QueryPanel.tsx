@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Search, Star } from "lucide-react";
 import { demoQueries } from "../demoData";
 import TabBar from "../parts/TabBar";
+import { changesQueueIdOf } from "../parts/queueId";
 import TabWorkspace from "../parts/TabWorkspace";
 import type { PanelProps } from "../../tour/types";
 
@@ -19,7 +20,7 @@ import type { PanelProps } from "../../tour/types";
  * both this panel and the Explorer's workspace render.
  */
 
-export default function QueryPanel({ workspace, onSelectStop }: PanelProps) {
+export default function QueryPanel({ workspace, onSelectStop, replicaId }: PanelProps) {
   const [searching, setSearching] = useState(false);
   const [filter, setFilter] = useState("");
 
@@ -99,6 +100,7 @@ export default function QueryPanel({ workspace, onSelectStop }: PanelProps) {
           tabs={workspace.tabs}
           activeTabId={workspace.activeTabId}
           changes={workspace.changes.length}
+          changesQueueId={changesQueueIdOf(replicaId)}
           onSelect={workspace.selectTab}
           onClose={workspace.closeTab}
           onNewQuery={workspace.openQuery}

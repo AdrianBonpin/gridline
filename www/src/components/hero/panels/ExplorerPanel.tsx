@@ -1,6 +1,7 @@
 import { demoConnections, demoTables, tableByName } from "../demoData";
 import SchemaTree from "../parts/SchemaTree";
 import TabBar from "../parts/TabBar";
+import { changesQueueIdOf } from "../parts/queueId";
 import TabWorkspace from "../parts/TabWorkspace";
 import type { PanelProps } from "../../tour/types";
 
@@ -14,7 +15,7 @@ import type { PanelProps } from "../../tour/types";
  * reason, and nothing here is a picture of a control that does not behave.
  */
 
-export default function ExplorerPanel({ workspace, onSelectStop }: PanelProps) {
+export default function ExplorerPanel({ workspace, onSelectStop, replicaId }: PanelProps) {
   const activeTable = workspace.activeTab?.kind === "table" ? workspace.activeTab.table : null;
 
   return (
@@ -43,6 +44,7 @@ export default function ExplorerPanel({ workspace, onSelectStop }: PanelProps) {
           tabs={workspace.tabs}
           activeTabId={workspace.activeTabId}
           changes={workspace.changes.length}
+          changesQueueId={changesQueueIdOf(replicaId)}
           onSelect={workspace.selectTab}
           onClose={workspace.closeTab}
           onNewQuery={workspace.openQuery}

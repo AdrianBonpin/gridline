@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   DESIGN_DOCUMENT,
   collectUsedValues,
@@ -17,6 +16,7 @@ import {
   verifyThemeTokens,
   type ValueUsage,
 } from "./designScale";
+import { WWW_ROOT } from "./builtSite";
 
 /**
  * The Declared Scale — `www/DESIGN.md` is the design authority, and this test
@@ -33,7 +33,7 @@ import {
  * keeps passing as long as every value it writes is declared.
  */
 
-const WWW_ROOT = fileURLToPath(new URL("../..", import.meta.url));
+
 const TEST_FILE = /\.test\.tsx?$/;
 const SOURCE_EXTENSION = /\.(astro|ts|tsx|css)$/;
 const require = createRequire(import.meta.url);
@@ -272,6 +272,57 @@ describe("the declared fallback faces are the faces the stylesheet writes", () =
     const found = verifyFontFallbacks(scale, extra).join("\n");
     expect(found).toContain("Inter Fallback");
     expect(found).toContain("does not declare");
+  });
+
+  /**
+   * The line a failure names has to be the line the reader has to open. The
+   * reported offset used to include the rule's leading newline, so every
+   * `@font-face` was reported one line early, pointing at the blank line above
+   * it — the right file, family and value, the wrong place.
+   */
+  const lineOf = (text: string, index: number): number => text.slice(0, index).split("\n").length;
+  const lineText = (text: string, index: number): string => text.split("\n")[lineOf(text, index) - 1] ?? "";
+
+  it("names the line an @font-face is written on", () => {
+    const source = [
+      ":root {",
+      "  --x: 1px;",
+      "}",
+      "",
+      "@font-face {",
+      '  font-family: "Doctored Fallback";',
+      '  src: local("Arial");',
+      "}",
+      "",
+    ].join("\n");
+    const [face] = parseFontFaces(source);
+    expect(face, "the extractor found no @font-face").toBeDefined();
+    expect(lineText(source, face.index).trim(), "the reported offset is on the wrong line").toBe(
+      "@font-face {",
+    );
+  });
+
+  it("points every real fallback face at its own @font-face line", () => {
+    const faces = parseFontFaces(GLOBAL_CSS);
+    expect(faces.length).toBeGreaterThan(0);
+    for (const face of faces) {
+      expect(
+        lineText(GLOBAL_CSS, face.index).trim(),
+        `the reported line for "${face.family}" is not where its @font-face starts`,
+      ).toBe("@font-face {");
+    }
+  });
+
+  it("names the @font-face's own line in a failure message", () => {
+    const doctored = GLOBAL_CSS.replace("size-adjust: 105.66%;", "size-adjust: 100%;");
+    const message = verifyFontFallbacks(scale, doctored).find((problem) => problem.includes("size-adjust"));
+    expect(message, "the drift in size-adjust is not reported").toBeDefined();
+    const line = Number(/:(\d+) declares size-adjust/.exec(message ?? "")?.[1]);
+    expect(line, `the message names no line: ${message}`).toBeGreaterThan(0);
+    expect(
+      GLOBAL_CSS.split("\n")[line - 1]?.trim(),
+      `${message} points at the wrong line of global.css`,
+    ).toBe("@font-face {");
   });
 
   it("reports a fallback block that leaves a descriptor out", () => {

@@ -83,7 +83,9 @@ const jsonLd = [
 ];
 ---
 
-<Layout title="Gridline, Free Open-Source Database GUI" jsonLd={jsonLd}>
+{/* `backgroundField`: the decorative canvas is this page's surface. The other
+    pages are held to token and typography compliance (spec → Boundaries). */}
+<Layout title="Gridline, Free Open-Source Database GUI" jsonLd={jsonLd} backgroundField>
   <HeroSection version={version} />
   <BuildOfferSection version={version} />
   <FeatureSection />

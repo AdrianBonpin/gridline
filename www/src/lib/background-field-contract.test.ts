@@ -1,22 +1,30 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { startBackgroundField } from "./backgroundFieldRuntime";
 import {
   gzipFile as gzipBytes,
   shippedScripts,
 } from "./servedScripts";
+import {
+  BUILT_INDEX,
+  BUILD_HINT,
+  DIST,
+  REQUIRE_BUILT_SITE,
+  builtPage,
+} from "./builtSite";
 
 /**
  * The Background Field, judged on the served artifact and on its measured cost.
  *
  * Two of the ticket's acceptance items are provable here, without a browser:
  *
- * 1. **It is decoration.** The canvas is in the served markup, inside an
- *    `aria-hidden` container, with no text and no focusable descendant, and the
- *    container is taken out of flow by the served stylesheet so it cannot
- *    reflow the page (CLS ≈ 0).
+ * 1. **It is decoration, and only on the landing page.** The canvas is in the
+ *    served `/` markup, inside an `aria-hidden` container, with no text and no
+ *    focusable descendant, and the container is taken out of flow by the served
+ *    stylesheet so it cannot reflow the page (CLS ≈ 0). The site's other pages
+ *    are served without it: they are held to token and typography compliance
+ *    only, so a decorative canvas there would be a redesign the spec excludes.
  * 2. **It fits the budget.** The field's own chunk and the page's first-party
  *    JavaScript before any interaction are measured as gzip bytes against the
  *    spec's ≤ 90 KB budget.
@@ -29,19 +37,19 @@ import {
  * the reviewed browser flow (ticket 16). Claiming a behavioural proof from
  * jsdom would be a fiction, so this file states what it verifies instead.
  */
-const required = process.env.GRIDLINE_REQUIRE_BUILT_SITE === "1";
+const required = REQUIRE_BUILT_SITE;
+const built = builtPage();
 
-const WWW_ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const DIST = join(WWW_ROOT, "dist");
-const BUILT_INDEX = join(DIST, "index.html");
-const built = existsSync(BUILT_INDEX);
-
-const BUILD_HINT =
-  "the built site is missing — run `bun run build:www` before the tests (this file " +
-  "judges the served markup and the shipped JavaScript, not the source templates)";
-
-/** Every page the site serves, so the field is judged where it is actually mounted. */
-const PAGES = ["index.html", "changelog/index.html", "404.html"] as const;
+/**
+ * The page the field is mounted on, and the pages it deliberately is not.
+ *
+ * The field is the landing page's own surface. `/changelog`, `/roadmap` and
+ * `/404` receive token and typography compliance only (spec → Boundaries), so a
+ * decorative canvas there is a redesign the spec puts out of scope — the field's
+ * own behaviour and cost are unchanged, it simply is not mounted there.
+ */
+const FIELD_PAGES = ["index.html"] as const;
+const PAGES_WITHOUT_FIELD = ["changelog/index.html", "roadmap/index.html", "404.html"] as const;
 
 const readPage = (file: string) => readFileSync(join(DIST, file), "utf8");
 const builtIndexHtml = built ? readPage("index.html") : "";
@@ -145,7 +153,19 @@ describe.skipIf(!built && !required)("the field is served as decoration", () => 
     expect(built, `${BUILT_INDEX} is missing: ${BUILD_HINT}`).toBe(true);
   });
 
-  for (const page of PAGES) {
+  for (const page of PAGES_WITHOUT_FIELD) {
+    it(`/${page === "index.html" ? "" : page} is served without the decorative canvas`, () => {
+      // The spec's allowance for these pages is tokens and typography, and the
+      // field is neither: it is this page's decoration, with its own canvas and
+      // its own script.
+      expect(
+        readPage(page),
+        `${page} carries the landing page's Background Field`,
+      ).not.toMatch(/\bbackground-field\b|\bdata-background-field\b/);
+    });
+  }
+
+  for (const page of FIELD_PAGES) {
     it(`/${page === "index.html" ? "" : page} serves the canvas inside an aria-hidden container`, () => {
       const html = readPage(page);
       const field = fieldMarkup(html);

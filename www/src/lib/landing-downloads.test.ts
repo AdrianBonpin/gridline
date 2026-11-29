@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   BUILD_OFFERS,
   BUILD_OFFER_STATES,
@@ -12,6 +11,14 @@ import {
   resolveBuildOffer,
   type BuildOfferId,
 } from "./buildOffers";
+import {
+  BUILT_INDEX,
+  BUILD_HINT,
+  REQUIRE_BUILT_SITE,
+  WWW_ROOT,
+  builtPage,
+  readBuiltPage,
+} from "./builtSite";
 
 /**
  * The site's download rule: **the site may emphasise a build, but it must
@@ -33,7 +40,6 @@ import {
  * section keeps passing as long as the offer is still complete.
  */
 
-const WWW_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const SITE_SOURCE_DIR = join(WWW_ROOT, "src");
 const LANDING_SCRIPT = join(WWW_ROOT, "public", "landing.js");
 
@@ -116,6 +122,26 @@ describe("the landing script may emphasise a build, never narrow the offer", () 
     }
   });
 
+  it("forms no release URL or asset name of its own", () => {
+    // The resolver (`lib/buildOffers.ts`) is the one place a release asset is
+    // named, and `BuildOfferSection.astro` renders its answer into the markup —
+    // including the URL the hero and nav buttons use. A script that spelled
+    // `Gridline_<version>_x64-setup.exe` again would be a second place an asset
+    // name is formed, and the first to drift when a filename changes.
+    const code = landingScript
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .split("\n")
+      .filter((line) => !/^\s*\/\//.test(line))
+      .join("\n");
+    expect(code, "landing.js spells a release asset name instead of reading the served link").not.toMatch(
+      /Gridline[-_]/,
+    );
+    expect(code, "landing.js composes a release download path").not.toMatch(/\/download\/v/);
+    expect(code, "landing.js restates the releases page URL instead of reading it").not.toContain(
+      "github.com/AdrianBonpin/gridline/releases",
+    );
+  });
+
   it("reads the emphasis decision out of the served markup instead of keeping a second table", () => {
     // The resolver's answer is embedded in each offer's `data-emphasis-in` at
     // build time. A script that restated the decision table could disagree with
@@ -155,14 +181,9 @@ describe("the landing script may emphasise a build, never narrow the offer", () 
  * the served output sets `GRIDLINE_REQUIRE_BUILT_SITE=1`, and then a missing
  * build is a failure).
  */
-const required = process.env.GRIDLINE_REQUIRE_BUILT_SITE === "1";
-const BUILT_INDEX = join(WWW_ROOT, "dist", "index.html");
-const built = existsSync(BUILT_INDEX);
-const builtHtml = built ? readFileSync(BUILT_INDEX, "utf8") : "";
-
-const BUILD_HINT =
-  "the built site is missing — run `bun run build:www` before the tests (this file " +
-  "judges the served markup, not the source templates)";
+const required = REQUIRE_BUILT_SITE;
+const built = builtPage();
+const builtHtml = readBuiltPage();
 
 /** The release version the page states. It is the one source the URLs are built from. */
 const PAGE_SOURCE = readFileSync(join(WWW_ROOT, "src", "pages", "index.astro"), "utf8");
@@ -273,6 +294,18 @@ describe.skipIf(!built && !required)("the served download section needs no scrip
         `id="${entry.href}"`,
       );
     }
+  });
+
+  it("serves the URL the script links to as data, so the script need not know it", () => {
+    // The nav and hero buttons follow the same resolver: a Windows visitor gets
+    // the emphasised installer's own served `href`, and the states with no build
+    // get this releases destination. Both are read, never re-derived.
+    const section = downloadSection(builtHtml);
+    expect(section, "the served section does not expose the releases destination").toContain(
+      `data-releases-url="${RELEASES_URL}"`,
+    );
+    const windows = servedOffers(builtHtml).find((offer) => offer.id === "windows-x64");
+    expect(windows?.href, "the Windows offer does not serve its own URL").toContain("/download/v");
   });
 
   it("gives a browser this page cannot identify a route to the releases page", () => {

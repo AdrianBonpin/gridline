@@ -3,9 +3,11 @@
  * The Background Field — one decorative canvas behind the page (spec →
  * Implementation Decisions → Background Field; ticket 15).
  *
- * It is mounted once, from `Layout.astro`, because it is chrome rather than
- * content: the page surface is the layout's, every page draws it the same way,
- * and no page has to opt in. That also keeps it independent of the hero, which
+ * It is mounted by `Layout.astro` when the page asks for it (`backgroundField`),
+ * and the landing page is the page that does: the field is part of that page's
+ * surface, while `/changelog`, `/roadmap` and `/404` are held to token and
+ * typography compliance only (spec → Boundaries), so a canvas there would be the
+ * redesign the spec puts out of scope. It stays independent of the hero, which
  * ticket 09 rewrites into the Guided Tour — nothing here reads a section.
  *
  * Three properties are structural rather than stylistic:
