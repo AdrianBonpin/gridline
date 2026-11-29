@@ -70,6 +70,40 @@ const PLATFORM_COPY = {
   },
 } as const;
 
+/**
+ * Where a release file name may break when its row is narrower than the name.
+ *
+ * A file name is one unbroken token (`Gridline_0.9.2_aarch64.dmg`), so in a grid
+ * track narrower than the token its **min-content** width is the whole name, and
+ * that is the track's floor. Measured at a 320 px viewport: the emphasised row's
+ * file measured 287.9 px, the card around it 338 px, and the document scrolled
+ * sideways by 42 px (`scrollWidth` 362 against `clientWidth` 320). At 360 px it
+ * was still 362. Nothing was wrong with the type — the row simply had no place
+ * the name was allowed to break.
+ *
+ * So the name carries its own break opportunities, rendered as `<wbr>` between
+ * these segments: after each `_`/`-`, and before the extension. A name that has
+ * to wrap then reads `Gridline_0.9.2_aarch64` / `.dmg` — the extension keeps its
+ * dot and stays on one line — instead of losing its last character to a break
+ * the browser picked from the middle of a word. No character is added, removed
+ * or replaced (a `<wbr>` contributes no text), so the name a visitor copies is
+ * the name the release serves, and where there is room the segments join and
+ * break nothing at all.
+ *
+ * These opportunities are the fix, and they are rendered in the markup rather
+ * than asked of CSS: `overflow-wrap`/`word-break` would break the name wherever
+ * the line ran out (mid-extension), and hiding the overflow would clip the name
+ * a visitor came for. Below `48rem` the rows are single-column and this is what
+ * lets them shrink; above it the split layout gives the file its own `auto`
+ * track and the name is set `nowrap` again, because there it always has room.
+ */
+function assetSegments(assetName: string): string[] {
+  const extension = assetName.lastIndexOf(".");
+  const stem = extension > 0 ? assetName.slice(0, extension) : assetName;
+  const suffix = extension > 0 ? [assetName.slice(extension)] : [];
+  return [...stem.split(/(?<=[-_])/), ...suffix];
+}
+
 const emphasis = emphasisStatesByOffer();
 
 const groups = BUILD_PLATFORM_ORDER.map((platform) => {
@@ -90,7 +124,7 @@ const groups = BUILD_PLATFORM_ORDER.map((platform) => {
       hint: offer.hint,
       choice: offer.choice,
       href: buildOfferUrl(offer, version),
-      assetName: offer.assetName(version),
+      assetSegments: assetSegments(offer.assetName(version)),
       emphasisIn: emphasis[offer.id].join(" "),
     })),
   };
@@ -140,7 +174,9 @@ const groups = BUILD_PLATFORM_ORDER.map((platform) => {
                       {offer.detail} {offer.hint}
                     </span>
                     <span class="build-offer-file">
-                      {offer.assetName}
+                      {offer.assetSegments.map((segment, index) => (
+                        <>{index > 0 && <wbr />}{segment}</>
+                      ))}
                       <span class="build-offer-arrow" aria-hidden="true">→</span>
                     </span>
                   </a>
@@ -310,6 +346,14 @@ const groups = BUILD_PLATFORM_ORDER.map((platform) => {
       grid-column: 2;
       grid-row: 1 / span 2;
       align-self: center;
+      /* Above the split the file has an `auto` track of its own and always has
+         room for one line — the promoted build's pill included. It is set
+         `nowrap` here and only here: at every width below, a file name is the
+         row's one unbreakable token, so holding it on one line would make the
+         name the row's floor and the row wider than the page (measured: 338 px
+         of row in a 272 px column at a 320 px viewport, 362 px of document).
+         Between these segments the markup carries `<wbr>`s instead, so a name
+         that has to wrap does it at its own `_`/`-`/extension boundaries. */
       white-space: nowrap;
     }
   }
@@ -361,7 +405,6 @@ const groups = BUILD_PLATFORM_ORDER.map((platform) => {
     background: var(--primary);
     color: var(--on-primary);
     font-size: 0.875rem;
-    white-space: nowrap;
     transition: background 0.2s;
   }
 
