@@ -82,8 +82,11 @@ const budgetFor = (id: PanelId): number =>
  * Re-baselined from 4 KB to 2,500 B with the visualizer's amendment. The pinned
  * timeline (ticket 14) has since landed: its panels are server-rendered static
  * markup, and its only JavaScript is the small pinning block in `landing.js`.
- * The measured reserve is ~3.5 KB under the worse engine (88,658 B Bun on the
- * page's initial graph), so 2,500 B is the part that stays committed.
+ * The download section's re-layout is a DOM move in that same block rather than a
+ * new dependency, so it cost `landing.js` a few hundred gzip bytes and nothing
+ * else. The measured reserve is ~2.7 KB under the worse engine (89,453 B Bun on
+ * the page's initial graph), so 2,500 B is the part that stays committed — and a
+ * change that needs more than that ~200 B of slack has to say so here.
  */
 const REQUIRED_HEADROOM_BYTES = 2500;
 

@@ -36,12 +36,12 @@ cd www && bun scripts/measure-payload.ts
 
 | `www/dist` (gzip) | Node v26.7.0 | **Bun 1.4.0** | Budget | Verdict |
 | :--- | ---: | ---: | ---: | :--- |
-| **First-party JS at first interaction** (`/`, 14 files) | 87,887 B | **88,658 B** | 92,160 B | **PASS** |
+| **First-party JS at first interaction** (`/`, 14 files) | 88,673 B | **89,453 B** | 92,160 B | **PASS** |
 | Deferrable chunks (every panel and part, 11 files) | 77,094 B | **77,839 B** | — | — |
 | Largest lazily loaded panel other than the visualizer (`TabWorkspace`) | 4,086 B | **4,102 B** | 61,440 B | **PASS** |
 | Visualizer panel graph (shell + diagram) | 62,461 B | **63,171 B** | 66,560 B *(amended)* | **PASS** |
 | — the diagram's own chunk (`SchemaDiagram.*.js`) | 61,567 B | **62,280 B** | 66,560 B *(amended)* | **PASS** |
-| **Whole tour** (initial + every deferrable chunk, 25 files) | 164,981 B | **166,497 B** | 204,800 B | **PASS** |
+| **Whole tour** (initial + every deferrable chunk, 25 files) | 165,831 B | **167,359 B** | 204,800 B | **PASS** |
 | The canvas's stylesheet (CSS, not JS; listed for completeness) | 2,562 B | 2,576 B | not JS | — |
 
 Notes that make the PASSes mean what they say:
@@ -57,8 +57,8 @@ Notes that make the PASSes mean what they say:
   ceiling. Every other chunk is at least 57 KB inside the general rule.
 - The whole-tour figure is `initial + every deferrable chunk`, which is what a
   visitor who walks all seven stops actually downloads. It is dominated by the
-  visualizer (63 KB of 166 KB); a visitor who leaves before that stop downloads
-  103,326 B (Bun).
+  visualizer (63 KB of 167 KB); a visitor who leaves before that stop downloads
+  104,188 B (Bun).
 
 ## 2. The baseline, and the two figures that do not reproduce
 

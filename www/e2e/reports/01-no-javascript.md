@@ -6,6 +6,11 @@ offer visible with equal weight"), 31 ("text and layout immediately").
 **Verdict: PASS**, and it is a real browser observation — JavaScript was actually
 off, not simulated by reading the HTML.
 
+*Re-run after the download section became one list of rows per platform with the
+detected build promoted by the page's script. With scripting off there is no
+promotion to make, so the served rows are the whole section — this flow is what
+holds that parity.*
+
 ## How JavaScript was actually disabled
 
 `agent_browser` exposes no JavaScript switch. Chromium itself has one, and
@@ -62,25 +67,31 @@ document.querySelectorAll('[data-build-offer][data-emphasised]').length === 0
 | Section | Present | Height (px) | Text (chars) |
 | :--- | :---: | ---: | ---: |
 | `#nav` | yes | 69 | 43 |
-| `#hero` (incl. the Demo Replica) | yes | 1458 | 860 |
-| `#download` (the Build Offer) | yes | 1796 | 2488 |
+| `#hero` (incl. the Demo Replica) | yes | 1458 | 882 |
+| `#download` (the Build Offer) | yes | 1707 | 2272 |
 | `#features` | yes | 1870 | 2543 |
 | `#timeline` | yes | 4858 | 4271 |
 | `#oss` | yes | 506 | 285 |
 | `#faq` | yes | 1372 | 922 |
 
-Whole-page text: **11,662 characters**; document height 12,342 px.
+Whole-page text: **11,574 characters**; document height 12,253 px.
 
 **Build Offers — all six, equal weight** (no `data-emphasised` on any of them):
 
 | Offer | Visible | Height | `href` |
 | :--- | :---: | ---: | :--- |
-| `offer-macos-aarch64` | yes | 190 | `…/download/v0.9.2/Gridline_0.9.2_aarch64.dmg` |
-| `offer-macos-x64` | yes | 190 | `…/download/v0.9.2/Gridline_0.9.2_x64.dmg` |
-| `offer-windows-x64` | yes | 210 | `…/download/v0.9.2/Gridline_0.9.2_x64-setup.exe` |
-| `offer-linux-deb` | yes | 190 | `…/download/v0.9.2/Gridline_0.9.2_amd64.deb` |
-| `offer-linux-rpm` | yes | 190 | `…/download/v0.9.2/Gridline-0.9.2-1.x86_64.rpm` |
-| `offer-linux-appimage` | yes | 190 | `…/download/v0.9.2/Gridline_0.9.2_amd64.AppImage` |
+| `offer-macos-aarch64` | yes | 89 | `…/download/v0.9.2/Gridline_0.9.2_aarch64.dmg` |
+| `offer-macos-x64` | yes | 90 | `…/download/v0.9.2/Gridline_0.9.2_x64.dmg` |
+| `offer-windows-x64` | yes | 110 | `…/download/v0.9.2/Gridline_0.9.2_x64-setup.exe` |
+| `offer-linux-deb` | yes | 89 | `…/download/v0.9.2/Gridline_0.9.2_amd64.deb` |
+| `offer-linux-rpm` | yes | 90 | `…/download/v0.9.2/Gridline-0.9.2-1.x86_64.rpm` |
+| `offer-linux-appimage` | yes | 90 | `…/download/v0.9.2/Gridline_0.9.2_amd64.AppImage` |
+
+Every one of them is a `<li>` row in its platform's `[data-build-offer-list]`, and no
+row carries `data-emphasised`, a promoted class or an extra attribute: with no
+script, nothing on the page can say which build is "for this machine". The section
+is 1707 px tall instead of the 1796 px the card grid took, with the same six builds
+and the same filenames.
 
 The macOS and Linux "Which chip? / Which package?" switches are plain in-page
 links in this mode (they are rendered, not hidden and not disabled).
@@ -112,4 +123,5 @@ Nothing is hidden *in anticipation of* a script. The old failure mode (content a
 ## Screenshots
 
 - [`../screenshots/01-no-javascript-build-offers-1440.jpg`](../screenshots/01-no-javascript-build-offers-1440.jpg)
-  — six offers, no emphasis, every filename and link present.
+  — six rows under three platform headings, nothing promoted, every filename and
+  link present.

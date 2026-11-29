@@ -53,28 +53,28 @@
 
   // --- Build Offer ------------------------------------------------------------
   //
-  // The download section is served complete: every offer, every versioned link,
-  // equal weight (`BuildOfferSection.astro`). This script only says **which
-  // visitor state applies**. The decision table (which state emphasises which
-  // offer) is in the served markup, as each offer's `data-emphasis-in`, computed
-  // at build time by `src/lib/buildOffers.ts`, so this file cannot disagree with
-  // the page about which build belongs to which machine.
+  // The download section is served complete: every build, every versioned link,
+  // equal weight as a row in its platform's list (`BuildOfferSection.astro`).
+  // This script only says **which visitor state applies**. Which state promotes
+  // which build is the served `data-emphasis-in` table, computed at build time
+  // by `src/lib/buildOffers.ts`, so this file cannot disagree with the page.
   //
-  // Detection is deliberately narrow. A browser reports a platform and nothing
-  // more: not an architecture, and not a Linux package format. So a Mac visitor
-  // is shown the platform's default (Apple Silicon) with the Intel build one
-  // control away, Linux is shown `.deb` first with the RPM and AppImage beside
-  // it, and Windows has exactly one build to offer. A phone, a tablet, or an
-  // unrecognised browser is `mobile` / `unknown`: nothing is emphasised and the
-  // releases page is the destination.
-  // The release version this page is for: a *release statement*, read by
-  // `desktop/src/lib/version.test.ts` alongside the page's own statement. It is
-  // deliberately not a URL base — every URL below is read from the served
-  // markup, which `lib/buildOffers.ts` decides — so it looks unused here. It is
-  // not: it is the statement the release check holds to the manifests.
+  // Detection is deliberately narrow. A browser reports a platform, not an
+  // architecture and not a Linux package format, so a Mac gets its default
+  // (Apple Silicon) with the Intel build one control away, Linux gets `.deb`
+  // with the RPM and AppImage beside it, and a phone or an unrecognised browser
+  // matches no state: nothing is promoted, and the releases page is the answer.
+  //
+  // Emphasis is a promotion, not a filter: the chosen build moves to the top of
+  // its list and its platform to the top of the section (a DOM move, so a
+  // keyboard reads the page as it is laid out) and the stylesheet sets that one
+  // as the page's card. Nothing is hidden and nothing is dropped.
+  //
+  // The release version is a *release statement*, read by
+  // `desktop/src/lib/version.test.ts`; every URL below is read from the served
+  // markup instead, so it looks unused here but is not.
   const version = "0.9.2";
-  // The section's own route, for a Mac or Linux visitor: an absolute route, so
-  // the nav's button works from a page with no download section too.
+  // The section's own route, for a Mac or Linux visitor.
   const choicesUrl = "/#download";
 
   /** What the browser can honestly establish, and no more. */
@@ -107,11 +107,24 @@
   if (buildOfferSection) {
     const offers = Array.from(buildOfferSection.querySelectorAll("[data-build-offer]"));
     const switches = Array.from(buildOfferSection.querySelectorAll("[data-build-choice]"));
+    // The order the page served: only the front of a list ever moves, so
+    // promoting nothing leaves the markup exactly as it was.
+    const groups = Array.from(buildOfferSection.querySelectorAll("[data-build-offer-group]"));
+    const groupParent = groups.length > 0 ? groups[0].parentNode : null;
+    const firstRows = Array.from(buildOfferSection.querySelectorAll("[data-build-offer-list]"), (list) => [
+      list,
+      list.firstElementChild,
+    ]);
     // The visitor's own statement (the chip under macOS, the package under
     // Linux). It is ignored unless it names a state of the detected platform.
     let choice = null;
 
     const statesOf = (offer) => (offer.getAttribute("data-emphasis-in") || "").split(/\s+/);
+    // Moving a node only when it is not already first keeps the DOM still for a
+    // visitor the page has nothing to promote.
+    const promoteFirst = (parent, node) => {
+      if (parent && node && parent.firstElementChild !== node) parent.insertBefore(node, parent.firstChild);
+    };
 
     const applyBuildOffer = () => {
       const platform = detectedPlatform();
@@ -119,11 +132,30 @@
       const state = stated && offers.some((offer) => statesOf(offer).indexOf(stated) !== -1) ? stated : platform;
 
       buildOfferSection.setAttribute("data-build-offer-state", state);
+
+      let promoted = null;
       offers.forEach((offer) => {
-        offer.toggleAttribute("data-emphasised", statesOf(offer).indexOf(state) !== -1);
+        const emphasised = statesOf(offer).indexOf(state) !== -1;
+        offer.toggleAttribute("data-emphasised", emphasised);
+        if (emphasised) promoted = offer;
       });
+
+      groups.forEach((group) => group.removeAttribute("data-build-offer-detected"));
+      promoteFirst(groupParent, groups[0]);
+      firstRows.forEach((entry) => promoteFirst(entry[0], entry[1]));
+
+      if (promoted) {
+        const row = promoted.parentNode;
+        promoteFirst(row && row.parentNode, row);
+        const group = row && row.closest("[data-build-offer-group]");
+        if (group) {
+          group.setAttribute("data-build-offer-detected", "");
+          promoteFirst(groupParent, group);
+        }
+      }
+
       switches.forEach((control) => {
-        // The switch that names the offer now emphasised is the current one.
+        // The switch that names the promoted build is the current one.
         const href = control.getAttribute("href");
         const target = href ? document.querySelector(href) : null;
         if (target && target.hasAttribute("data-emphasised")) control.setAttribute("aria-current", "true");
@@ -133,7 +165,7 @@
 
     switches.forEach((control) => {
       // Without this listener the switch is an ordinary in-page link to the
-      // offer it names, which is why it is never hidden or disabled.
+      // build it names, which is why it is never hidden or disabled.
       control.addEventListener("click", () => {
         choice = control.getAttribute("data-build-choice");
         applyBuildOffer();
