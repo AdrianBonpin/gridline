@@ -57,10 +57,16 @@ export default function TabBar({
   return (
     <div className="flex h-9 items-stretch border-b border-border">
       {/* Left: open tabs (scrollable) */}
+      {/* Below `md` the strip wraps rather than scrolling. Two tabs and the two
+          workspace actions do fit a 342px window, but not the 292px one the
+          timeline's cards give a replica — and there the strip's own scroll cut a
+          tab in half at the frame's edge. Wrapping keeps every tab whole, and the
+          scroll stays for the one case wrapping cannot fix: a single tab wider
+          than the strip. */}
       <div
         role="tablist"
         aria-label="Open tabs"
-        className="flex flex-1 min-w-0 items-stretch overflow-x-auto"
+        className="flex flex-1 min-w-0 items-stretch overflow-x-auto max-md:flex-wrap"
       >
         {tabs.map((tab) => {
           const active = tab.id === activeTabId;

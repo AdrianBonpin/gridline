@@ -201,6 +201,83 @@ html.light {
 }
 
 /*
+ * The navigation's phone layout (`chrome/SiteNav.astro`).
+ *
+ * The disclosure is a native `<details>`, so the menu opens with no script; these
+ * rules only draw it and hide the marker browsers add to `<summary>`. Its rows are
+ * 44px tall — `py-3` around `text-sm`'s 20px line box — because the AAA target
+ * size (2.5.5) is the one a thumb actually hits, and a link list is where a phone
+ * visitor arrives with the least precision.
+ */
+#nav-menu summary {
+  list-style: none;
+}
+
+#nav-menu summary::-webkit-details-marker,
+#nav-menu summary::marker {
+  content: "";
+}
+
+.nav-menu-link {
+  display: flex;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+  transition: color 0.2s;
+}
+
+.nav-menu-link:hover {
+  color: var(--text);
+}
+
+/*
+ * The data grid at a phone width (the Guided Tour's live replica and the served
+ * static copies alike).
+ *
+ * Above `md` the grid is the application's: fixed 200px columns in a horizontal
+ * scroller, and the row is as wide as its columns. Below `md` the column step
+ * drops to 8rem — at 342px that is two whole columns and part of a third, which
+ * is a table a reader can read; the app's 200px showed one column and a slice of
+ * the next. The live replica keeps the scroller, and its right edge fades so the
+ * third column reads as "more to the right" rather than as a column chopped off
+ * at the frame.
+ */
+@media (width < 48rem) {
+  [data-replica-window] [role="grid"] {
+    mask-image: linear-gradient(to right, var(--text) calc(100% - 1.5rem), transparent);
+  }
+
+  /*
+   * The served copies get no scroller, because `inert` (which is what a copy is:
+   * an illustration of the tour, not a second set of live controls) drops pointer
+   * input — a horizontal scroller there holds content a visitor can never bring
+   * into view. They show the columns that fit instead: the gutter and the first
+   * three columns share the frame, and the rest are absent rather than
+   * unreachable. That is the one place the two differ, and it is the difference
+   * between a picture and a control.
+   */
+  [inert] [role="grid"] {
+    mask-image: none;
+  }
+
+  [inert] [role="grid"] [role="row"] {
+    min-width: 0;
+  }
+
+  [inert] [role="grid"] [role="row"] > :nth-child(n + 5) {
+    display: none;
+  }
+
+  [inert] [role="grid"] [role="row"] > [role="columnheader"],
+  [inert] [role="grid"] [role="row"] > [role="gridcell"] {
+    width: auto;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+/*
  * The rule that makes animation safe, stated once and applying to every
  * animated element: **the base state is the visible state.** Nothing in this
  * stylesheet hides content in anticipation of a script, so a visitor whose

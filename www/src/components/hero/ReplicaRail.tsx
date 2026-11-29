@@ -37,6 +37,14 @@ import type { StopId } from "../tour/types";
  * The destinations are *derived* from the tour's stops (`REPLICA_NAV`, itself
  * derived from each stop's `rail` flag), so the rail cannot offer a stop the tour
  * does not have. This file adds only the app's labels and grouping.
+ *
+ * **The rail turns on its side on a phone.** A 56px column of icons beside a
+ * 342px window costs the panel one sixth of the width it has, and width is what a
+ * narrow replica has least of; laid across the top instead (the same buttons, the
+ * same order, the same accessible names) it costs 44px of height and gives the
+ * panel the whole window. Nothing is dropped to make room: every destination the
+ * app's rail offers is still one control, and the strip wraps nothing because six
+ * 32px buttons fit 342px.
  */
 export interface RailItem {
   /** The stop this rail button shows. */
@@ -117,10 +125,12 @@ export default function ReplicaRail({ stopId, onSelectStop }: ReplicaRailProps) 
   return (
     <nav
       aria-label="Demo replica navigation"
-      className="flex w-14 shrink-0 flex-col items-center gap-2 border-r border-[var(--border)] py-3"
+      className="flex w-full shrink-0 flex-row items-center gap-1 border-b border-[var(--border)] px-2 py-1.5 md:w-14 md:flex-col md:gap-2 md:border-b-0 md:border-r md:px-0 md:py-3"
     >
-      <div className="flex flex-1 flex-col items-center gap-2">{RAIL_TOP.map(item)}</div>
-      <div className="flex flex-col items-center gap-2">{RAIL_BOTTOM.map(item)}</div>
+      <div className="flex flex-1 flex-row items-center gap-1 md:flex-none md:flex-col md:gap-2">
+        {RAIL_TOP.map(item)}
+      </div>
+      <div className="flex flex-row items-center gap-1 md:flex-col md:gap-2">{RAIL_BOTTOM.map(item)}</div>
     </nav>
   );
 }

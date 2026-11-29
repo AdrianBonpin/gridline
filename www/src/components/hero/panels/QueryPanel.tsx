@@ -86,7 +86,7 @@ export default function QueryPanel({ workspace, onSelectStop, replicaId }: Panel
       className="replica-surface flex min-h-0 flex-1 flex-col overflow-hidden md:@xl:flex-row"
     >
       {/* QueriesPanel */}
-      <div className="flex max-h-48 shrink-0 flex-col overflow-hidden border-b border-border md:@xl:max-h-none md:@xl:w-70 md:@xl:border-b-0 md:@xl:border-r">
+      <div className="flex max-h-44 shrink-0 flex-col overflow-hidden border-b border-border md:@xl:max-h-none md:@xl:w-70 md:@xl:border-b-0 md:@xl:border-r">
         <div className="px-3 pt-3 pb-3 border-b border-border space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-sm font-normal text-text-muted">Queries</span>

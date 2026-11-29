@@ -424,7 +424,12 @@ export default function HomePanel({ workspace, onSelectStop }: PanelProps) {
               <div className="text-xs font-medium text-text-muted uppercase tracking-wide mb-2">
                 Recent
               </div>
-              <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              {/* Below `md` the strip wraps instead of scrolling: at 342px the
+                  scroll left a chip sliced in half at the panel's edge, which
+                  reads as a broken row rather than as "there is more". Wrapping
+                  costs two lines of height in a panel that already scrolls, and
+                  loses nothing. */}
+              <div className="flex flex-wrap items-center gap-2 pb-1 md:flex-nowrap md:overflow-x-auto">
                 {demoRecent.map((id) => {
                   const connection = demoConnections.find((candidate) => candidate.id === id);
                   return connection ? (
@@ -568,7 +573,7 @@ export default function HomePanel({ workspace, onSelectStop }: PanelProps) {
                         </span>
                       </span>
                       <span className="block text-xs text-text-muted mb-2 font-mono truncate">{host}</span>
-                      <span className="flex gap-1 flex-wrap max-h-[28px] whitespace-nowrap">
+                      <span className="flex gap-1 flex-wrap max-md:max-h-none max-h-7 whitespace-nowrap">
                         {connection.tags.map((tag) => (
                           <span key={tag} className="shrink-0 whitespace-nowrap">
                             <TagBadge

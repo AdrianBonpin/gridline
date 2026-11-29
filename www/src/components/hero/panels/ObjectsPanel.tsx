@@ -397,7 +397,11 @@ function ObjectDetail({ type, item }: { type: ObjectType; item: DemoObjectItem }
             and a heading here would join the *page's* outline — a replica of
             `get_user_orders(uid int4)` is not a section of the landing page. The
             classes are the app's, so it looks the same. */}
-        <div className="text-lg font-semibold text-text font-mono min-w-0 truncate">
+        {/* The signature wraps below `md` instead of truncating: a phone window
+            is 342px wide, and `get_user_orders(uid int4, …)` cut at the comma
+            says nothing about the object it is naming. Above `md` the app's
+            single-line truncation is kept. */}
+        <div className="text-lg font-semibold text-text font-mono min-w-0 truncate max-md:whitespace-normal max-md:overflow-visible">
           {item.name}
           {item.signature}
         </div>

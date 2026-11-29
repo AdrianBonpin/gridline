@@ -237,9 +237,16 @@ const isProd = import.meta.env.PROD;
   .faq-body {
     padding: 0 1.25rem 1.25rem;
   }
+  /* 44px tall: a `text-sm` line box (20px) plus `py-3` of padding on each side.
+     These links are 20px tall without it, which is a third of the AAA target
+     (2.5.5) and half the AA floor — and a footer is read on a phone with a
+     thumb, so the row pitch is the target here, not the text. The lists drop
+     `space-y-2` in step, because the padding is the spacing now. */
   .footer-link {
     transition: color 0.2s, transform 0.2s;
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    padding: 0.75rem 0;
   }
   .footer-link:hover {
     color: var(--text);
