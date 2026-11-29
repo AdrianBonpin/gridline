@@ -64,7 +64,8 @@ const WHOLE_TOUR_BUDGET_BYTES = 200 * 1024;
  * It is an amendment, not a renegotiation by whoever needed room: `@xyflow/react`
  * ships as one pre-bundled module that does not tree-shake, so React Flow alone is
  * ~60 KB gzip and the panel's own shell, cards, edges and generated layout sit on
- * top of it. Measured on `www/dist`: 62,461 B under Node, 63,171 B under Bun. The
+ * top of it. Measured on `www/dist` after the replica's port of the app's chrome:
+ * 63,219 B under Node, 63,932 B under Bun (the shell plus the diagram chunk). The
  * decision and its numbers are recorded in the spec's amendment and in ADR 0007;
  * a change that pushes past 66,560 B is a defect again.
  */
@@ -101,10 +102,17 @@ const budgetFor = (id: PanelId): number =>
  *   from ~4.6 KB to ~7.1 KB gzip. That is the maintainer's revision (“explicit 1:1
  *   with the actual design”), and the alternative on offer was a cheaper screen
  *   that does not show the product.
- * - Measured on the tree this landed on: **91,012 B under Node, 91,826 B under Bun**
- *   against 92,160 B, i.e. 1,148 B and 334 B free. Both engines are asserted, so the
- *   smaller number is the one that exists.
- * - The committed remainder is 64 B rather than the measured 334 B because the floor
+ * - Measured on the tree the replica landed on: **90,701 B under Node, 91,518 B under
+ *   Bun** against 92,160 B, i.e. 1,459 B and 642 B free. Both engines are asserted, so
+ *   the smaller number is the one that exists. The replica's visualizer, objects and
+ *   tools ports added to those panels' *deferred* graphs only, but they cost the eager
+ *   graph 283 B anyway: lucide ships one module per icon, so a deferred panel importing
+ *   an icon the Home screen also draws (`search`, `tag`, `upload`, `chevron-down`) split
+ *   it into a chunk the initial graph pays a separate gzip stream for. Rendering those
+ *   four inline (`panels/panelGlyphs.tsx`, the same move `visualizer/Glyph.tsx` records)
+ *   gave 851 B of chunks back for 637 B net, so the tree lands 309 B *under* the
+ *   pre-port baseline rather than over it.
+ * - The committed remainder is 64 B rather than the measured 642 B because the floor
  *   has to survive gzip variance — between the two engines here, and between the
  *   Node on a laptop and the Node in CI — while staying nonzero so a page that
  *   reaches the ceiling still fails. It is a margin, not a claim about the slack.

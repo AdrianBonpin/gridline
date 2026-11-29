@@ -1,13 +1,13 @@
 /*
- * The Demo Replica's token layer: the desktop application's own design system.
+ * The Demo Replica's design tokens — the **desktop application's**, not the site's.
  *
- * The replica's authority is `desktop/src`, not this website. The app's
- * components are written entirely in class strings that depend on its `@theme`
- * tokens — `bg-canvas`, `bg-surface`, `bg-surface-raised`, `border-border`,
+ * The replica's authority is `desktop/src`, not this website. The app's components
+ * are written entirely in class strings that depend on its `@theme` tokens —
+ * `bg-canvas`, `bg-surface`, `bg-surface-raised`, `border-border`,
  * `hover:border-border-hover`, `text-text`, `text-text-muted`, `text-accent`,
  * `font-heading` — so the faithful way to show the app on the site is to define
- * those tokens and then write the app's markup. This file is that layer;
- * `www/src/components/hero/**` is the only code that uses it.
+ * those tokens and then write the app's markup, class for class. This file is that
+ * layer; `www/src/components/hero/**` is the only code that uses it.
  *
  * **Nothing leaks into the site's design.** No site page, layout or component
  * outside `hero/**` writes any of these class names (`bg-canvas`, `text-text`,
@@ -20,8 +20,8 @@
  * application's, and judging them against the website's scale would be judging
  * the app by the wrong authority.
  *
- * The block below is the application's `@theme` from `desktop/src/index.css`,
- * verbatim.
+ * The `@theme` block below is the application's, from `desktop/src/index.css`,
+ * verbatim: its palette, its type stack and its two animations.
  */
 @theme {
   --color-canvas: #0A0A0B;
@@ -55,11 +55,11 @@
    * than in the block above so the two files stay line-for-line comparable:
    * `desktop/src/index.css` sets `--font-family-heading` and then writes
    * `font-heading` in its markup (ActionRow, the data grid's cells and header,
-   * ...). Tailwind v4 namespaces font families under `--font-*`, so that token
-   * produces `font-family-heading` and the `font-heading` the app actually
-   * writes resolves to nothing — the app's headings inherit the body face. The
-   * replica keeps the app's class strings *and* the app's declared headings, by
-   * aliasing the name the markup uses to the value the app declares.
+   * the tools' controls, ...). Tailwind v4 namespaces font families under
+   * `--font-*`, so that token produces `font-family-heading` and the `font-heading`
+   * the app actually writes resolves to nothing — the app's headings inherit the
+   * body face. The replica keeps the app's class strings *and* the app's declared
+   * headings, by aliasing the name the markup uses to the value the app declares.
    */
   --font-heading: "Space Mono", monospace;
 }
@@ -68,7 +68,8 @@
  * The light theme. The app is dark-first, and `.light` is toggled on the root —
  * which is also how this site switches theme (`html.light` in `global.css`), so
  * the replica follows the visitor's choice with the app's own light values.
- * Values from `desktop/src/index.css` → `:root.light`.
+ * Values from `desktop/src/index.css` → `:root.light` (`html.light` here, because
+ * the site's own light selector is `html.light`).
  */
 html.light {
   --color-canvas: #FAFAFA;

@@ -5,7 +5,9 @@
 @import "@fontsource/space-mono/700.css";
 /*
  * The Demo Replica's token layer: the desktop application's own `@theme`, so the
- * replica is written in the app's class names and renders the app's values.
+ * replica is written in the app's class names (`bg-canvas`, `border-border`,
+ * `text-text-muted`, `font-heading`, …) and renders the app's values. It declares
+ * `--color-*` properties the site does not use, so nothing above changes.
  * Declared as an exemption in DESIGN.md beside `src/components/hero/**` — it is
  * the application's design system, not the website's. See the file's own header.
  */

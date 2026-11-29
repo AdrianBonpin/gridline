@@ -14,6 +14,11 @@ import { Component, type ReactNode } from "react";
  * happened, and a retry that mounts a fresh `lazy` component (React caches a
  * rejected `lazy`, so retrying the same one would fail instantly).
  *
+ * Its two states are the application's own: `text-text-muted` on the canvas, and
+ * the app's secondary-button chrome (`px-3 py-1 text-xs rounded-md bg-surface
+ * border border-border text-text-muted hover:text-text`) — the same button the
+ * app's visualizer shows beside "Failed to load schema".
+ *
  * It is a class because that is still the only way to catch a render error in
  * React 19; the rest of the replica is function components.
  */
@@ -43,14 +48,15 @@ export class DiagramBoundary extends Component<DiagramBoundaryProps, DiagramBoun
     if (!this.state.failed) return this.props.children;
 
     return (
-      <div className="flex min-h-56 flex-1 flex-col items-center justify-center gap-2" role="status">
-        <p className="text-[10px] text-[var(--text-muted)]">
-          The schema diagram could not be loaded.
-        </p>
+      <div
+        className="flex min-h-56 flex-1 flex-col items-center justify-center gap-3 bg-canvas"
+        role="status"
+      >
+        <p className="text-sm text-text-muted">The schema diagram could not be loaded.</p>
         <button
           type="button"
           onClick={this.retry}
-          className="rounded border border-[var(--border)] px-2 py-1 text-[10px] text-[var(--text-muted)] hover:text-[var(--text)]"
+          className="px-3 py-1 text-xs rounded-md bg-surface border border-border text-text-muted hover:text-text hover:bg-surface-raised"
         >
           Try again
         </button>
