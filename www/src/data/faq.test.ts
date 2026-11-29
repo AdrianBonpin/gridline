@@ -64,6 +64,18 @@ function decodeEntities(text: string): string {
 /** Every answer's prose, joined, for the "is any claim contradicted" checks. */
 const allText = () => faqItems.map((item) => `${item.question} ${item.answer}`).join("\n");
 
+/**
+ * One answer split into sentences, so a claim is judged where it is made: a
+ * regex spanning `[^.]*` cannot drift into the neighbouring sentence, which is
+ * what lets these checks distinguish "attribute this to that engine" from "the
+ * answer happens to mention both".
+ */
+const sentencesOf = (text: string): string[] =>
+  text
+    .split(/(?<=[.!?])\s+/)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence.length > 0);
+
 const answerTo = (pattern: RegExp) => {
   const item = faqItems.find((entry) => pattern.test(entry.question));
   expect(item, `no FAQ item answers ${pattern}`).toBeDefined();
@@ -140,6 +152,77 @@ describe("faqItems", () => {
     ).not.toMatch(
       /\b(?:MySQL|MariaDB)\b[^.]*\b(?:in (?:active )?development|coming soon|not (?:yet )?supported|partially supported)\b/i,
     );
+  });
+
+  /**
+   * The app currently disagrees with itself about MySQL editing:
+   * `desktop/src/lib/dbCapabilities.ts` marks `mysql` and `mariadb`
+   * `editing: true`, while
+   * `desktop/src/components/grid/gridEditability.ts#isCellEditable` opens an
+   * editor only for `postgresql` and `sqlite` — and `VirtualDataGrid` asks it on
+   * every path, so no MySQL cell becomes editable. The maintainer's ruling is
+   * that this is an app bug (a desktop issue is open), **not** product
+   * behaviour.
+   *
+   * So the FAQ may describe inline editing / the changes queue as a capability
+   * of the table browser — true today for PostgreSQL and SQLite, and still true
+   * once the gate is fixed — but it may not attribute editing to an engine.
+   * Claiming it for MySQL (the original wording) overstates the app, and
+   * claiming MySQL *cannot* edit would enshrine a bug as a promise. Both
+   * failures read the same way to the app's own source: an engine names the
+   * editing claim. Hence the sentence-level check below.
+   */
+  it("describes inline editing as a viewer capability, never per engine", () => {
+    const databases = answerTo(/which databases/i);
+    const editingSentences = sentencesOf(databases).filter((sentence) =>
+      /\b(?:edit|edits|edited|editing|editable|changes queue)\b/i.test(sentence),
+    );
+    expect(
+      editingSentences.length,
+      "the database answer no longer describes inline editing or the changes queue at all",
+    ).toBeGreaterThan(0);
+
+    for (const item of faqItems) {
+      for (const sentence of sentencesOf(`${item.question} ${item.answer}`)) {
+        if (!/\b(?:edit|edits|edited|editing|editable)\b/i.test(sentence)) continue;
+        expect(
+          sentence,
+          `an answer attributes grid editing to an engine: "${sentence}"`,
+        ).not.toMatch(/\b(?:PostgreSQL|MySQL|MariaDB|SQLite|Redis)\b/);
+      }
+    }
+  });
+
+  it("states the four TLS modes the app accepts, not a broader set", () => {
+    // `db::tls::validate_ssl_mode` accepts exactly these four and refuses an
+    // unrecognised non-empty mode rather than falling back to plaintext.
+    const tls = answerTo(/ssh tunnel/i);
+    for (const mode of ["disable", "require", "verify-ca", "verify-full"]) {
+      expect(tls, `the tunnel answer does not name the ${mode} TLS mode`).toContain(mode);
+    }
+    expect(
+      tls,
+      "the tunnel answer promises a broader TLS mode list than the four the app accepts",
+    ).not.toMatch(/\b(?:all|every|any)\b[^.]{0,20}\blibpq\b|\bevery (?:TLS )?mode\b/i);
+  });
+
+  it("scopes the transactional restore guarantee to the engines that have it", () => {
+    // AGENTS.md: PostgreSQL restores are one transaction (or refused without an
+    // explicit risk acceptance), SQLite clean restore is one transaction, and
+    // MySQL DDL auto-commits — there is no rollback to promise there.
+    const restore = answerTo(/restore fails/i);
+    expect(
+      restore,
+      "PostgreSQL restores are no longer described as transactional",
+    ).toMatch(/PostgreSQL[^.]*\bsingle transaction\b/i);
+    expect(
+      restore,
+      "SQLite restores are no longer described as one transaction",
+    ).toMatch(/SQLite[^.]*\b(?:one|single) transaction\b/i);
+    expect(
+      restore,
+      "MySQL's auto-committing DDL is not stated, so the answer implies a rollback MySQL cannot give",
+    ).toMatch(/MySQL[^.]*\bauto-commit/i);
   });
 
   it("says Redis browsing is not available yet", () => {
