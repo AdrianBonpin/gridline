@@ -46,12 +46,15 @@
   --app-accent: var(--accent-1);
 
   /*
-   * The accent as a surface rather than as a mark: the app tints a selected grid
-   * row with `bg-accent/10`, and the picture draws one selected row the same way.
-   * It is derived here so a picked preset reaches it, and it is a tint of the
-   * canvas rather than a fill behind text, so no glyph sits on the accent itself.
+   * The accent as a surface rather than as a mark: the app tints a **selected row**
+   * with `bg-accent/5` (`VirtualDataGrid.tsx`), and the picture draws one selected
+   * row the same way — the whole row, so the row's tint is the row's tint and not
+   * the accent ring the app draws on the single *active cell* (`bg-accent/10` ring
+   * inset), which the picture does not draw at all. It is derived here so a picked
+   * preset reaches it, and it is a tint of the canvas rather than a fill behind
+   * text, so no glyph sits on the accent itself.
    */
-  --app-accent-tint: color-mix(in srgb, var(--app-accent) 12%, transparent);
+  --app-accent-tint: color-mix(in srgb, var(--app-accent) 5%, transparent);
 
   /* The app's dark palette, from `@theme` in `desktop/src/index.css`. */
   --app-canvas-dark: #0A0A0B;

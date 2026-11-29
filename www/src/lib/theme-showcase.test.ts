@@ -101,6 +101,28 @@ function servedShowcase(): string {
   return end === -1 ? "" : builtIndexHtml.slice(start, end);
 }
 
+/** The served header row of the picture — the row that draws the column names. */
+function servedHeaderRow(): string {
+  const section = servedShowcase();
+  const marker = section.indexOf('class="app-mock__row grid grid-cols-12 border-b');
+  expect(marker, "the served picture draws no header row").toBeGreaterThan(-1);
+  const start = section.lastIndexOf("<div", marker);
+  const next = section.indexOf('<div class="app-mock__row', marker);
+  expect(next, "the served picture serves no rows under its header").toBeGreaterThan(-1);
+  return section.slice(start, next);
+}
+
+/** Each header cell's classes and the markup inside it, in the picture's order. */
+function servedHeaderCells(): Array<{ classes: string[]; inner: string; typeClasses: string[] }> {
+  return [...servedHeaderRow().matchAll(/<div class="(app-mock__cell[^"]*)">([\s\S]*?)<\/div>/g)].map(
+    (match) => ({
+      classes: match[1].split(/\s+/),
+      inner: match[2],
+      typeClasses: (/<span class="(app-mock__muted[^"]*)">/.exec(match[2])?.[1] ?? "").split(/\s+/),
+    }),
+  );
+}
+
 /** The demo's own `users` table: what the picture is a picture of. */
 const USERS = tableByName("users");
 
@@ -223,6 +245,27 @@ describe("the showcase shows the application's real palette", () => {
     );
     const checked = /<input[^>]*id="showcase-accent-1"[^>]*\bchecked\b/.test(servedShowcase());
     expect(checked, "the first preset (the app's default) is not the served selection").toBe(true);
+  });
+
+  it("tints the one selected row with the tint the app gives a selected row", () => {
+    // The picture draws *a selected row*, so its tint is the app's selected-row
+    // tint and not a nearby number. The app's grid is the authority
+    // (`VirtualDataGrid.tsx`): a selected row is `bg-accent/5`, while `bg-accent/10`
+    // is the one *active cell* — with an inset accent ring — which the picture does
+    // not draw. The value and the sentence beside it must both say so.
+    const source = readFileSync(join(REPO_ROOT, "desktop/src/components/grid/VirtualDataGrid.tsx"), "utf8");
+    const selected = /isSelected \? "bg-accent\/(\d+)"/.exec(source);
+    expect(selected, "the app's grid no longer tints a selected row with bg-accent/N").not.toBeNull();
+    const percent = Number(selected![1]);
+    expect(
+      rawToken("--app-accent-tint"),
+      `the picture's selected-row tint is not the app's bg-accent/${percent}`,
+    ).toBe(`color-mix(in srgb, var(--app-accent) ${percent}%, transparent)`);
+    expect(
+      stylesheetSource.includes(`bg-accent/${percent}`),
+      `app-preview.css's --app-accent-tint comment does not name the app's bg-accent/${percent}, ` +
+        "so the value asserts no provenance it actually has",
+    ).toBe(true);
   });
 
   it("carries the app's dark palette, value for value", () => {
@@ -448,6 +491,79 @@ describe("the showcase draws one populated app view, not three diagrams", () => 
         sum(group.flat(), "md"),
         `a row does not fill the 12-column grid at md: ${JSON.stringify(group)}`,
       ).toBe(12);
+    }
+  });
+
+  it("serves every header label edge to edge, so no collapsed space can eat it", () => {
+    if (!built) {
+      expect(required, BUILD_HINT).toBe(false);
+      return;
+    }
+    // The defect this test exists for: a header cell is drawn as `px-3` (24 px),
+    // the primary key's 4 px dot and its `mr-1` margin, and the label at 12 px
+    // mono. A newline between two inline elements collapses to one space — 7.2 px
+    // at this size — and the `id` cell has none to spare: with the space it needs
+    // 54 px against a 47 px cell at 390 px, and a browser answers that by drawing
+    // `• …` with the label gone. So the children of a header cell are written with
+    // no whitespace between them, and the gap is the margin alone.
+    const cells = servedHeaderCells();
+    expect(cells.length, "the served picture carries no header cells").toBe(SHOWN_COLUMNS.length);
+    for (const [index, cell] of cells.entries()) {
+      const name = SHOWN_COLUMNS[index];
+      const type = abbreviateType(USERS.columns.find((column) => column.name === name)!.data_type);
+      expect(
+        cell.inner,
+        `the header cell for \`${name}\` serves collapsible whitespace between its inline boxes, ` +
+          "which costs the cell a space it does not have",
+      ).not.toMatch(/>\s+</);
+      const label = /<span class="app-mock__text">([^<]*)<\/span>/.exec(cell.inner);
+      expect(label, `the header cell for \`${name}\` serves no label span`).not.toBeNull();
+      expect(label![1], `the header cell's label is not the column name`).toBe(name);
+      // The cell's served text is the label and the type, run together: no space
+      // anywhere, and certainly not a label that is empty beside its dot.
+      expect(
+        cell.inner.replace(/<[^>]+>/g, ""),
+        `the header cell for \`${name}\` serves text other than its label and its type`,
+      ).toBe(`${name}${type}`);
+    }
+  });
+
+  it("gives the primary key column room at every step, and shows types only where there is room", () => {
+    if (!built) {
+      expect(required, BUILD_HINT).toBe(false);
+      return;
+    }
+    const cells = servedHeaderCells();
+    const spanAt = (cell: { classes: string[] }, prefix: string): number => {
+      const pattern = prefix ? new RegExp(`\\b${prefix}:col-span-(\\d+)`) : /(?:^|\s)col-span-(\d+)/;
+      const match = pattern.exec(cell.classes.join(" "));
+      expect(match, `a header cell carries no ${prefix || "base"} span: ${cell.classes.join(" ")}`).not.toBeNull();
+      return Number(match![1]);
+    };
+
+    // Below `md` the picture is the full width of a phone; at 320 px its grid is
+    // 220 px, so two of twelve columns are 36 px against the 47 px `id` needs with
+    // its dot. Three columns are 55 px — room, not a sub-pixel coincidence — and
+    // `role` gives one back (`admin`/`editor`/`viewer` and, below `lg`, no type at
+    // all need far less than `id`'s dot + label).
+    expect(spanAt(cells[0], ""), "the id column is not widened below md").toBeGreaterThanOrEqual(3);
+    expect(spanAt(cells[3], ""), "the role column does not take the width the id column needed").toBe(4);
+
+    // From `md` the picture is the right-hand eight columns of a two-column
+    // layout — 423 px of grid at 768 px — which is narrower than the full-width
+    // phone picture at 620 px. Four type-decorated header cells each need ~80–100
+    // px of content there, so the types wait for `lg` instead of being clipped at
+    // `md`.
+    for (const cell of cells) {
+      expect(
+        cell.typeClasses,
+        `a header cell's type is not gated to lg, where the picture's widest step has room for it: ` +
+          cell.typeClasses.join(" "),
+      ).toContain("lg:inline");
+      expect(
+        cell.typeClasses,
+        "a header cell's type still appears at md, where four type-decorated cells do not fit",
+      ).not.toContain("md:inline");
     }
   });
 });
