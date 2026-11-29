@@ -1,0 +1,473 @@
+---
+/**
+ * The Build Offer: the one download a visitor most likely wants, at the top and
+ * visibly bigger, with every other build as a row beneath it. Ticket 06 owns
+ * this section.
+ *
+ * Three states this file has to serve at once, in order of importance:
+ *
+ * 1. **Scripts blocked.** This markup is the default, not a fallback: every
+ *    build is a row in its platform's list, weighted alike, as a versioned link
+ *    to the current release. Nothing here is hidden, moved or replaced by a
+ *    script — with scripting off, the six rows are the page.
+ * 2. **Scripts running.** The page's script detects what the browser honestly
+ *    established (a platform, never an architecture or a package format) and
+ *    *promotes* the build the resolver chose: it moves that build to the top of
+ *    its list, its platform to the top of the section, and marks it
+ *    `data-emphasised`, which is what the stylesheet below turns into the card.
+ *    The decision table lives in `lib/buildOffers.ts` and is embedded here as
+ *    each row's `data-emphasis-in` states, so the script cannot disagree with
+ *    the server: it only says which state the visitor is in.
+ * 3. **The visitor's own statement.** The switch under macOS and Linux promotes
+ *    the build the visitor says they need. Without scripts it is an ordinary
+ *    in-page link to that same build, which is why it is never hidden.
+ *
+ * **Every URL the page's script uses is rendered here, from the resolver**: each
+ * row's own versioned `href`, and the releases page as `data-releases-url`.
+ * `landing.js` reads them and never forms an asset name or a download path of its
+ * own, so there is exactly one place a filename can change.
+ *
+ * Copy rule (AGENTS.md → Linux support claims and issue #62): the Linux text
+ * states verified reality. One Ubuntu 22.04 x86_64 build repackaged three ways,
+ * no per-distribution certification, no ARM build, and the Fedora black-window
+ * report named as an open issue rather than as fixed.
+ */
+import {
+  RELEASES_URL,
+  BUILD_PLATFORM_ORDER,
+  buildOfferUrl,
+  emphasisStatesByOffer,
+  offersForPlatform,
+} from "../../lib/buildOffers";
+
+export interface Props {
+  /** The site's release-version statement, passed in by the page. */
+  version: string;
+}
+
+const { version } = Astro.props;
+
+/**
+ * Per-platform framing. The heading names the platform; the note names what
+ * exists and what a browser cannot know about it. Both are short on purpose:
+ * the rows beneath carry the detail, so the note is one line of orientation.
+ */
+const PLATFORM_COPY = {
+  macos: {
+    heading: "macOS",
+    note: "Two builds: Apple Silicon (aarch64) and Intel (x64). A browser cannot tell which chip a Mac has, so Apple Silicon is listed first.",
+    switchPrompt: "Which chip?",
+  },
+  windows: {
+    heading: "Windows",
+    note: "One build: the x64 installer, for Windows 10 or newer.",
+    switchPrompt: "",
+  },
+  linux: {
+    heading: "Linux",
+    note: "One x86_64 build, packaged three ways. A browser cannot tell which distribution you run, so the .deb is listed first.",
+    switchPrompt: "Which package?",
+  },
+} as const;
+
+/**
+ * Where a release file name may break when its row is narrower than the name.
+ *
+ * A file name is one unbroken token (`Gridline_0.9.2_aarch64.dmg`), so in a grid
+ * track narrower than the token its **min-content** width is the whole name, and
+ * that is the track's floor. Measured at a 320 px viewport: the emphasised row's
+ * file measured 287.9 px, the card around it 338 px, and the document scrolled
+ * sideways by 42 px (`scrollWidth` 362 against `clientWidth` 320). At 360 px it
+ * was still 362. Nothing was wrong with the type — the row simply had no place
+ * the name was allowed to break.
+ *
+ * So the name carries its own break opportunities, rendered as `<wbr>` between
+ * these segments: after each `_`/`-`, and before the extension. A name that has
+ * to wrap then reads `Gridline_0.9.2_aarch64` / `.dmg` — the extension keeps its
+ * dot and stays on one line — instead of losing its last character to a break
+ * the browser picked from the middle of a word. No character is added, removed
+ * or replaced (a `<wbr>` contributes no text), so the name a visitor copies is
+ * the name the release serves, and where there is room the segments join and
+ * break nothing at all.
+ *
+ * These opportunities are the fix, and they are rendered in the markup rather
+ * than asked of CSS: `overflow-wrap`/`word-break` would break the name wherever
+ * the line ran out (mid-extension), and hiding the overflow would clip the name
+ * a visitor came for. Below `48rem` the rows are single-column and this is what
+ * lets them shrink; above it the split layout gives the file its own `auto`
+ * track and the name is set `nowrap` again, because there it always has room.
+ */
+function assetSegments(assetName: string): string[] {
+  const extension = assetName.lastIndexOf(".");
+  const stem = extension > 0 ? assetName.slice(0, extension) : assetName;
+  const suffix = extension > 0 ? [assetName.slice(extension)] : [];
+  return [...stem.split(/(?<=[-_])/), ...suffix];
+}
+
+const emphasis = emphasisStatesByOffer();
+
+const groups = BUILD_PLATFORM_ORDER.map((platform) => {
+  const copy = PLATFORM_COPY[platform];
+  const offers = offersForPlatform(platform);
+  return {
+    platform,
+    heading: copy.heading,
+    note: copy.note,
+    switchPrompt: copy.switchPrompt,
+    count: offers.length === 1 ? "1 build" : `${offers.length} builds`,
+    offers: offers.map((offer) => ({
+      id: offer.id,
+      label: offer.label,
+      title: offer.title,
+      switchLabel: offer.switchLabel,
+      detail: offer.detail,
+      hint: offer.hint,
+      choice: offer.choice,
+      href: buildOfferUrl(offer, version),
+      assetSegments: assetSegments(offer.assetName(version)),
+      emphasisIn: emphasis[offer.id].join(" "),
+    })),
+  };
+});
+---
+
+<section
+  id="download"
+  class="section-animate py-20 md:py-28"
+  data-build-offer-section
+  data-releases-url={RELEASES_URL}
+>
+  <div class="max-w-7xl mx-auto px-6">
+    <p class="font-mono text-xs text-[var(--accent)] uppercase tracking-label text-center mb-3">Download</p>
+    <h2 class="font-serif text-3xl md:text-5xl text-center mb-5">Pick the build for your machine.</h2>
+    <p class="text-[var(--text-muted)] text-sm md:text-base text-center max-w-2xl mx-auto mb-14">
+      Every link below is the same v{version} release. When your browser can honestly name your platform, the build
+      for it is listed first; every other build stays one click away.
+    </p>
+
+    <div class="build-offer-column">
+      {
+        groups.map((group) => (
+          <div data-build-offer-group={group.platform}>
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 class="font-serif text-xl md:text-3xl">{group.heading}</h3>
+              <p class="font-mono text-xs text-[var(--text-muted)]">{group.count}</p>
+            </div>
+            <p class="build-offer-platform-note">{group.note}</p>
+
+            <ul class="build-offer-list" data-build-offer-list>
+              {group.offers.map((offer) => (
+                <li>
+                  <a
+                    id={`offer-${offer.id}`}
+                    href={offer.href}
+                    data-build-offer={offer.id}
+                    data-offer-platform={group.platform}
+                    data-emphasis-in={offer.emphasisIn}
+                    class="build-offer"
+                  >
+                    <span class="build-offer-head">
+                      <span class="build-offer-label">{offer.label}</span>
+                      <span class="build-offer-title">{offer.title}</span>
+                    </span>
+                    <span class="build-offer-notes">
+                      {offer.detail} {offer.hint}
+                    </span>
+                    <span class="build-offer-file">
+                      {offer.assetSegments.map((segment, index) => (
+                        <>{index > 0 && <wbr />}{segment}</>
+                      ))}
+                      <span class="build-offer-arrow" aria-hidden="true">→</span>
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+
+            {group.offers.length > 1 && (
+              <p class="build-offer-switch">
+                <span class="build-offer-switch-prompt">{group.switchPrompt}</span>
+                {group.offers.map((offer, index) => (
+                  <>
+                    {index > 0 && (
+                      <span class="build-offer-switch-divider" aria-hidden="true">
+                        /
+                      </span>
+                    )}
+                    <a
+                      href={`#offer-${offer.id}`}
+                      data-build-choice={offer.choice}
+                      class="build-offer-choice"
+                    >
+                      {offer.switchLabel}
+                    </a>
+                  </>
+                ))}
+              </p>
+            )}
+          </div>
+        ))
+      }
+    </div>
+
+    <div class="mt-14 max-w-3xl mx-auto text-xs md:text-sm text-[var(--text-muted)] leading-relaxed grid gap-4">
+      <p>
+        <strong class="text-[var(--text)]">Which Mac do you have?</strong> Apple menu → About This Mac. An “Apple M…”
+        chip takes the <code class="font-mono text-xs">aarch64</code> disk image; an Intel chip takes
+        <code class="font-mono text-xs">x64</code>. Both are the same v{version} release.
+      </p>
+      <p>
+        <strong class="text-[var(--text)]">Linux builds are x86_64 only.</strong> There is no ARM Linux build. All
+        three packages come from the same build, verified on Ubuntu 22.04 (glibc 2.35); the RPM and the AppImage are
+        repackaged from it and are not certified per distribution. A black window reported from the AppImage on Fedora
+        is still <a class="underline hover:text-[var(--accent)]" href="https://github.com/AdrianBonpin/gridline/issues/62" target="_blank" rel="noopener">an open issue</a>,
+        not a fixed one. What is tested, and the diagnostic checklist for a blank window, are in the
+        <a
+          class="underline hover:text-[var(--accent)]"
+          href="https://github.com/AdrianBonpin/gridline/blob/prod/README.md#linux-support-and-troubleshooting"
+          target="_blank"
+          rel="noopener">Linux support notes</a
+        >.
+      </p>
+      <p>
+        <strong class="text-[var(--text)]">Every file, and what changed in it.</strong> The
+        <a class="underline hover:text-[var(--accent)]" href={RELEASES_URL} target="_blank" rel="noopener">
+          releases page
+        </a> lists every asset and the release notes. It is also where a browser this page cannot identify is sent.
+      </p>
+    </div>
+  </div>
+</section>
+
+<style>
+  /*
+   * Two presentations of one markup, and no hiding between them.
+   *
+   * The base state is the row: a build's label, its name, one line naming the
+   * machine and what to do with the file, and the file itself, separated from
+   * the next row by a hairline rather than boxed. That is what a visitor with
+   * no script gets, and it is why every build weighs the same there.
+   *
+   * The promoted build (`[data-emphasised]`, added by the page's script after it
+   * has moved the build to the top of its list and its platform to the top of
+   * the section) is the same markup set as the page's one card. Nothing is
+   * removed, hidden or reordered by CSS: the promotion is a DOM move, so the
+   * reading order and the focus order are the visual order.
+   */
+  .build-offer-column {
+    display: grid;
+    gap: 3rem;
+    max-width: 56rem;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .build-offer-platform-note {
+    margin-top: 0.5rem;
+    max-width: 42rem;
+    font-size: 0.875rem;
+    color: var(--text-muted);
+  }
+
+  .build-offer-list {
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .build-offer {
+    display: grid;
+    gap: 0.25rem;
+    padding: 1rem 0;
+    color: var(--text);
+    /* The switch links to `#offer-…`: clear the fixed navigation bar when it
+       does, so the promoted build is not left behind it. */
+    scroll-margin-top: 8rem;
+  }
+
+  /* A hairline between rows — never above the first one, which is the top slot. */
+  .build-offer-list > li + li > .build-offer {
+    border-top: 1px solid var(--border);
+  }
+
+  .build-offer-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+
+  .build-offer-label {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  .build-offer-title {
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  .build-offer-notes {
+    font-size: 0.875rem;
+    color: var(--text-muted);
+  }
+
+  .build-offer-file {
+    justify-self: start;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    transition: color 0.2s;
+  }
+
+  .build-offer:hover .build-offer-file,
+  .build-offer:focus-visible .build-offer-file {
+    color: var(--accent);
+  }
+
+  @media (min-width: 48rem) {
+    /* The description reads down the left, the file sits at the right edge. */
+    .build-offer {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      column-gap: 2rem;
+      padding: 1.25rem 0;
+    }
+
+    .build-offer-head,
+    .build-offer-notes {
+      grid-column: 1;
+    }
+
+    .build-offer-file {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      align-self: center;
+      /* Above the split the file has an `auto` track of its own and always has
+         room for one line — the promoted build's pill included. It is set
+         `nowrap` here and only here: at every width below, a file name is the
+         row's one unbreakable token, so holding it on one line would make the
+         name the row's floor and the row wider than the page (measured: 338 px
+         of row in a 272 px column at a 320 px viewport, 362 px of document).
+         Between these segments the markup carries `<wbr>`s instead, so a name
+         that has to wrap does it at its own `_`/`-`/extension boundaries. */
+      white-space: nowrap;
+    }
+  }
+
+  /* ---- the promoted build: the page's one card ---------------------------- */
+
+  .build-offer[data-emphasised] {
+    gap: 0.5rem;
+    padding: 1.5rem;
+    border: 1px solid var(--primary);
+    border-radius: 1rem;
+    background: var(--surface-elevated);
+    box-shadow: var(--shadow-lift);
+  }
+
+  .build-offer[data-emphasised]::before {
+    content: "For this machine";
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  .build-offer[data-emphasised] .build-offer-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .build-offer[data-emphasised] .build-offer-title {
+    font-family: var(--font-serif);
+    font-size: 1.875rem;
+    font-weight: 400;
+    line-height: 1.05;
+  }
+
+  .build-offer[data-emphasised] .build-offer-notes {
+    font-size: 1rem;
+  }
+
+  .build-offer[data-emphasised] .build-offer-file {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
+    margin-top: 0.5rem;
+    padding: 0.75rem 1.5rem;
+    border-radius: 9999px;
+    background: var(--primary-fill);
+    color: var(--on-primary);
+    font-size: 0.875rem;
+    transition: background 0.2s;
+  }
+
+  .build-offer[data-emphasised]:hover .build-offer-file {
+    background: var(--primary-fill-hover);
+    color: var(--on-primary);
+  }
+
+  @media (min-width: 48rem) {
+    .build-offer[data-emphasised] {
+      padding: 2rem;
+    }
+
+    .build-offer[data-emphasised] .build-offer-title {
+      font-size: 2.25rem;
+    }
+  }
+
+  /* ---- the switch: one control that promotes the build it names ----------- */
+
+  .build-offer-switch {
+    margin-top: 1rem;
+    font-size: 0.875rem;
+  }
+
+  .build-offer-switch-prompt {
+    margin-right: 0.5rem;
+    color: var(--text-muted);
+  }
+
+  /* The build switch: a 42px-tall target around an 18px line of text, drawn by
+     a pseudo-element so the control itself does not grow. The link is a word in a
+     sentence (``Apple Silicon`` / ``Intel``), and padding it would move the
+     sentence; the overlay is hit-testable, is part of the anchor for pointer
+     purposes, and leaves the typeset line exactly as it was. -0.75rem/-0.5rem are
+     declared spacing steps, negated. */
+  .build-offer-choice {
+    position: relative;
+    color: var(--text);
+    text-decoration: underline;
+    transition: color 0.2s;
+  }
+
+  .build-offer-choice::after {
+    content: "";
+    position: absolute;
+    inset: -0.75rem -0.5rem;
+  }
+
+  .build-offer-choice:hover {
+    color: var(--accent);
+  }
+
+  /* The choice currently in force is the promoted build's own switch. */
+  .build-offer-choice[aria-current="true"] {
+    color: var(--accent);
+  }
+
+  .build-offer-switch-divider {
+    margin-left: 0.5rem;
+    margin-right: 0.5rem;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--text-subtle);
+  }
+</style>

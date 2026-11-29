@@ -1,0 +1,146 @@
+---
+/**
+ * The feature section: the page's central claim, then what proves it.
+ *
+ * It states the argument once — everything the paid apps lock behind a
+ * subscription is in the free app — and names the one story that shows how the
+ * app behaves as its **evidence**. The story itself is told elsewhere and this
+ * section points at it: the Guided Tour in the hero *demonstrates* it
+ * interactively, the timeline below *illustrates* it one capability at a time.
+ * Restating it here as three numbered beats beside two more copies of the
+ * demo's panels made the page say the same thing a third time, so what remains
+ * is the reference plus the one line a reader needs to know what the argument
+ * rests on. Nothing is claimed here that the tour does not actually do.
+ *
+ * The remaining capabilities are native `<details>` rows underneath, so a
+ * visitor reads the one they care about instead of scanning a grid of equals.
+ *
+ * The `#features` anchor is the one the navigation and the footer link to, and
+ * it has to keep resolving with scripts blocked.
+ */
+
+const capabilities = [
+  {
+    id: "sync",
+    title: "DB-to-DB sync",
+    summary: "A live connection to a live connection, piped straight through.",
+    points: [
+      "No dump file to find, move, or clean up between the two databases.",
+      "On PostgreSQL the target restore runs as one transaction, so a failed sync rolls back instead of leaving half a schema.",
+    ],
+  },
+  {
+    id: "explorer",
+    title: "A deeper PostgreSQL explorer",
+    summary: "The objects the commercial trees stop short of, each with its definition.",
+    points: [
+      "Functions, triggers, sequences, enums and extensions, plus roles and grants.",
+      "Materialized views, indexes, constraints and dependencies, with the DDL ready to copy.",
+    ],
+  },
+  {
+    id: "engines",
+    title: "PostgreSQL, MySQL, SQLite, and Redis",
+    summary: "The databases a project actually has, in one window.",
+    points: [
+      "A full viewer and query editor for PostgreSQL, MySQL and SQLite, with inline cell editing on PostgreSQL and SQLite.",
+      "Redis connections are tested and saved; browsing it is the one viewer that is not there yet, and the app says so.",
+    ],
+  },
+  {
+    id: "security",
+    title: "SSH tunnels, TLS, and the OS keychain",
+    summary: "The way into a production database without pasting a password into a file.",
+    points: [
+      "SSH tunnels with password or key auth, and all four PostgreSQL TLS modes, up to full certificate verification.",
+      "Passwords live in the macOS Keychain, Secret Service, or Credential Manager, never in the app's local database.",
+    ],
+  },
+  {
+    id: "data",
+    title: "Backup, restore, import, and export",
+    summary: "The maintenance jobs that usually mean opening a terminal.",
+    points: [
+      "Point-and-click pg_dump, pg_restore, MySQL backup and SQLite dumps, with progress and a clean failure.",
+      "CSV and JSON import into a table, and the visible rows out as JSON, CSV, SQL, Markdown, or Excel.",
+    ],
+  },
+] as const;
+---
+
+<section id="features" class="section-animate py-20 md:py-28">
+  <div class="mx-auto max-w-7xl px-6">
+    <div class="mx-auto max-w-measure text-center">
+      <p class="mb-3 font-mono text-xs uppercase tracking-label text-[var(--accent)]">Features</p>
+      <h2 class="font-serif text-3xl leading-display md:text-5xl">
+        Everything the paid apps lock behind a subscription.
+      </h2>
+      <p class="mt-6 text-lg leading-relaxed text-[var(--text-muted)]">
+        No paywall, no seat count, no tab limit, no saved-query cap. The free app is the whole app:
+        every connection type, every editor, every export.
+      </p>
+    </div>
+
+    <!--
+      The argument's evidence, named once and pointed at rather than re-staged.
+
+      The hairline above and below is this block's whole weight: it is a
+      statement of what the section rests on, not a component of its own. It
+      carries no panel, no beat list and no id — the demonstration is the Guided
+      Tour's job (`components/hero/`), the per-capability illustration is the
+      timeline's (`components/timeline/`), and both are already on the page.
+    -->
+    <div class="mx-auto mt-12 max-w-measure border-y border-[var(--border)] py-8 text-center">
+      <p class="font-mono text-xs uppercase tracking-label text-[var(--text-muted)]">The evidence</p>
+      <p class="mt-4 text-lg leading-relaxed text-[var(--text-muted)]">
+        The Guided Tour above walks through the one story that shows how the whole app behaves: a
+        statement run and answered, a cell edited, and that edit waiting in the changes queue until
+        you apply it. Reading is immediate, writing is deliberate, and you can see the difference
+        before anything is written.
+      </p>
+    </div>
+
+    <div class="mt-20 lg:mt-28">
+      <h3 class="font-serif text-xl leading-display md:text-3xl">The rest of the tool, in detail.</h3>
+      <p class="mt-4 max-w-measure text-base leading-relaxed text-[var(--text-muted)]">
+        Five more capabilities, each one expandable. They are not separate purchases or higher
+        tiers; they are the same free download.
+      </p>
+
+      <div class="mt-8 border-t border-[var(--border)]">
+        {
+          capabilities.map((capability) => (
+            <details
+              class="capability-detail border-b border-[var(--border)]"
+              data-capability={capability.id}
+            >
+              <summary class="faq-summary">
+                <span class="min-w-0">
+                  <span class="block text-base font-medium text-[var(--text)]">
+                    {capability.title}
+                  </span>
+                  <span class="mt-1 block text-sm text-[var(--text-muted)]">
+                    {capability.summary}
+                  </span>
+                </span>
+                <span aria-hidden="true" class="capability-chevron shrink-0 text-[var(--text-muted)]">
+                  ⌄
+                </span>
+              </summary>
+              <ul class="m-0 list-none space-y-3 p-0 pb-5 pl-5 pr-5 md:pl-6 md:pr-6">
+                {capability.points.map((point) => (
+                  <li class="flex gap-3 text-sm leading-relaxed text-[var(--text-muted)]">
+                    <span aria-hidden="true" class="mt-0.5 shrink-0 text-[var(--accent)]">
+                      ·
+                    </span>
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ))
+        }
+      </div>
+    </div>
+  </div>
+</section>

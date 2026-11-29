@@ -1,7 +1,17 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import { changelogEntries } from "../data/changelog";
+import { BODY_LINK_CLASS, renderInlineMarkdown } from "../lib/inlineMarkdown";
 import { buildBreadcrumbJsonLd, buildTitle } from "../lib/seo";
+
+/**
+ * How a link inside a highlight is drawn. The renderer only decides that
+ * something *is* a link; the page owns its appearance, so this matches every
+ * other link on the site (accent colour, underlined so it is identifiable as a
+ * link rather than body text). The classes themselves are `BODY_LINK_CLASS`, the
+ * one appearance `/roadmap` renders too.
+ */
+const HIGHLIGHT_LINK = { linkClass: BODY_LINK_CLASS };
 
 const site = "https://getgridline.app";
 const jsonLd = [
@@ -18,9 +28,9 @@ const jsonLd = [
   jsonLd={jsonLd}
 >
   <main class="pt-32 pb-20 md:pt-44 md:pb-28">
-    <div class="max-w-[800px] mx-auto px-6">
-      <p class="font-mono text-xs tracking-[0.15em] uppercase text-[var(--accent)] mb-4">Changelog</p>
-      <h1 class="font-serif text-4xl md:text-6xl leading-[1.05] tracking-tight mb-10">Release notes</h1>
+    <div class="max-w-measure mx-auto px-6">
+      <p class="font-mono text-xs tracking-label uppercase text-[var(--accent)] mb-4">Changelog</p>
+      <h1 class="font-serif text-4xl md:text-6xl leading-display tracking-tight mb-10">Release notes</h1>
 
       <div class="space-y-6">
         {
@@ -28,8 +38,24 @@ const jsonLd = [
             <article class="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6">
               <h2 class="text-xl font-semibold mb-1">v{entry.version}</h2>
               <p class="text-xs text-[var(--text-muted)] mb-3">{entry.date}</p>
-              <ul class="space-y-2 text-sm text-[var(--text-muted)]">
-                {entry.highlights.map((h) => <li>• {h}</li>)}
+              {/*
+                The highlights are Markdown (`www/src/data/changelog.ts`), so they
+                are rendered by the same inline renderer `/roadmap` uses rather
+                than served literally — literal `[SECURITY.md](…)` and stray
+                backticks were what a reader used to get.
+
+                `wrap-anywhere` is on the list because `overflow-wrap` is
+                inherited: without it a single long code span
+                (`<resource_dir>/resources/mysql_tools`, ~330px in this type) is one
+                unbreakable token in a 292px column, and the page scrolls sideways
+                on a phone.
+              */}
+              <ul class="space-y-2 text-sm text-[var(--text-muted)] wrap-anywhere">
+                {entry.highlights.map((highlight) => (
+                  <li>
+                    •{" "}<Fragment set:html={renderInlineMarkdown(highlight, HIGHLIGHT_LINK)} />
+                  </li>
+                ))}
               </ul>
             </article>
           ))

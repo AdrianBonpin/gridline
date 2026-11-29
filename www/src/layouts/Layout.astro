@@ -1,6 +1,10 @@
 ---
 import "../styles/global.css";
 import Seo from "../components/Seo.astro";
+import SiteNav from "../components/chrome/SiteNav.astro";
+import SiteFooter from "../components/chrome/SiteFooter.astro";
+import BackgroundField from "../components/chrome/BackgroundField.astro";
+import product from "../data/product.json";
 import type { JsonLd } from "../lib/seo";
 
 export interface Props {
@@ -9,14 +13,26 @@ export interface Props {
   ogImage?: string;
   noIndex?: boolean;
   jsonLd?: JsonLd[];
+  /**
+   * Mount the Background Field behind this page. Off by default: the field is
+   * part of the landing page's own surface, and the site's other pages (`/404`,
+   * `/changelog`, `/roadmap`) are held to token and typography compliance only —
+   * a decorative canvas there would be a redesign the spec puts out of scope.
+   */
+  backgroundField?: boolean;
 }
 
 const {
   title,
-  description = "Gridline, the open-source database GUI for PostgreSQL, MySQL, SQLite, and Redis. No paywalls, no tab limits, fully open source.",
+  // The product claim has one source — `data/product.json` — which the
+  // structured data in `pages/index.astro` and the social preview image
+  // (`scripts/generate-og.mjs`) read too. A page that describes something else
+  // passes its own `description`.
+  description = product.description,
   ogImage = "/og.png",
   noIndex = false,
   jsonLd = [],
+  backgroundField = false,
 } = Astro.props;
 
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
@@ -25,11 +41,44 @@ const isProd = import.meta.env.PROD;
 ---
 
 <!doctype html>
-<html lang="en" data-theme-auto class="anime-ready">
+<html lang="en" data-theme-auto>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="generator" content={Astro.generator} />
+
+    {/* The theme decision, made before the first paint. `landing.js` is deferred
+        and therefore cannot do this: it would paint the dark theme first and
+        switch afterwards, which is exactly the flash a returning visitor with a
+        light preference sees. This is a classic inline script in the head — no
+        `src`, no `defer`, no module — so it runs while the parser is still in
+        the head, before the body exists and therefore before anything is
+        painted. It is first-party, it loads nothing, and with scripts disabled
+        the page stays dark-first, which is the base state the stylesheet
+        declares. `landing.js` owns the toggle and the system-change listener and
+        writes the same key and the same class. */}
+    <script is:inline>
+      (function () {
+        var root = document.documentElement;
+        var stored = null;
+        try {
+          stored = window.localStorage.getItem("gridline-theme");
+        } catch (error) {
+          /* storage unavailable (private mode, blocked cookies): dark-first base */
+        }
+        var prefersLight = false;
+        try {
+          prefersLight = window.matchMedia("(prefers-color-scheme: light)").matches;
+        } catch (error) {
+          /* no matchMedia: dark-first base */
+        }
+        var light = stored === "light" || (stored !== "dark" && prefersLight);
+        if (light) root.classList.add("light");
+        else root.classList.remove("light");
+        if (stored === "light" || stored === "dark") root.removeAttribute("data-theme-auto");
+        else root.setAttribute("data-theme-auto", "");
+      })();
+    </script>
 
     <title>{title}</title>
     <meta name="description" content={description} />
@@ -71,21 +120,6 @@ const isProd = import.meta.env.PROD;
     <Seo jsonLd={jsonLd} />
 
     {
-      // No-JS safety net: without JavaScript the anime.js entrance timeline
-      // never runs, so force every entry-animated element back to visible.
-      // (global.css hides them via the html.anime-ready selector.)
-    }
-    <noscript>
-      <style>
-        html.anime-ready .hero-animate > *,
-        html.anime-ready .hero-screenshot,
-        html.anime-ready .section-animate > * {
-          opacity: 1 !important;
-        }
-      </style>
-    </noscript>
-
-    {
       isProd && (
         <script
           src="https://stat.ranio.xyz/api/script.js"
@@ -96,69 +130,17 @@ const isProd = import.meta.env.PROD;
     }
   </head>
   <body>
-    <nav id="nav" class="fixed top-0 inset-x-0 z-50 transition-all duration-300 border-b border-transparent">
-      <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-        <a href="/" class="flex items-center gap-2.5 group">
-          <img src="/gridline-icon.svg" alt="Gridline" class="w-7 h-7" />
-          <span class="text-lg font-semibold tracking-tight">Gridline</span>
-        </a>
-        <div class="hidden md:flex items-center gap-6 text-sm">
-          <a href="/#features" class="nav-link">Features</a>
-          <a href="https://github.com/AdrianBonpin/gridline" target="_blank" rel="noopener" class="nav-link">GitHub</a>
-          <a href="/#download" data-download data-download-label class="nav-link">Download</a>
-          <button id="theme-toggle" class="p-2 rounded-full hover:bg-[var(--surface-elevated)] transition-colors" aria-label="Toggle theme">
-            <span class="theme-icon-sun hidden">☀</span>
-            <span class="theme-icon-moon">☾</span>
-          </button>
-        </div>
-      </div>
-    </nav>
+    <script src="/landing.js" defer></script>
+
+    {/* Decoration, on the landing page only: out of flow, behind the content,
+        absent from the accessibility tree, and inert if its script never runs. */}
+    {backgroundField && <BackgroundField />}
+
+    <SiteNav />
 
     <slot />
 
-    <footer class="border-t border-[var(--border)] mt-20 md:mt-28">
-      <div class="max-w-7xl mx-auto px-6 py-16 md:py-20">
-        <div class="grid md:grid-cols-4 gap-10 md:gap-8">
-          <div class="md:col-span-1">
-            <a href="/" class="flex items-center gap-2.5 mb-4">
-              <img src="/gridline-icon.svg" alt="Gridline" class="w-6 h-6" />
-              <span class="text-lg font-semibold">Gridline</span>
-            </a>
-            <p class="text-sm text-[var(--text-muted)] leading-relaxed">
-              The open-source database GUI that doesn't hold features hostage.
-            </p>
-          </div>
-          <div>
-            <h4 class="font-semibold text-sm mb-4">Product</h4>
-            <ul class="space-y-2 text-sm text-[var(--text-muted)]">
-              <li><a href="/#download" class="footer-link">Download</a></li>
-              <li><a href="/#features" class="footer-link">Features</a></li>
-              <li><a href="/changelog" class="footer-link">Changelog</a></li>
-            </ul>
-          </div>
-          <div>
-            <h4 class="font-semibold text-sm mb-4">Project</h4>
-            <ul class="space-y-2 text-sm text-[var(--text-muted)]">
-              <li><a href="https://github.com/AdrianBonpin/gridline" target="_blank" rel="noopener" class="footer-link">GitHub</a></li>
-              <li><a href="https://github.com/AdrianBonpin/gridline/issues" target="_blank" rel="noopener" class="footer-link">Issues</a></li>
-              <li><a href="https://github.com/AdrianBonpin/gridline/blob/prod/ROADMAP.md" target="_blank" rel="noopener" class="footer-link">Roadmap</a></li>
-            </ul>
-          </div>
-          <div>
-            <h4 class="font-semibold text-sm mb-4">Connect</h4>
-            <ul class="space-y-2 text-sm text-[var(--text-muted)]">
-              <li><a href="https://x.com/AdrianBonpin" target="_blank" rel="noopener" class="footer-link">X / Twitter</a></li>
-              <li><a href="mailto:adrianbonpin@gmail.com" class="footer-link">Email</a></li>
-              <li><a href="https://ko-fi.com/adrianbonpin" target="_blank" rel="noopener" class="footer-link">Support on Ko-fi ☕</a></li>
-            </ul>
-          </div>
-        </div>
-        <div class="mt-12 pt-8 border-t border-[var(--border)] flex flex-col md:flex-row justify-between gap-3 text-xs text-[var(--text-muted)] font-mono">
-          <span>© 2026 Gridline contributors · Apache 2.0</span>
-          <span>Coffee-powered.</span>
-        </div>
-      </div>
-    </footer>
+    <SiteFooter />
   </body>
 </html>
 
@@ -190,15 +172,15 @@ const isProd = import.meta.env.PROD;
     gap: 0.5rem;
     padding: 0.75rem 1.5rem;
     border-radius: 9999px;
-    background: var(--primary);
-    color: white;
+    background: var(--primary-fill);
+    color: var(--on-primary);
     font-weight: 500;
     transition: transform 0.2s, box-shadow 0.2s, background 0.2s;
   }
   .primary-btn:hover {
     transform: scale(1.02);
-    background: var(--primary-hover);
-    box-shadow: 0 10px 30px -10px rgba(59, 130, 246, 0.4);
+    background: var(--primary-fill-hover);
+    box-shadow: var(--shadow-lift);
   }
   .ghost-btn {
     display: inline-flex;
@@ -226,12 +208,6 @@ const isProd = import.meta.env.PROD;
   .glass-card:hover {
     background: var(--surface-elevated);
     transform: translateY(-2px);
-  }
-  .feature-card {
-    padding: 1.25rem;
-    border-radius: 1rem;
-    border: 1px solid var(--border);
-    background: var(--surface);
   }
   .faq-item {
     border: 1px solid var(--border);
@@ -261,9 +237,16 @@ const isProd = import.meta.env.PROD;
   .faq-body {
     padding: 0 1.25rem 1.25rem;
   }
+  /* 44px tall: a `text-sm` line box (20px) plus `py-3` of padding on each side.
+     These links are 20px tall without it, which is a third of the AAA target
+     (2.5.5) and half the AA floor — and a footer is read on a phone with a
+     thumb, so the row pitch is the target here, not the text. The lists drop
+     `space-y-2` in step, because the padding is the spacing now. */
   .footer-link {
     transition: color 0.2s, transform 0.2s;
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    padding: 0.75rem 0;
   }
   .footer-link:hover {
     color: var(--text);

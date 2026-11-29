@@ -1,0 +1,92 @@
+---
+/**
+ * The hero: what Gridline is, in one screen, and the demonstration that follows
+ * it.
+ *
+ * The demonstration is the Guided Tour (ticket 09): one Demo Replica, shown at
+ * every width, with one description of the stop it is showing and one dot per
+ * stop to pick with. The tour walks itself forward on a dwell and stops the first
+ * time the visitor touches anything (a dot, the replica's rail, a panel, the
+ * pause control) — `tour/TourIsland.tsx` owns that timing. There is deliberately
+ * no second, mobile-only copy of it — a breakpoint that swaps the island for a
+ * screenshot is how the old hero shipped 43 KB of island markup to a viewport
+ * that would never hydrate it. The replica's own layout is compact on a narrow
+ * screen instead.
+ *
+ * The promise above it — the headline, the one-line claim, the way in — is the
+ * page's voice and belongs to the page shell, not to this ticket.
+ *
+ * The wrapper around the tour is `.hero-tour`, and that is the name the
+ * stylesheet animates and `landing.js` reveals. It was named for the
+ * screenshot it used to hold; the class describes the Guided Tour stage now,
+ * and `tour/first-paint.test.ts` pins it there.
+ */
+import TourIsland from "../tour/TourIsland";
+
+export interface Props {
+  /** The site's release-version statement, passed in by the page. */
+  version: string;
+}
+
+const { version } = Astro.props;
+---
+
+<header id="hero" class="relative pt-32 pb-20 md:pt-44 md:pb-28 overflow-hidden">
+  <div class="max-w-7xl mx-auto px-6 text-center">
+    <div class="hero-animate">
+      <p class="font-mono text-xs tracking-label uppercase text-[var(--accent)] mb-5">Open-Source Database GUI</p>
+      <h1 class="font-serif text-5xl md:text-7xl lg:text-8xl leading-display tracking-tight max-w-4xl mx-auto lowercase">
+        the open-source database <span class="text-[var(--accent)]">gui</span>
+      </h1>
+      <p class="mt-6 text-lg md:text-xl text-[var(--text-muted)] max-w-xl mx-auto">
+        Query, explore, sync, and edit PostgreSQL, MySQL, SQLite, and Redis, with no paywalls, no tab limits, no account required.
+      </p>
+      <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
+        <a id="hero-download" href="#download" class="primary-btn" data-download>
+          Download
+        </a>
+        <a href="https://github.com/AdrianBonpin/gridline" target="_blank" rel="noopener" class="ghost-btn">
+          View on GitHub
+        </a>
+      </div>
+    </div>
+
+    <div class="hero-tour mt-14 md:mt-20 mx-auto max-w-6xl">
+      {/*
+        The tour's own chrome is script-driven, so a scriptless visitor is not
+        offered it.
+
+        This is the same judgement the navigation records at its own `<noscript>`
+        rule (`chrome/SiteNav.astro`), applied to the eight controls the tour
+        serves: one button per stop (seven) plus the pause control. All eight run
+        `tour/TourIsland.tsx` and nothing else — with no script a dot cannot change
+        the stop, and the pause button cannot stop a tour that does not walk, so
+        each one is a control that provably cannot do what its label says.
+        Removing them is what keeps the page honest.
+
+        The *content* is untouched and stays fully visible: the stop's description
+        (`<p aria-live>` in the island) and the Demo Replica it describes, with
+        every panel in it. Content is never hidden in anticipation of a script; a
+        control that cannot work without one is not content.
+
+        `[data-tour-controls]` is the group `TourIsland` marks around exactly those
+        two things (the dot list and the pause button), so the rule hides the
+        controls as one object instead of enumerating its buttons. Reviewed by
+        `src/lib/no-js-visibility.test.ts`, which also fails if the marked group
+        stops being the thing these controls live in.
+      */}
+      <noscript>
+        <style is:inline>
+          [data-tour-controls] {
+            display: none;
+          }
+        </style>
+      </noscript>
+      <TourIsland client:visible />
+    </div>
+
+    <p class="mt-8 text-xs md:text-sm text-[var(--text-muted)] font-mono">
+      Free for personal and commercial use · Apache 2.0 · v{version}
+    </p>
+  </div>
+</header>

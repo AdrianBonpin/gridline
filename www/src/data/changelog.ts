@@ -75,12 +75,18 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    // The beverage word is brand voice, not a release fact. This entry records
+    // that the release added an optional Ko-fi support channel that never gates a
+    // feature; the drink is tea because ticket 05 makes tea the site's voice and
+    // forbids any other beverage word or glyph in the site's sources and pages —
+    // and `/changelog` is one of those pages. Do not "restore" the original word
+    // here: `page-shell.test.ts` asserts the voice, and that check is deliberate.
     version: "0.7.15",
     date: "2026-09-08",
     highlights: [
       "Insert Row now works — it adds an editable pending row at the top of the data grid (with a visible accent outline), and committing inserts only the columns you filled in so serial/identity/generated defaults apply.",
       "Smart cell editors — date/time/datetime pickers, a boolean select, and number inputs for the matching column types (enums and foreign keys already had dropdowns), applied to both new rows and inline editing.",
-      "Landing page adds a support channel: coffee via Ko-fi (ko-fi.com/adrianbonpin), always optional, never gates a feature.",
+      "Landing page adds a support channel: tea via Ko-fi (ko-fi.com/adrianbonpin), always optional, never gates a feature.",
       "Landing page copy refreshed: em dashes dropped, OSS section simplified, FAQ added for how the project is funded.",
     ],
   },

@@ -1,0 +1,215 @@
+/*
+ * The Demo Replica's design tokens — the **desktop application's**, not the site's.
+ *
+ * The replica's authority is `desktop/src`, not this website. The app's components
+ * are written entirely in class strings that depend on its `@theme` tokens —
+ * `bg-canvas`, `bg-surface`, `bg-surface-raised`, `border-border`,
+ * `hover:border-border-hover`, `text-text`, `text-text-muted`, `text-accent`,
+ * `font-heading` — so the faithful way to show the app on the site is to define
+ * those tokens and then write the app's markup, class for class. This file is that
+ * layer; `www/src/components/hero/**` is the only code that uses it.
+ *
+ * **Nothing leaks into the site's design.** No site page, layout or component
+ * outside `hero/**` writes any of these class names (`bg-canvas`, `text-text`,
+ * `bg-surface`, `border-border`, `text-accent`, `font-heading`), and the site's
+ * own tokens are a different namespace entirely (`--bg`, `--surface`, `--border`,
+ * `--text`, `--accent`), so the utilities this block enables exist only where the
+ * replica asks for them and the site's sections keep the values DESIGN.md
+ * declares. `www/DESIGN.md` records `src/styles/replica.css` as an exemption
+ * beside `src/components/hero/**` for the same reason: its values are the
+ * application's, and judging them against the website's scale would be judging
+ * the app by the wrong authority.
+ *
+ * The `@theme` block below is the application's, from `desktop/src/index.css`, with
+ * two of its values raised for readability and one token added for the editor's
+ * gutter.
+ * The replica's text is text a visitor reads, so it is held to WCAG AA by
+ * `src/lib/textContrast.ts`'s replica table (`REPLICA_TEXT_TIERS`) exactly as the
+ * site's own text is — see `--color-accent-muted` and `--color-editor-line-number`
+ * below for what moved and why. Everything the app paints as a *shape* — the
+ * accent fill, its hover, borders, rings, the palette's neutrals — is untouched.
+ */
+@theme {
+  --color-canvas: #0A0A0B;
+  --color-surface: #18181B;
+  --color-surface-raised: #27272A;
+  --color-border: #27272A;
+  --color-border-hover: #3F3F46;
+  --color-text: #FAFAFA;
+  --color-text-muted: #A1A1AA;
+  /* The accent **as a fill**, still the app's: `bg-accent`, `bg-accent/10`
+     (selected rows), `ring-accent`, `border-accent`, `accent-accent` (native
+     checkboxes) and the lucide glyphs the replica paints with `text-accent`. */
+  --color-accent: #2563EB;
+  --color-accent-hover: #1D4ED8;
+  /* The accent **as text** — the app's `--color-accent-muted`, which
+     `desktop/src/index.css` derives as
+     `color-mix(in srgb, var(--color-accent) 70%, white)` and then writes for its
+     own 12px accent notes (`connections/GeneralTab.tsx`,
+     `connections/ProviderSetupGuide.tsx`, `ui/Toast.tsx`). Against the app's
+     `#2563EB` that mix resolves to exactly `#6692F1`, declared here literally
+     because a contrast check reads colour literals, not `color-mix`. The replica
+     used to paint 10–14px accent *labels* with `--color-accent` itself (the fill),
+     which is 3.83:1 on the app's canvas and 3.43:1 on its surface — under AA — so
+     the labels now use the token the app uses for accent text. 6.55 / 5.86 /
+     4.93:1 on the app's canvas / surface / raised surface in dark. */
+  --color-accent-muted: #6692F1;
+  /* The SQL editor's line numbers. `desktop/src/index.css`'s Monaco theme names
+     `editorLineNumber.foreground` `#5b5b5e` in the app's
+     `components/editor/QueryEditor.tsx` (and `SqlEditorField.tsx`), which is
+     2.92:1 on the app's canvas: present in the app, unreadable on the site. The
+     replica keeps that value in the light theme, where it reads 6.48:1, and paints
+     `#949499` (6.55 / 5.87 / 4.93:1) in dark. */
+  --color-editor-line-number: #949499;
+  --font-family-heading: "Space Mono", monospace;
+  --font-family-sans: "Outfit", sans-serif;
+
+  --animate-toolbar-pulse: toolbar-pulse 1.6s ease-in-out infinite;
+  --animate-pending-ring: pending-ring 1.6s ease-in-out infinite;
+
+  @keyframes toolbar-pulse {
+    0%, 100% { opacity: 0; }
+    50% { opacity: 0.12; }
+  }
+
+  @keyframes pending-ring {
+    0%, 100% { box-shadow: inset 0 0 0 2px rgba(249, 115, 22, 0.9); }
+    50% { box-shadow: inset 0 0 0 2px rgba(249, 115, 22, 0.12); }
+  }
+
+  /*
+   * One token the application declares but does not reach, added here rather
+   * than in the block above so the two files stay line-for-line comparable:
+   * `desktop/src/index.css` sets `--font-family-heading` and then writes
+   * `font-heading` in its markup (ActionRow, the data grid's cells and header,
+   * the tools' controls, ...). Tailwind v4 namespaces font families under
+   * `--font-*`, so that token produces `font-family-heading` and the `font-heading`
+   * the app actually writes resolves to nothing — the app's headings inherit the
+   * body face. The replica keeps the app's class strings *and* the app's declared
+   * headings, by aliasing the name the markup uses to the value the app declares.
+   */
+  --font-heading: "Space Mono", monospace;
+}
+
+/*
+ * The light theme. The app is dark-first, and `.light` is toggled on the root —
+ * which is also how this site switches theme (`html.light` in `global.css`), so
+ * the replica follows the visitor's choice with the app's own light values.
+ * Values from `desktop/src/index.css` → `:root.light` (`html.light` here, because
+ * the site's own light selector is `html.light`).
+ */
+html.light {
+  --color-canvas: #FAFAFA;
+  --color-surface: #FFFFFF;
+  --color-surface-raised: #F4F4F5;
+  --color-border: #E4E4E7;
+  --color-border-hover: #D4D4D8;
+  --color-text: #18181B;
+  --color-text-muted: #71717A;
+  /* The app's accent (`#2563EB`) already reads as text here — 4.95 / 5.17 / 4.70:1
+     on the app's light surfaces — so the light theme's text accent *is* the
+     accent, and nothing about the light theme's accent changes. */
+  --color-accent-muted: #2563EB;
+  /* Unchanged from the app's Monaco theme: `#5b5b5e` reads 6.48 / 6.77 / 6.16:1
+     on the app's light surfaces, so only the dark value had to move. */
+  --color-editor-line-number: #5B5B5E;
+}
+
+/*
+ * The light palette **in full**: the app's literal colour steps, re-valued for the
+ * light theme.
+ *
+ * The block above re-values the app's *tokens*, and most of the app is written in
+ * them (`bg-canvas`, `text-text-muted`, `border-border`). The rest of it is not:
+ * its syntax highlighting, its environment badges and its danger colours are
+ * Tailwind palette steps written literally — `text-blue-400` for a keyword,
+ * `text-amber-300` for a string literal, `text-emerald-400` for a type name and
+ * for the Development badge, `text-red-400` for a destructive hint. Those
+ * utilities resolve `var(--color-<step>)`, and the app never re-values the
+ * palette, because it is dark-first and its light theme was built by moving the
+ * *tokens*.
+ *
+ * On the app's light surfaces the dark-theme steps measure 1.39:1 (amber-300 on
+ * the canvas — a string literal that reads as a broken screenshot), 1.61:1 (the
+ * Development badge), 1.86–1.94:1 (emerald-400 type names) and 2.53:1 (blue-400
+ * keywords). That is the defect a whole-page review found: in the light theme the
+ * replica painted the dark palette on a white background.
+ *
+ * So the replica re-values those steps. The **hue family is kept** — a string
+ * literal is still amber, a keyword still blue — and the **lightness is chosen to
+ * clear WCAG AA (4.5:1)** on all three of the app's light surfaces (`#FAFAFA`
+ * canvas, `#FFFFFF` surface, `#F4F4F5` raised) *and* on the 20% chip tints the app
+ * paints the same steps over: measured 4.54:1 minimum, 6.4:1 typical. The dark
+ * theme is untouched — every declaration here is under `html.light`, so the same
+ * class strings paint exactly the values they painted before.
+ *
+ * Scoped to `.replica-theme`, the marker every replica instance carries (the hero's
+ * window and the six timeline cards — the page's only static copies, since the
+ * Features section points at the tour instead of staging a third one), so no site
+ * component can inherit a re-valued Tailwind step; and *inside* those instances
+ * the values are declared on the instance root, so they reach the panels without
+ * the panels knowing.
+ */
+html.light .replica-theme {
+  --color-amber-300: #92400e;
+  --color-amber-400: #92400e;
+  --color-blue-400: #1d4ed8;
+  --color-emerald-400: #047857;
+  --color-purple-400: #7e22ce;
+  --color-red-400: #b91c1c;
+  --color-red-500: #b91c1c;
+}
+
+/*
+ * The app's translucent text steps, re-expressed for the light theme.
+ *
+ * Its faintest labels are a *translucent* token — `text-text-muted/50` on a data
+ * grid's column types, `/60` on a flag chip, `/70` on a note row — and a
+ * translucent black over a light surface loses far more contrast than a
+ * translucent white over a dark one. The same percentages therefore measure
+ * 1.94 / 2.22 / 2.68:1 in light against 2.69 / 3.31 / 4.04:1 in dark.
+ *
+ * Each step is re-expressed at the percentage that **reproduces its dark-theme
+ * contrast** on the app's light surfaces (measured: 2.60–2.74, 3.07–3.28 and
+ * 4.28–4.42:1 against the dark theme's 2.53–2.71, 3.03–3.40 and 4.04–4.26:1), so
+ * the hierarchy the app draws is the same in both themes. The selectors are the
+ * utilities themselves, quoted rather than escaped: the app's class strings stay
+ * exactly as the app writes them and only the value they resolve to changes.
+ */
+html.light .replica-theme [class~="text-text-muted/50"] {
+  color: color-mix(in oklab, var(--color-text-muted) 70%, transparent);
+}
+
+html.light .replica-theme [class~="text-text-muted/60"],
+html.light .replica-theme [class~="placeholder:text-text-muted/60"]::placeholder {
+  color: color-mix(in oklab, var(--color-text-muted) 80%, transparent);
+}
+
+html.light .replica-theme [class~="text-text-muted/70"] {
+  color: color-mix(in oklab, var(--color-text-muted) 95%, transparent);
+}
+
+/*
+ * The app's own text defaults, scoped to the replica's root (`ReplicaWindow` and
+ * the static timeline steps render panels inside these). The app sets them on
+ * `html, body`; a website cannot, so the replica's root carries them instead:
+ * body text in Outfit, antialiased, on the app's canvas.
+ */
+.replica-surface {
+  background-color: var(--color-canvas);
+  color: var(--color-text);
+  font-family: var(--font-family-sans);
+  -webkit-font-smoothing: antialiased;
+  /*
+   * Native controls follow `color-scheme`, and the app declares it on its root
+   * (`:root { color-scheme: dark }`, `:root.light { color-scheme: light }`). This
+   * page sets a single `dark light` meta, so without this the replica's cells
+   * would keep dark checkboxes in the light theme — a `checked` accent fill on a
+   * black box. Inherited from the replica's root, it reaches only the replica.
+   */
+  color-scheme: dark;
+}
+
+html.light .replica-surface {
+  color-scheme: light;
+}

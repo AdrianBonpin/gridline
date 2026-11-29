@@ -1,0 +1,49 @@
+---
+/**
+ * The FAQ. Every item is a native `<details>` disclosure whose question is the
+ * `<summary>`, so the answer is in the served HTML, opens with scripts blocked,
+ * and toggles from the keyboard with Enter or Space without a script of ours.
+ *
+ * The section owns no copy: questions, answers and group labels all come from
+ * `data/faq.ts`, which is also the list the page's `FAQPage` structured data is
+ * built from. One list, so a visible answer and a crawled answer cannot
+ * disagree, and adding a question is one data entry.
+ */
+import { groupedFaqItems } from "../../data/faq";
+
+const groups = groupedFaqItems();
+const firstQuestion = groups[0]?.items[0]?.question;
+---
+
+<section id="faq" class="section-animate py-20 md:py-28">
+  <div class="max-w-measure mx-auto px-6">
+    <h2 class="font-serif text-3xl md:text-5xl text-center mb-12">Questions? Answered.</h2>
+    <div class="faq-groups space-y-10">
+      {
+        groups.map((group) => (
+          <div class="faq-group" role="group" aria-labelledby={`faq-group-${group.id}`}>
+            <h3
+              id={`faq-group-${group.id}`}
+              class="font-mono text-xs tracking-label uppercase text-[var(--accent)] mb-3"
+            >
+              {group.label}
+            </h3>
+            <div class="faq-list space-y-3">
+              {group.items.map((item) => (
+                <details class="faq-item" open={item.question === firstQuestion}>
+                  <summary class="faq-summary">
+                    <span>{item.question}</span>
+                    <span class="faq-chevron">⌄</span>
+                  </summary>
+                  <div class="faq-body">
+                    <p class="text-[var(--text-muted)] text-sm leading-relaxed">{item.answer}</p>
+                  </div>
+                </details>
+              ))}
+            </div>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>

@@ -3,9 +3,22 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import satori from "satori";
 import sharp from "sharp";
+import { buildOgCard } from "./og-card.mjs";
 
+/**
+ * Draws the social preview image from the card in `og-card.mjs`.
+ *
+ * The tagline is not written here: it is the product claim in
+ * `src/data/product.json`, the same source the layout's default description and
+ * the structured data read. This runs from `prebuild`, so `bun run build:www`
+ * (and the CI job that builds the site before the tests) regenerates the image
+ * from that one claim — a preview showing a retired tagline is a stale
+ * committed artifact, not a code path that can drift.
+ */
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
+
+const product = JSON.parse(fs.readFileSync(path.resolve(root, "src/data/product.json"), "utf8"));
 
 const literataPath = path.resolve(__dirname, "fonts/or3PQ6P12-iJxAIgLa78DkrbXsDgk0oVDaDPYLanFLHpPf2TbBG_F_Y.ttf");
 const outfitPath = path.resolve(__dirname, "fonts/QGYyz_MVcBeNP4NjuGObqx1XmO1I4TC1C4E.ttf");
@@ -19,87 +32,7 @@ const fonts = [
 const iconSvg = fs.readFileSync(iconPath, "utf-8");
 const iconDataUri = `data:image/svg+xml;base64,${Buffer.from(iconSvg).toString("base64")}`;
 
-const element = {
-  type: "div",
-  props: {
-    style: {
-      width: 1200,
-      height: 630,
-      background: "#0a0a0a",
-      display: "flex",
-      flexDirection: "column",
-      alignItems: "center",
-      justifyContent: "center",
-      padding: 80,
-      fontFamily: "Outfit",
-      color: "#fafafa",
-      position: "relative",
-    },
-    children: [
-      {
-        type: "div",
-        props: {
-          style: {
-            position: "absolute",
-            inset: 0,
-            background:
-              "radial-gradient(circle at 50% 0%, rgba(59,130,246,0.15), transparent 60%)",
-          },
-        },
-      },
-      {
-        type: "img",
-        props: {
-          src: iconDataUri,
-          width: 140,
-          height: 140,
-          style: { marginBottom: 40 },
-        },
-      },
-      {
-        type: "h1",
-        props: {
-          style: {
-            fontFamily: "Literata",
-            fontSize: 84,
-            fontWeight: 400,
-            lineHeight: 1.05,
-            textAlign: "center",
-            margin: 0,
-            letterSpacing: "-0.02em",
-          },
-          children: "Gridline",
-        },
-      },
-      {
-        type: "p",
-        props: {
-          style: {
-            fontSize: 32,
-            color: "rgba(255,255,255,0.55)",
-            marginTop: 24,
-            textAlign: "center",
-            maxWidth: 800,
-          },
-          children: "The open-source database GUI for PostgreSQL, MySQL, SQLite, and Redis.",
-        },
-      },
-      {
-        type: "div",
-        props: {
-          style: {
-            position: "absolute",
-            bottom: 48,
-            fontSize: 22,
-            color: "rgba(255,255,255,0.35)",
-            fontFamily: "Outfit",
-          },
-          children: "getgridline.app",
-        },
-      },
-    ],
-  },
-};
+const element = buildOgCard(product, { iconDataUri });
 
 const svg = await satori(element, { width: 1200, height: 630, fonts });
 const png = await sharp(Buffer.from(svg)).png().toBuffer();

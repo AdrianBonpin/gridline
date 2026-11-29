@@ -1,0 +1,61 @@
+---
+/**
+ * The feature timeline: the Guided Tour's panels, as a two-column grid.
+ *
+ * Each step is a card holding its own heading, its one-line caption and its
+ * panel, and the cards read left to right then wrap. Two columns from `md` up,
+ * one below it. Nothing is pinned: there is no sticky stage, no per-step
+ * viewport height and no scroll-driven sequencing, so a page load does not stop
+ * at each step and a visitor sees the whole walk at a glance.
+ *
+ * The section is still served as an ordered list — `<ol>`/`<li>`, one card per
+ * step, in the data's order — so the reading order is the tour's order whether
+ * the visitor is looking at two columns, one column, or a text browser. The
+ * layout is the served stylesheet's (Tailwind utilities), which means it is the
+ * same with scripts blocked, with scripts allowed, and under
+ * `prefers-reduced-motion`: a grid has nothing to disable.
+ *
+ * The section never captures the page: no document overflow, no fixed overlay,
+ * no scroll listener here or in the stylesheet.
+ *
+ * The header is **centred**, like every other section's (hero, build offer,
+ * features, open source, FAQ). It used to be the one exception: a centred
+ * `max-w-measure` block whose text was left-aligned, so at a 1440px viewport its
+ * first line started at x=320 while the cards below it started at x=104 —
+ * neither centred like the page nor aligned to the content it introduced.
+ * Centring it is what makes the section consistent with the rest of the page;
+ * the cards stay a left-aligned `max-w-7xl` grid, which is the same relationship
+ * the feature section's disclosure rows have with their own centred header.
+ */
+import { TIMELINE_STEPS } from "../../data/timeline";
+import TimelineStep from "../timeline/TimelineStep.astro";
+---
+
+<section id="timeline" class="section-animate py-20 md:py-28">
+  <div class="mx-auto max-w-7xl px-6">
+    <div class="mx-auto max-w-measure text-center">
+      <p class="mb-3 font-mono text-xs uppercase tracking-label text-[var(--accent)]">Feature timeline</p>
+      <h2 class="font-serif text-3xl leading-display md:text-5xl">Explore, query, and move data.</h2>
+      <p class="mt-6 text-lg leading-relaxed text-[var(--text-muted)]">
+        The same demo replica, one capability at a time: six panels from the Guided Tour above, from
+        a saved connection to a backup plan. Every step is served as text and markup first, so the
+        walk reads in order with or without a script.
+      </p>
+    </div>
+
+    <!--
+      `min-w-0` on each card is load-bearing, not tidying. A grid item's
+      automatic minimum size is its *min-content* width, and a replica panel's
+      min-content width (522px at the narrowest widths) is wider than one column
+      of this grid — without it the two tracks stretch past the viewport and the
+      page gains a horizontal scrollbar. Measured in Chrome 148 at a 390px
+      viewport: without it `documentElement.scrollWidth` is 546 against a 390px
+      client width, with it the tracks are 342px and the document is 390px.
+    -->
+    <ol class="mt-16 grid list-none grid-cols-1 items-start gap-8 p-0 md:grid-cols-2 md:gap-10">
+      {TIMELINE_STEPS.map((step, index) => (
+        <TimelineStep step={step} index={index} total={TIMELINE_STEPS.length} />
+      ))}
+    </ol>
+  </div>
+</section>

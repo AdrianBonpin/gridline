@@ -3,11 +3,106 @@
 @import "@fontsource-variable/outfit";
 @import "@fontsource/space-mono/400.css";
 @import "@fontsource/space-mono/700.css";
+/*
+ * The Demo Replica's token layer: the desktop application's own `@theme`, so the
+ * replica is written in the app's class names (`bg-canvas`, `border-border`,
+ * `text-text-muted`, `font-heading`, …) and renders the app's values. It declares
+ * `--color-*` properties the site does not use, so nothing above changes.
+ * Declared as an exemption in DESIGN.md beside `src/components/hero/**` — it is
+ * the application's design system, not the website's. See the file's own header.
+ */
+@import "./replica.css";
+/*
+ * The themes-and-accents showcase's palette: the desktop application's ten accent
+ * presets and its two theme palettes, painted into three miniature app windows.
+ * Declared as an exemption in DESIGN.md for the same reason `replica.css` is —
+ * its values are the application's — and it writes colour only: layout, spacing,
+ * radii and the picker's states are here, in the site's own tokens.
+ */
+@import "./app-preview.css";
+
+/*
+ * Metrically matched fallback faces (DESIGN.md → Typography, "Metrically
+ * matched fallbacks").
+ *
+ * The @fontsource packages ship `font-display: swap` and no `optional`
+ * variant, so the display face arrives after first paint on a slow link and the
+ * hero reflows when it does — measured at 50 px on a cold 4G mobile load (CLS
+ * 0.091). Replacing the swap is a typography decision, not the evidence
+ * ticket's to make; matching the *fallback's* metrics is, because it keeps the
+ * declared typography exactly as it is and makes the swap move nothing.
+ *
+ * Each face below is a local font wearing the web font's measurements:
+ * `size-adjust` scales the fallback until its advance widths average the same,
+ * and the metric overrides put its baseline where the web font's baseline sits,
+ * so a line breaks at the same word before and after the swap. The numbers are
+ * measurements of the two files at 100 px, taken in the page, and
+ * `designScale.test.ts` asserts these declarations against DESIGN.md.
+ */
+@font-face {
+  font-family: "Literata Fallback";
+  src: local("Georgia"), local("Times New Roman");
+  font-style: normal;
+  font-weight: 200 900;
+  size-adjust: 105.66%;
+  ascent-override: 111.68%;
+  descent-override: 29.34%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Outfit Fallback";
+  src: local("Arial"), local("Helvetica"), local("Liberation Sans");
+  font-style: normal;
+  font-weight: 100 900;
+  size-adjust: 98.15%;
+  ascent-override: 101.88%;
+  descent-override: 26.49%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Space Mono Fallback";
+  src: local("Courier New"), local("Liberation Mono");
+  font-style: normal;
+  font-weight: 400 700;
+  size-adjust: 101.98%;
+  ascent-override: 109.82%;
+  descent-override: 35.3%;
+  line-gap-override: 0%;
+}
+
+/*
+ * `e2e/` is documentation and measurement harness, never site source, so it is
+ * not a Tailwind source either.
+ *
+ * Tailwind v4 finds candidates by scanning the project, which means a word in a
+ * *report* can ship a rule: the browser-flow report says a 50 px shift is
+ * "invisible when the font lands before first paint", and that one word emitted
+ * `.invisible{visibility:hidden}` into the stylesheet — which
+ * `src/lib/no-js-visibility.test.ts` then (correctly) failed on, because a
+ * visibility rule in the base state is exactly what that test guards. Excluding
+ * the directory keeps the guard meaningful: prose about the site cannot change
+ * the site's CSS.
+ */
+@source not "../../e2e";
+
+/*
+ * Site extensions to Tailwind's own scales (DESIGN.md → Typography, Layout).
+ * A scale value Tailwind does not ship is declared here, never written inline:
+ * `max-w-measure`, `leading-display` and `tracking-label` exist because
+ * DESIGN.md declares them, and the design-scale test asserts the two agree.
+ */
+@theme {
+  --container-measure: 50rem;
+  --leading-display: 1.05;
+  --tracking-label: 0.15em;
+}
 
 :root {
-  --font-serif: "Literata Variable", Georgia, serif;
-  --font-sans: "Outfit Variable", system-ui, sans-serif;
-  --font-mono: "Space Mono", ui-monospace, monospace;
+  --font-serif: "Literata Variable", "Literata Fallback", Georgia, serif;
+  --font-sans: "Outfit Variable", "Outfit Fallback", system-ui, sans-serif;
+  --font-mono: "Space Mono", "Space Mono Fallback", ui-monospace, monospace;
 
   --bg: #0a0a0a;
   --surface: rgba(255, 255, 255, 0.04);
@@ -17,17 +112,58 @@
   --text-muted: rgba(255, 255, 255, 0.55);
   --primary: #3b82f6;
   --primary-hover: #60a5fa;
+  --on-primary: #ffffff;
+  /* The primary **action's** fill and its hover: the one control the page paints as
+     a filled pill (`--on-primary` on `--primary-fill`). White on `--primary`
+     (`#3b82f6`) measured **3.68:1** — under AA, at the 16px/500 the label is set in,
+     and darkening `--primary` itself would have repainted every link, nav underline
+     and focus ring to fix a label. So the fill has a token of its own, and it is
+     blue-600: white on it reads **5.17:1**, and **6.70:1** on the hover step
+     (blue-700). The fill is the site's one pure `--primary` fill, so this is the
+     only place the pair is declared; `src/lib/textContrast.test.ts` measures it. */
+  --primary-fill: #2563eb;
+  --primary-fill-hover: #1d4ed8;
+  /* The accent as **text**, which is what the site actually paints with it: the
+     12px section eyebrows, the promoted download card's "For this machine"
+     label, the `Apple Silicon / Intel / .deb / .rpm / AppImage` switches and the
+     replica rail's active item. It clears WCAG AA (4.5:1) on every surface the
+     site paints text on, and src/lib/textContrast.test.ts measures it like the
+     grey weights — 9.22:1 on the canvas, 8.59:1 on a quiet surface, 8.01:1 on an
+     elevated one and 8.25:1 on a popover. See --accent-decoration for the same
+     accent used as a fill, which is not text and is not held to that floor. */
   --accent: #f59e0b;
+  /* The accent as **decoration** — a fill, a border, a ring. Never text: at the
+     values this file declares, a decoration is a shape a visitor sees, not
+     something they read, so WCAG's 3:1 non-text rule is a different question
+     with a different answer. Kept separate from --accent so raising the text to
+     AA can never restyle the brand. */
+  --accent-decoration: #f59e0b;
 
   /* App-style tokens (mirror the desktop DB viewer) */
   --canvas: #0a0a0a;
   --surface-raised: rgba(255, 255, 255, 0.07);
-  --text-subtle: rgba(255, 255, 255, 0.35);
+  /* Tertiary text, and it is text: the tour's figcaption, the themes note and
+     the replica's panel-loading placeholder are painted with it, so it clears
+     WCAG AA (4.5:1) on every surface the site paints text on — 4.99:1 on the
+     canvas, 4.98:1 on a quiet surface, 4.88:1 on an elevated one, 4.93:1 on a
+     popover. It shipped at 35%, which measured 3.14–3.23:1 here and 2.40–2.44:1
+     in the light theme. src/lib/textContrast.test.ts measures it and fails under
+     4.5:1 (DESIGN.md → Colour). Raising it is a hierarchy question as much as a
+     contrast one: the step below --text-muted is what makes it "subtle".
+     The replica itself paints on the application's palette (replica.css), whose
+     surfaces that check does not gate; this value reads 4.99–4.59:1 on the app's
+     dark surfaces and 5.13–5.00:1 on its light ones (DESIGN.md → Colour). */
+  --text-subtle: rgba(255, 255, 255, 0.48);
+  /* The decoration's hover step, not the text's. */
   --accent-hover: #fbbf24;
 
   /* Popover/dropdown surfaces (solid, readable — mirror the desktop app) */
   --popover-bg: #18181b;
   --popover-border: rgba(255, 255, 255, 0.12);
+
+  /* Depth: the one shadow the site uses (DESIGN.md → Elevation and depth).
+     Theme-invariant — it is derived from --primary, so both themes agree. */
+  --shadow-lift: 0 10px 30px -10px color-mix(in srgb, var(--primary) 40%, transparent);
 }
 
 html.light {
@@ -36,15 +172,42 @@ html.light {
   --surface-elevated: rgba(0, 0, 0, 0.06);
   --border: rgba(0, 0, 0, 0.10);
   --text: #171717;
-  --text-muted: #737373;
+  /* #737373 measured 4.54:1 on the canvas, but 4.25:1 on a quiet surface and
+     3.98:1 on an elevated one — under AA, and these cards really do carry
+     secondary copy. #5f5f5f clears it everywhere (6.12:1 / 5.73:1 / 5.36:1) and
+     keeps a measurable step above --text-subtle, which AA forced up to 57% and
+     would otherwise have overtaken it. */
+  --text-muted: #5f5f5f;
   --primary: #2563eb;
   --primary-hover: #1d4ed8;
-  --accent: #d97706;
+  --on-primary: #ffffff;
+  /* Unchanged from `--primary` / `--primary-hover` above: the light theme's blue
+     already carries a white label at 5.17:1, so the fill's values are the same
+     two and the declaration exists so both themes declare the same properties. */
+  --primary-fill: #2563eb;
+  --primary-fill-hover: #1d4ed8;
+  /* The light theme is the theme the accent failed in, and only the *text* was
+     wrong. #d97706 (amber-600) measured 3.05:1 on this canvas and 2.67:1 on the
+     promoted download card's surface — the card that carries the 12px "For this
+     machine" label and the build switches a visitor reads to pick a download.
+     amber-700 (#b45309) is still short on that card (4.21:1), so the text value
+     is amber-800: 6.79:1 on the canvas, 6.36:1 on a quiet surface, 5.95:1 on an
+     elevated one and 7.09:1 on a popover. The hue is the brand's; only the
+     lightness a reader's eye needs changed. */
+  --accent: #92400e;
+  /* Unchanged amber-600: the tour's progress dot, the replica rail's focus ring
+     and anything else that paints the accent as a shape rather than a letter. */
+  --accent-decoration: #d97706;
 
   /* App-style tokens (mirror the desktop DB viewer) */
   --canvas: #fafafa;
   --surface-raised: rgba(0, 0, 0, 0.06);
-  --text-subtle: rgba(0, 0, 0, 0.35);
+  /* Not the dark theme's 48% mirrored: a translucent black costs more contrast
+     than a translucent white does, so the same 35% measured 2.43:1 here against
+     3.15:1 in dark. At 57% it reads 5.07:1 on the canvas, 4.98:1 on a quiet
+     surface, 4.89:1 on an elevated one and 5.13:1 on a popover. */
+  --text-subtle: rgba(0, 0, 0, 0.57);
+  /* The decoration's hover step (amber-700), not the text's. */
   --accent-hover: #b45309;
 
   /* Popover/dropdown surfaces (solid, readable — mirror the desktop app) */
@@ -53,17 +216,484 @@ html.light {
 }
 
 /*
- * Entry-animated elements start hidden (opacity 0) to prevent a flash of
- * content before landing.js loads anime.js and runs the entrance timeline.
- * The html.anime-ready class is present from first paint; animated elements
- * are revealed by the anime.js timeline / IntersectionObserver (immediately
- * for prefers-reduced-motion users). A <noscript> override in Layout.astro
- * plus a JS script-load fallback guarantee content is never left hidden.
+ * The navigation's surface: **none at the top of the page, opaque once the page
+ * has moved under the bar** (`chrome/SiteNav.astro`).
+ *
+ * At rest the bar paints nothing, so the hero sits behind it edge to edge instead
+ * of a band cutting across the top of the page. That is the look the site had
+ * before the surface moved into the stylesheet, and it is the one the design
+ * wants: the navigation is chrome over the page, not a panel above it.
+ *
+ * `is-scrolled` (added by `landing.js` once `scrollY > 40`) is where the surface
+ * comes from: `--bg` with the declared `--surface-elevated` tint layered over it,
+ * plus the hairline. The tint alone would be a translucent bar — legible only by
+ * grace of what happens to be behind it — so the state declares the opaque `--bg`
+ * itself and the tint is a second layer over an already-opaque one.
+ *
+ * **Not a translucent blur, and that is the point.** The bar *was* glass while it
+ * scrolled (`--surface` plus `backdrop-filter`), and glass is only legible because
+ * of the blur: take the blur away — an engine that does not support it, or a build
+ * that emits one of the two prefixed forms — and the same declaration is a
+ * see-through bar over the page's copy. Measured while trying it: the CSS minifier
+ * re-emits a `@supports (backdrop-filter: …)` guard as
+ * `(-webkit-backdrop-filter: …) or (backdrop-filter: …)` and keeps only one of the
+ * two declarations, so a browser that matches the guard can still be handed a tint
+ * it cannot blur. A tint composited over the opaque `--bg` has no such failure
+ * mode: it is legible wherever it renders.
+ *
+ * **The script is what brings the surface, so a visitor without one is served it
+ * unconditionally** — the `<noscript>` rule in `chrome/SiteNav.astro`, which is
+ * the one state this file cannot express: scrolling cannot be observed without a
+ * script, and a scriptless visitor who scrolls the page would otherwise read the
+ * copy straight through the wordmark and the four links. `src/lib/page-chrome.test.ts`
+ * asserts both halves: this state paints an opaque surface, and every served page
+ * carries that `<noscript>` rule.
  */
-html.anime-ready .hero-animate > *,
-html.anime-ready .hero-screenshot,
-html.anime-ready .section-animate > * {
-  opacity: 0;
+#nav {
+  background-color: transparent;
+}
+
+/*
+ * The surface, once the page has moved under the bar: `--bg` and the declared
+ * `--surface-elevated` tint over it, plus the hairline.
+ *
+ * Both background declarations are this state's, not the base state's, because
+ * the base state paints nothing at all — see above. The nav's `transition-all`
+ * (in `chrome/SiteNav.astro`'s class list) fades the `background-color` in over
+ * the declared `base` duration; `background-image` from `none` is a discrete
+ * change, so the tint arrives with the state rather than over the transition.
+ */
+#nav.is-scrolled {
+  background-color: var(--bg);
+  background-image: linear-gradient(var(--surface-elevated), var(--surface-elevated));
+  border-bottom-color: var(--border);
+}
+
+/*
+ * The navigation's phone layout (`chrome/SiteNav.astro`).
+ *
+ * The disclosure is a native `<details>`, so the menu opens with no script; these
+ * rules only draw it and hide the marker browsers add to `<summary>`. Its rows are
+ * 44px tall — `py-3` around `text-sm`'s 20px line box — because the AAA target
+ * size (2.5.5) is the one a thumb actually hits, and a link list is where a phone
+ * visitor arrives with the least precision.
+ */
+#nav-menu summary {
+  list-style: none;
+}
+
+#nav-menu summary::-webkit-details-marker,
+#nav-menu summary::marker {
+  content: "";
+}
+
+.nav-menu-link {
+  display: flex;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+  transition: color 0.2s;
+}
+
+.nav-menu-link:hover {
+  color: var(--text);
+}
+
+/*
+ * The data grid at a phone width, in the live replica.
+ *
+ * Above `md` the grid is the application's: fixed 200px columns in a horizontal
+ * scroller, and the row is as wide as its columns. Below `md` the column step
+ * drops to 8rem — at 342px that is two whole columns and part of a third, which
+ * is a table a reader can read; the app's 200px showed one column and a slice of
+ * the next. The live replica keeps the scroller, and its right edge fades so the
+ * third column reads as "more to the right" rather than as a column chopped off
+ * at the frame.
+ *
+ * The served copies are the other half of this, and they are not in a media
+ * query: a copy is as wide as its card, not as wide as the window, so it is laid
+ * out to fit at every viewport width. See "the grid in a copy" below.
+ */
+@media (width < 48rem) {
+  [data-replica-window] [role="grid"] {
+    mask-image: linear-gradient(to right, var(--text) calc(100% - 1.5rem), transparent);
+  }
+}
+
+/*
+ * A copy that cannot be scrolled must not hold content that could only be
+ * reached by scrolling it.
+ *
+ * The feature timeline serves the tour's own panels `inert`
+ * (`timeline/TimelineStep.astro`): a picture of the application, not a second set
+ * of live controls. (The Features section serves no panel: it points at the tour
+ * instead of staging a third copy of it.) `inert` takes
+ * pointer input, so an `overflow-x: auto` region inside a copy is a scroller
+ * nobody can scroll — whatever sits past its right edge is cut, and no gesture,
+ * key or scrollbar gets it back. Measured in Chrome 148 at a 390px viewport: the
+ * Objects step's SQL source block held 205px past its frame and the Tools step's
+ * connection URL 134px.
+ *
+ * **The live replica is untouched.** Every rule below is `[inert]`-scoped, and the
+ * hero's replica window is not inert: there the same region is the application's
+ * scroller and a visitor brings its content into view with a drag, a shift-wheel or
+ * the keyboard.
+ *
+ * Three markers, declared by the panels that need them, and inert outside a copy:
+ *
+ * - `.replica-scroller` — "this is the application's horizontal scroller". In a
+ *   copy it stops being one, so what would have scrolled has to fit instead.
+ *   **Removing the scroller is the first half of a fix and never the whole of
+ *   one**: a hidden overflow on its own cuts the content it used to reach, so
+ *   every marked scroller has exactly one rule below that lays its content out
+ *   to fit — the grid re-columns, the two chrome rows wrap, and the two blocks
+ *   of text break at the frame.
+ * - `.replica-wraps` — "this text may break to fit". A copy breaks a line, or a
+ *   token too long for a line, rather than hiding its end. `overflow-wrap:
+ *   anywhere` breaks a word only when it cannot fit a line at all, so the flag
+ *   tokens the Tools step keeps unbreakable (see `ToolsPanel`'s comment on
+ *   `break-words`) still stay whole: the wrap lands between flags, and only a
+ *   word longer than the line — the connection URL — is broken inside itself.
+ * - `.replica-wraps-row` — "this row of chrome lays itself out to fit". The tab
+ *   strip and the Home screen's recent-connections strip are rows the app scrolls
+ *   sideways and that a copy wraps onto a second line instead: whole tabs and
+ *   whole chips, never a control sliced at the frame.
+ *
+ * This is a re-layout, not a hidden state: `overflow-x: hidden` removes a scroller
+ * a copy cannot use, and every rule below that could shorten a line makes it wrap
+ * or re-column instead. `src/lib/inert-copies.test.ts` holds the served artifact
+ * to it, and `www/DESIGN.md` owns the values.
+ */
+[inert] .replica-scroller {
+  overflow-x: hidden;
+}
+
+[inert] .replica-wraps {
+  width: auto;
+  min-width: 0;
+}
+
+/* The descendant half is what reaches the source block's per-line spans, which
+   are `whitespace-pre` (`w-max` inside a `pre`) in the application's markup. */
+[inert] .replica-wraps,
+[inert] .replica-wraps :where(span) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * A chrome row that fits instead of scrolling — the tab strip (`parts/TabBar`) and
+ * the recent-connections strip (`panels/HomePanel`).
+ *
+ * The strip's own tabs and chips wrap inside it; the bar gives up its fixed 36px
+ * so the wrapping is a second line rather than an overflow. In the tab bar the
+ * action group drops below the tabs (`flex-basis: auto` on the tab list, which is
+ * `flex-1` in the app and would otherwise absorb the shrink and slice a tab), and
+ * its left divider goes: on a line of its own the border marks nothing.
+ */
+[inert] .replica-wraps-row {
+  flex-wrap: wrap;
+  height: auto;
+}
+
+[inert] .replica-wraps-row > [role="tablist"] {
+  flex-basis: auto;
+  flex-wrap: wrap;
+}
+
+[inert] .replica-wraps-row > [role="tablist"] + * {
+  margin-left: auto;
+  /* The divider marks the boundary between the tabs and the actions. On a line of
+     its own the action group starts in open space, so it marks nothing: the
+     border's *style* is removed rather than its width set to zero, which would be
+     a stroke width outside the Declared Scale. */
+  border-left-style: none;
+}
+
+/*
+ * The grid in a copy: whole columns, as many as the box has room for — never a
+ * column sliced at the frame.
+ *
+ * The grid's scroller is marked (`parts/DataGrid`), so a copy has no horizontal
+ * scroll and its row may not be as wide as the app's 200px columns. Instead the
+ * row lays out inside the box: the gutter, then two whole columns, and a third
+ * once the grid itself is 28rem wide. The columns are the app's first ones, in
+ * the app's order — the omission is whole columns from the end, which is why the
+ * count is a step and not a clip. Below 28rem (= two columns at their narrowest
+ * readable) a third column would be ~90px, a header that cannot say its own name.
+ *
+ * The container query asks the grid, not the card: a panel's grid sits in a pane
+ * that the card's own container query cannot see (the Explorer's workspace is
+ * 266px of a 546px card). `container-type: inline-size` is on the grid itself, so
+ * the row's columns are chosen by the width they actually have.
+ *
+ * The header stacks (name over type) at either count, and ellipsises rather than
+ * being clipped: at 113px the app's single line would show a name and half a type.
+ */
+[inert] [role="grid"] {
+  mask-image: none;
+  container-type: inline-size;
+}
+
+[inert] [role="grid"] [role="row"] {
+  min-width: 0;
+}
+
+[inert] [role="grid"] [role="row"] > [role="columnheader"],
+[inert] [role="grid"] [role="row"] > [role="gridcell"] {
+  width: auto;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* Two whole columns while the grid is narrow (the gutter is the first child). */
+[inert] [role="grid"] [role="row"] > :nth-child(n + 4) {
+  display: none;
+}
+
+@container (width >= 28rem) {
+  [inert] [role="grid"] [role="row"] > :nth-child(n + 4) {
+    display: block;
+  }
+
+  [inert] [role="grid"] [role="row"] > :nth-child(n + 5) {
+    display: none;
+  }
+}
+
+[inert] [role="grid"] [role="columnheader"] button {
+  flex-wrap: wrap;
+}
+
+[inert] [role="grid"] [role="columnheader"] button > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * A copy loses nothing **vertically** either.
+ *
+ * The half above removed the horizontal scroll a copy cannot use. The vertical
+ * one was left, and it is the same defect with a different edge: the app bounds
+ * its list panes so a window shows a strip of rows and scrolls the rest —
+ * `max-h-32` over the Explorer's tree, `max-h-44` over the Queries list — and in
+ * a copy those `overflow-y-auto` regions cannot be scrolled at all. Measured in
+ * Chrome on the served page: the Explorer step's tree was a **74px window over
+ * 168px of content** (three of six tables, the fourth row cut flush against the
+ * tab strip), the Query step's history list **94px of 290px**, and the SQL
+ * editor **64px over 79px** of text, so the statement's last line was bisected by
+ * the results bar.
+ *
+ * A card is content-height, so in a copy every one of those regions grows to what
+ * it holds instead — whole rows, whole lines, never a bisected one. Three
+ * markers, declared by the panels that need them, inert outside a copy:
+ *
+ * - `.replica-grows` — a list pane the app caps to a strip of rows. In a copy the
+ *   cap is removed and the pane takes its content's height, so the tree shows all
+ *   six tables and the history list all of its entries.
+ * - `.replica-editor` — the code editor's frame (the app's `h-16` / `md:h-28`). In
+ *   a copy the frame takes its content's height and the `<textarea>` sizes itself
+ *   to its text (`field-sizing: content`), so a wrapped statement is whole.
+ * - `.replica-breaks` — a one-line label the app truncates. In a copy it wraps
+ *   instead, because the frame is a picture and a picture has room for a second
+ *   line: the Objects step's `get_user_orders(uid int4, text)` was ellipsised to
+ *   `get_user_orders(uid i…` at a card's 248px header.
+ *
+ * `.replica-shrinks` is the horizontal companion: a control group inside a row
+ * (`min-width: 0`) that would otherwise hold its longest word and push the row
+ * past the card's edge at a 320px viewport.
+ *
+ * `src/lib/inert-copies.test.ts` holds the served artifact to every one of them,
+ * with these numbers in its docstring.
+ */
+[inert] .replica-grows {
+  max-height: none;
+}
+
+[inert] .replica-editor {
+  height: auto;
+}
+
+[inert] .replica-editor textarea {
+  field-sizing: content;
+  overflow: hidden;
+}
+
+[inert] .replica-breaks {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+[inert] .replica-shrinks,
+[inert] .replica-shrinks > * {
+  min-width: 0;
+}
+
+/*
+ * A form row in the narrowest copies: the value drops below its label.
+ *
+ * `FormRow` is the app's two-column layout — a fixed `w-32` label cell beside the
+ * control — and at 220px (a 320px viewport) the room is gone: the Tools step's
+ * `Output file` row needs 218px for its 128px label and a whole `shop.dump` at
+ * `font-heading text-xs`, so the file name's last glyph sat 6px past the pane's
+ * edge, the one horizontal overflow left in a copy. A copy is a picture at a
+ * width the app never has to draw, so the row re-flows: the label takes its own
+ * line, the value takes the next one whole, and the divider between them goes
+ * (it marks nothing once the columns are stacked).
+ *
+ * The query asks the **container** (the panel wrapper every copy declares), not
+ * the viewport: only copies narrower than 240px take it — the ones a 320px
+ * viewport produces — while the 288–290px copies at 390/768 and the hero keep the
+ * app's side-by-side row. `src/lib/inert-copies.test.ts` asserts both halves.
+ */
+@container (width < 15rem) {
+  [inert] .replica-form-row {
+    flex-wrap: wrap;
+  }
+
+  /* The control's `min-w-0` is what lets it shrink *instead* of wrapping — and
+     a shrunken control clips its value. Its automatic minimum is the width of
+     the value it holds, which is exactly what makes the row re-flow. */
+  [inert] .replica-form-row > * {
+    min-width: auto;
+  }
+
+  [inert] .replica-form-row > .replica-form-label {
+    border-right-style: none;
+  }
+}
+
+/*
+ * The rule that makes animation safe, stated once and applying to every
+ * animated element: **the base state is the visible state.** Nothing in this
+ * stylesheet hides content in anticipation of a script, so a visitor whose
+ * script is blocked, fails, or never finishes still reads the whole page in the
+ * first painted frame. landing.js only *adds* the `is-revealed` class — at once
+ * for the hero, from an IntersectionObserver for each section — and the
+ * keyframes below play on content that is already on screen.
+ */
+@keyframes reveal-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.25rem);
+  }
+}
+
+/* Timings are Declared Scale steps (DESIGN.md → Motion): `reveal` for one
+   entrance, `stagger` between the hero's lines, `scene` for its larger subject. */
+.hero-animate.is-revealed > *,
+.hero-tour.is-revealed,
+.section-animate.is-revealed > * {
+  animation: reveal-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.hero-animate.is-revealed > :nth-child(2) {
+  animation-delay: 0.1s;
+}
+
+.hero-animate.is-revealed > :nth-child(3) {
+  animation-delay: 0.2s;
+}
+
+.hero-animate.is-revealed > :nth-child(4) {
+  animation-delay: 0.3s;
+}
+
+.hero-tour.is-revealed {
+  animation-duration: 0.7s;
+  animation-delay: 0.3s;
+}
+
+/* No entrance at all for a visitor who asked for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  .hero-animate.is-revealed > *,
+  .hero-tour.is-revealed,
+  .section-animate.is-revealed > * {
+    animation: none;
+  }
+}
+
+/*
+ * The themes-and-accents showcase (`sections/ThemeShowcase.astro`).
+ *
+ * Its *palette* is the application's and lives in `app-preview.css`, which
+ * DESIGN.md declares exempt; its geometry and interaction states are site chrome,
+ * so they are written here, from the site's own tokens. The picker is a radio
+ * group whose inputs are `sr-only`: the label is what a visitor sees and what a
+ * keyboard focuses through the radios behind it.
+ *
+ * The selected accent is marked by a hairline ring drawn *outside* the swatch and a
+ * small size change rather than by its fill: the ring is the site's own text
+ * colour, so it reads against every one of the ten presets and in both themes,
+ * and a visitor who cannot separate two presets can still see which one is
+ * theirs. Keyboard focus is a second, inner hairline, so "selected" and
+ * "focused" never look the same.
+ */
+.app-palette input:checked + label {
+  outline: 1px solid var(--text);
+  outline-offset: 2px;
+  transform: scale(1.1);
+}
+
+.app-palette input:focus-visible + label {
+  border-color: var(--text);
+}
+
+/*
+ * The split window: **one** populated app view, painted twice.
+ *
+ * The dark half is in flow and gives the container its height; the light half is
+ * the same markup laid over it and clipped to the right of a slanted boundary. So
+ * the division is one `clip-path` polygon rather than two pictures that have to
+ * agree: identical markup, identical column spans, identical row heights, and one
+ * edge that cannot drift out of alignment. (That is also why the two halves are
+ * duplicates: painting one view in two palettes needs two copies of its text,
+ * since a glyph cannot be two colours at once.)
+ *
+ * The slant is what says "System": the app opens on the mode that follows the OS,
+ * so the boundary between dark and light is the thing that moves, not a fixed
+ * line. It leans 12% of the container's width across its height — enough to read
+ * as a diagonal at card width, and shallow enough that the table's columns are
+ * still where a reader expects them.
+ *
+ * Below `md` the same fraction is a much smaller lean in a ~300px window, and a
+ * 35px offset reads as a slightly wobbly seam rather than a slant. So the narrow
+ * form leans further, and the picture keeps its one diagonal edge on a phone
+ * without dropping to a vertical split. The geometry is here rather than in
+ * `app-preview.css` because an angle is the site's composition, not the app's
+ * palette.
+ */
+.app-mock--split {
+  position: relative;
+}
+
+/*
+ * The light copy, and only the light copy *inside* the split container: it is the
+ * one layer that is laid over another. Scoping it to the container keeps the
+ * selector honest — `.app-mock--light` names a palette anywhere else, and only
+ * here does it also mean "the half on top".
+ */
+.app-mock--split > .app-mock--light {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(58% 0, 100% 0, 100% 100%, 46% 100%);
+}
+
+@media (max-width: 48rem) {
+  .app-mock--split > .app-mock--light {
+    clip-path: polygon(64% 0, 100% 0, 100% 100%, 40% 100%);
+  }
+}
+
+.capability-chevron {
+  transition: transform 0.3s;
+}
+
+.capability-detail[open] .capability-chevron {
+  transform: rotate(180deg);
 }
 
 html {
@@ -73,6 +703,23 @@ html {
   scroll-behavior: smooth;
 }
 
+/*
+ * A visitor who asked for less motion gets **no** animation, and that includes the
+ * one the browser would otherwise animate on their behalf: an in-page jump
+ * (`#download`, `#features`, `#faq`) travels the whole page under `smooth`, which
+ * is motion the stylesheet asked for. Everything else on the page already stood
+ * down under this preference (the tour never walks, its pause control is not
+ * rendered, the Background Field holds one frame, the entrance animation is
+ * `none`); this is the last thing that still moved. Written after the `html`
+ * rule above on purpose — same specificity, so the later declaration is the one
+ * that wins.
+ */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
 body {
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
@@ -80,5 +727,5 @@ body {
 }
 
 ::selection {
-  background-color: rgba(59, 130, 246, 0.3);
+  background-color: color-mix(in srgb, var(--primary) 30%, transparent);
 }

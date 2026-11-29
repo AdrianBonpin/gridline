@@ -1,0 +1,149 @@
+---
+/**
+ * The roadmap page: **`ROADMAP.md`, read from the repository root at build time.**
+ *
+ * There is no copy of the roadmap in this site and nothing is fetched while
+ * building: `readFileSync` reads the one file the project treats as its source
+ * of truth, `src/lib/roadmap.ts` turns its text into ordered sections, and the
+ * page renders those. Editing `ROADMAP.md` and rebuilding is therefore the whole
+ * change — a resolution that only works because the site builds from the
+ * repository root (see the deploy notes in `AGENTS.md`).
+ *
+ * Reading is by walking up from the working directory to the first `ROADMAP.md`
+ * (the repository root, one level above `www/`), not by `import.meta.url`: Astro
+ * bundles this page into `dist/`, where a module URL points at the build output
+ * rather than at the source file. The walk works from the repository root and
+ * from `www/` alike, so `astro build` behaves the same either way, and a missing
+ * file throws here rather than rendering an empty page: a roadmap page that
+ * silently loses the roadmap is worse than a failed build.
+ */
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import Layout from "../layouts/Layout.astro";
+import { BODY_LINK_CLASS } from "../lib/inlineMarkdown";
+import { buildBreadcrumbJsonLd, buildTitle } from "../lib/seo";
+import {
+  ROADMAP_FILE_URL,
+  parseRoadmap,
+  renderRoadmapBlocks,
+  renderRoadmapInline,
+} from "../lib/roadmap";
+
+function findRoadmapFile(start: string): string {
+  let directory = start;
+  for (;;) {
+    const candidate = join(directory, "ROADMAP.md");
+    if (existsSync(candidate)) return candidate;
+    const parent = dirname(directory);
+    if (parent === directory) {
+      throw new Error(`ROADMAP.md was not found in ${start} or any directory above it`);
+    }
+    directory = parent;
+  }
+}
+
+const roadmapSource = readFileSync(findRoadmapFile(process.cwd()), "utf8");
+const roadmap = parseRoadmap(roadmapSource);
+
+const site = "https://getgridline.app";
+const jsonLd = [
+  buildBreadcrumbJsonLd([
+    { name: "Home", url: `${site}/` },
+    { name: "Roadmap", url: `${site}/roadmap` },
+  ]),
+];
+---
+
+<Layout
+  title={buildTitle("Roadmap")}
+  description="Gridline's roadmap: what is in development, next up, in the queue and planned, followed by the shipped release history. Rendered from the repository's own ROADMAP.md."
+  jsonLd={jsonLd}
+>
+  <main class="pt-32 pb-20 md:pt-44 md:pb-28">
+    {/*
+      `wrap-anywhere` sits on the whole column because `overflow-wrap` is
+      inherited: the file's inline code spans (`brew tap AdrianBonpin/gridline
+      https://…`) are single unbreakable tokens, and one of them made the page 5px
+      wider than a 390px phone.
+    */}
+    <div class="max-w-measure mx-auto px-6 wrap-anywhere">
+      <h1 class="font-serif text-4xl md:text-6xl leading-display tracking-tight">Roadmap</h1>
+
+      <div class="mt-6 space-y-3 text-base leading-relaxed text-[var(--text-muted)]">
+        <p>
+          This page is built from{" "}
+          <a href={ROADMAP_FILE_URL} target="_blank" rel="noopener" class={BODY_LINK_CLASS}>
+            ROADMAP.md
+          </a>{" "}
+          in the repository: the site reads that file every time it is built, so editing the file is
+          the only change a roadmap update needs. There is no copy of it here and nothing is fetched
+          while building.
+        </p>
+        <p>What is being built next comes first. The shipped release history follows it, newest first.</p>
+      </div>
+
+      <div class="mt-8 space-y-2 text-sm leading-relaxed text-[var(--text-muted)]">
+        {
+          roadmap.preamble.map((block) =>
+            block.type === "paragraph" ? (
+              <p set:html={renderRoadmapInline(block.text)} />
+            ) : (
+              <Fragment set:html={renderRoadmapBlocks([block], 2)} />
+            ),
+          )
+        }
+      </div>
+
+      <div class="mt-16 space-y-16">
+        {
+          roadmap.groups.map((group) => (
+            <section aria-labelledby={group.id}>
+              <h2
+                id={group.id}
+                class="font-serif text-3xl leading-display tracking-tight text-[var(--text)]"
+              >
+                {group.label}
+              </h2>
+              <Fragment set:html={renderRoadmapBlocks(group.blocks, 3)} />
+            </section>
+          ))
+        }
+      </div>
+
+      <section aria-labelledby="shipped-releases" class="mt-20 border-t border-[var(--border)] pt-12">
+        <h2 id="shipped-releases" class="font-serif text-3xl leading-display tracking-tight text-[var(--text)]">
+          Shipped releases
+        </h2>
+        <p class="mt-3 text-sm leading-relaxed text-[var(--text-muted)]">
+          Newest first. Earlier releases are grouped into a single archive at the bottom.
+        </p>
+
+        <div class="mt-10 space-y-12">
+          {
+            roadmap.releases.map((release) => (
+              <article aria-labelledby={release.id}>
+                <h3 id={release.id} class="text-xl font-semibold text-[var(--text)]">
+                  {release.label}
+                </h3>
+                {release.suffix && (
+                  <p class="mt-1 text-xs italic text-[var(--text-muted)]">{release.suffix}</p>
+                )}
+                <Fragment set:html={renderRoadmapBlocks(release.blocks, 4)} />
+              </article>
+            ))
+          }
+        </div>
+      </section>
+
+      <p class="mt-16 text-sm leading-relaxed text-[var(--text-muted)]">
+        The roadmap is maintained in the repository, where the full file is{" "}
+        <a href={ROADMAP_FILE_URL} target="_blank" rel="noopener" class={BODY_LINK_CLASS}>
+          ROADMAP.md
+        </a>. Release-by-release notes are on the{" "}
+        <a href="/changelog" class={BODY_LINK_CLASS}>
+          changelog
+        </a>.
+      </p>
+    </div>
+  </main>
+</Layout>

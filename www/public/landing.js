@@ -1,7 +1,12 @@
 (function () {
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  // Theme handling
+  // Theme handling.
+  //
+  // The *first paint* is not this file's job: Layout.astro carries a classic
+  // inline script in <head> that reads the same key and sets the same `light`
+  // class while the parser is still in the head, so a returning visitor never
+  // sees the other theme first. This runs afterwards (the tag is deferred) and
+  // owns the toggle, the system-change listener and the toggle's icon state; if
+  // it never runs, the visitor keeps the theme they chose.
   const html = document.documentElement;
   const stored = localStorage.getItem("gridline-theme");
   const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -46,174 +51,192 @@
       }
     });
 
-  // OS-aware download buttons (nav + hero). Any element with [data-download]
-  // gets a download URL; labels are only rewritten when the element does NOT
-  // opt out via a data-download-label attribute (nav keeps its compact
-  // "Download" label, hero gets "Download for macOS" etc.).
+  // --- Build Offer ------------------------------------------------------------
   //
-  // Detection is only trusted where it is unambiguous: Windows ships a single
-  // x64 installer, so a direct link is safe. A browser cannot tell an Intel Mac
-  // from Apple Silicon, nor which Linux package a distribution uses, so those
-  // visitors are sent to the explicit per-architecture / per-package list in
-  // the #download section instead of being guessed at.
-  document.querySelectorAll("a[data-download]").forEach((downloadBtn) => {
+  // The download section is served complete: every build, every versioned link,
+  // equal weight as a row in its platform's list (`BuildOfferSection.astro`).
+  // This script only says **which visitor state applies**. Which state promotes
+  // which build is the served `data-emphasis-in` table, computed at build time
+  // by `src/lib/buildOffers.ts`, so this file cannot disagree with the page.
+  //
+  // Detection is deliberately narrow. A browser reports a platform, not an
+  // architecture and not a Linux package format, so a Mac gets its default
+  // (Apple Silicon) with the Intel build one control away, Linux gets `.deb`
+  // with the RPM and AppImage beside it, and a phone or an unrecognised browser
+  // matches no state: nothing is promoted, and the releases page is the answer.
+  //
+  // Emphasis is a promotion, not a filter: the chosen build moves to the top of
+  // its list and its platform to the top of the section (a DOM move, so a
+  // keyboard reads the page as it is laid out) and the stylesheet sets that one
+  // as the page's card. Nothing is hidden and nothing is dropped.
+  //
+  // The release version is a *release statement*, read by
+  // `desktop/src/lib/version.test.ts`; every URL below is read from the served
+  // markup instead, so it looks unused here but is not.
+  const version = "0.9.2";
+  // The section's own route, for a Mac or Linux visitor.
+  const choicesUrl = "/#download";
+
+  /** What the browser can honestly establish, and no more. */
+  function detectedPlatform() {
     const platform = navigator.platform || "";
     const userAgent = navigator.userAgent || "";
-    const isMac = /Mac/i.test(platform) && !/iPhone|iPad/i.test(userAgent);
-    const isWin = /Win/i.test(platform);
-    const isLinux = /Linux/i.test(platform) && !/Android/i.test(userAgent);
-    const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(userAgent);
+    const looksMobile =
+      /Mobi|Android|iPhone|iPad|iPod|Windows Phone/i.test(userAgent) ||
+      (/Mac/i.test(platform) && (navigator.maxTouchPoints || 0) > 1);
+    if (looksMobile) return "mobile";
+    if (/Mac/i.test(platform) || /Macintosh/i.test(userAgent)) return "macos";
+    if (/Win/i.test(platform) || /Windows/i.test(userAgent)) return "windows";
+    if (/Linux|X11/i.test(platform) || /Linux|X11/i.test(userAgent)) return "linux";
+    return "unknown";
+  }
+
+  const buildOfferSection = document.querySelector("[data-build-offer-section]");
+  // The releases destination and the Windows installer's URL are rendered into
+  // the section by `BuildOfferSection.astro`, from the resolver. Reading them
+  // keeps one place (the resolver) that names a release asset; a page with no
+  // section simply has nothing to read, and its served links are left alone.
+  const releasesUrl = buildOfferSection
+    ? buildOfferSection.getAttribute("data-releases-url")
+    : null;
+  const windowsOffer = buildOfferSection
+    ? buildOfferSection.querySelector('[data-build-offer="windows-x64"]')
+    : null;
+  const windowsUrl = windowsOffer ? windowsOffer.getAttribute("href") : null;
+
+  if (buildOfferSection) {
+    const offers = Array.from(buildOfferSection.querySelectorAll("[data-build-offer]"));
+    const switches = Array.from(buildOfferSection.querySelectorAll("[data-build-choice]"));
+    // The order the page served: only the front of a list ever moves, so
+    // promoting nothing leaves the markup exactly as it was.
+    const groups = Array.from(buildOfferSection.querySelectorAll("[data-build-offer-group]"));
+    const groupParent = groups.length > 0 ? groups[0].parentNode : null;
+    const firstRows = Array.from(buildOfferSection.querySelectorAll("[data-build-offer-list]"), (list) => [
+      list,
+      list.firstElementChild,
+    ]);
+    // The visitor's own statement (the chip under macOS, the package under
+    // Linux). It is ignored unless it names a state of the detected platform.
+    let choice = null;
+
+    const statesOf = (offer) => (offer.getAttribute("data-emphasis-in") || "").split(/\s+/);
+    // Moving a node only when it is not already first keeps the DOM still for a
+    // visitor the page has nothing to promote.
+    const promoteFirst = (parent, node) => {
+      if (parent && node && parent.firstElementChild !== node) parent.insertBefore(node, parent.firstChild);
+    };
+
+    const applyBuildOffer = () => {
+      const platform = detectedPlatform();
+      const stated = choice ? platform + ":" + choice : "";
+      const state = stated && offers.some((offer) => statesOf(offer).indexOf(stated) !== -1) ? stated : platform;
+
+      buildOfferSection.setAttribute("data-build-offer-state", state);
+
+      let promoted = null;
+      offers.forEach((offer) => {
+        const emphasised = statesOf(offer).indexOf(state) !== -1;
+        offer.toggleAttribute("data-emphasised", emphasised);
+        if (emphasised) promoted = offer;
+      });
+
+      groups.forEach((group) => group.removeAttribute("data-build-offer-detected"));
+      promoteFirst(groupParent, groups[0]);
+      firstRows.forEach((entry) => promoteFirst(entry[0], entry[1]));
+
+      if (promoted) {
+        const row = promoted.parentNode;
+        promoteFirst(row && row.parentNode, row);
+        const group = row && row.closest("[data-build-offer-group]");
+        if (group) {
+          group.setAttribute("data-build-offer-detected", "");
+          promoteFirst(groupParent, group);
+        }
+      }
+
+      switches.forEach((control) => {
+        // The switch that names the promoted build is the current one.
+        const href = control.getAttribute("href");
+        const target = href ? document.querySelector(href) : null;
+        if (target && target.hasAttribute("data-emphasised")) control.setAttribute("aria-current", "true");
+        else control.removeAttribute("aria-current");
+      });
+    };
+
+    switches.forEach((control) => {
+      // Without this listener the switch is an ordinary in-page link to the
+      // build it names, which is why it is never hidden or disabled.
+      control.addEventListener("click", () => {
+        choice = control.getAttribute("data-build-choice");
+        applyBuildOffer();
+      });
+    });
+
+    applyBuildOffer();
+  }
+
+  // Nav and hero download buttons. A Windows visitor is the only one who can be
+  // sent straight to a file (there is one Windows build); Mac and Linux
+  // visitors are sent to the section above rather than guessed at. Every
+  // destination is the served one — the Windows installer's own `href`, the
+  // section's route, or the releases page the section carries — and a button is
+  // left as it was served when the page has no section to read from.
+  const visitorPlatform = detectedPlatform();
+  const DOWNLOAD_LABELS = {
+    windows: "Download for Windows",
+    macos: "Download for macOS",
+    linux: "Download for Linux",
+    mobile: "Get it on GitHub",
+    unknown: "Download",
+  };
+  const downloadDestination = () => {
+    if (visitorPlatform === "windows") return windowsUrl;
+    if (visitorPlatform === "macos" || visitorPlatform === "linux") return choicesUrl;
+    return releasesUrl;
+  };
+  const destination = downloadDestination();
+  document.querySelectorAll("a[data-download]").forEach((downloadBtn) => {
     const keepLabel = downloadBtn.hasAttribute("data-download-label");
 
-    const releasesUrl = "https://github.com/AdrianBonpin/gridline/releases";
-    const version = "0.9.2";
-    const choicesUrl = "#download";
-
-    if (isMobile) {
-      downloadBtn.href = releasesUrl;
-      if (!keepLabel) downloadBtn.textContent = "Get it on GitHub";
-    } else if (isMac) {
-      downloadBtn.href = choicesUrl;
-      if (!keepLabel) downloadBtn.textContent = "Download for macOS";
-    } else if (isWin) {
-      downloadBtn.href = `${releasesUrl}/download/v${version}/Gridline_${version}_x64-setup.exe`;
-      if (!keepLabel) downloadBtn.textContent = "Download for Windows";
-    } else if (isLinux) {
-      downloadBtn.href = choicesUrl;
-      if (!keepLabel) downloadBtn.textContent = "Download for Linux";
-    } else {
-      downloadBtn.href = releasesUrl;
-      if (!keepLabel) downloadBtn.textContent = "Download";
-    }
+    if (destination) downloadBtn.href = destination;
+    if (!keepLabel) downloadBtn.textContent = DOWNLOAD_LABELS[visitorPlatform];
   });
 
-  // Nav scroll background
+  // Nav scroll state: the surface is the stylesheet's (global.css) so the bar is
+  // legible with no script; this only adds the tint shown once the page moves.
   const nav = document.getElementById("nav");
   function onScroll() {
     if (!nav) return;
-    if (window.scrollY > 40) {
-      nav.classList.add("bg-[var(--surface)]", "backdrop-blur-md", "border-b", "border-[var(--border)]");
-    } else {
-      nav.classList.remove("bg-[var(--surface)]", "backdrop-blur-md", "border-b", "border-[var(--border)]");
-    }
+    nav.classList.toggle("is-scrolled", window.scrollY > 40);
   }
   window.addEventListener("scroll", onScroll, { passive: true });
   onScroll();
 
-  // Anime.js animations
-  let anime;
-  try {
-    anime = require ? null : window.anime;
-  } catch {}
+  // Entrance motion is progressive enhancement. The stylesheet's base state is
+  // the visible state, so nothing here can hide the page: this only adds the
+  // `is-revealed` class that plays the CSS entrance animation (global.css), and
+  // `prefers-reduced-motion: reduce` turns that animation off in CSS. Script
+  // blocked, failed, or still loading = a plain, fully readable page.
+  const hero = document.querySelector(".hero-animate");
+  if (hero) hero.classList.add("is-revealed");
 
-  function loadAnime(callback) {
-    if (window.anime) {
-      callback(window.anime);
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = "/vendor/anime.min.js";
-    script.onload = () => callback(window.anime);
-    script.onerror = () => revealAnimatedContent();
-    document.head.appendChild(script);
-  }
+  const heroTour = document.querySelector(".hero-tour");
+  if (heroTour) heroTour.classList.add("is-revealed");
 
-  // Revert the entry-animation hiding (html.anime-ready CSS) so content is
-  // always visible even if the animation library never loads.
-  function revealAnimatedContent() {
-    document.documentElement.classList.remove("anime-ready");
-  }
-
-  loadAnime((anime) => {
-    // Hero entrance
-    const hero = document.getElementById("hero");
-    if (hero) {
-      const eyebrow = hero.querySelector(".hero-animate > .font-mono");
-      const h1 = hero.querySelector("h1");
-      const subtitle = hero.querySelector(".hero-animate > p:nth-of-type(2)");
-      const buttons = hero.querySelector(".hero-animate > div");
-      const screenshot = hero.querySelector(".hero-screenshot");
-
-      if (reducedMotion) {
-        // Reduced motion: reveal the hero immediately (CSS hides it at first
-        // paint to avoid flicker, but the timeline below is skipped). Section
-        // reveals below still run through the IntersectionObserver.
-        anime.set([eyebrow, h1, subtitle, buttons, screenshot], { opacity: 1, translateY: 0 });
-      } else {
-        const heroTl = anime.timeline({ easing: "easeOutExpo" });
-
-        anime.set([eyebrow, h1, subtitle, buttons, screenshot], { opacity: 0, translateY: 20 });
-        anime.set(screenshot, { opacity: 0, scale: 0.96, translateY: 0 });
-
-        if (eyebrow) heroTl.add({ targets: eyebrow, opacity: [0, 1], translateY: [15, 0] }, 0);
-        if (h1) heroTl.add({ targets: h1, opacity: [0, 1], translateY: [30, 0], duration: 800 }, 100);
-        if (subtitle) heroTl.add({ targets: subtitle, opacity: [0, 1], translateY: [20, 0] }, 250);
-        if (buttons) heroTl.add({ targets: buttons, opacity: [0, 1], translateY: [20, 0] }, 350);
-        if (screenshot) heroTl.add({ targets: screenshot, opacity: [0, 1], scale: [0.96, 1], duration: 900 }, 450);
-      }
-    }
-
-    // Section scroll reveals
-    const sections = document.querySelectorAll(".section-animate");
+  const sections = document.querySelectorAll(".section-animate");
+  if ("IntersectionObserver" in window) {
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (!entry.isIntersecting) return;
-          const children = entry.target.children;
-          if (reducedMotion) {
-            anime({ targets: children, opacity: [0, 1], duration: 400, easing: "linear" });
-          } else {
-            anime({
-              targets: children,
-              opacity: [0, 1],
-              translateY: [40, 0],
-              duration: 700,
-              delay: anime.stagger(100),
-              easing: "easeOutCubic",
-            });
-          }
+          entry.target.classList.add("is-revealed");
           observer.unobserve(entry.target);
         });
       },
       { threshold: 0.15 }
     );
     sections.forEach((section) => observer.observe(section));
-  });
-
-  // FAQ smooth height animation via native details toggle + anime fallback
-  document.querySelectorAll(".faq-item").forEach((item) => {
-    const summary = item.querySelector(".faq-summary");
-    const body = item.querySelector(".faq-body");
-    if (!summary || !body) return;
-
-    summary.addEventListener("click", (e) => {
-      e.preventDefault();
-      const isOpen = item.hasAttribute("open");
-      if (isOpen) {
-        if (window.anime && !reducedMotion) {
-          window.anime({
-            targets: body,
-            height: [body.scrollHeight, 0],
-            opacity: [1, 0],
-            duration: 250,
-            easing: "easeInQuad",
-            complete: () => item.removeAttribute("open"),
-          });
-        } else {
-          item.removeAttribute("open");
-        }
-      } else {
-        item.setAttribute("open", "");
-        if (window.anime && !reducedMotion) {
-          window.anime({
-            targets: body,
-            height: [0, body.scrollHeight],
-            opacity: [0, 1],
-            duration: 300,
-            easing: "easeOutQuad",
-          });
-        }
-      }
-    });
-  });
+  } else {
+    sections.forEach((section) => section.classList.add("is-revealed"));
+  }
 })();

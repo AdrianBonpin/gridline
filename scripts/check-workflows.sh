@@ -331,7 +331,8 @@ runs_command() {
 }
 
 # --------------------------------------------------------------------------
-# 5. Guardrails: safe triggers, and CI enforces this script.
+# 5. Guardrails: safe triggers, and CI enforces this script (plus the site's
+#    own test suite, which is only a gate if the required job runs it).
 # --------------------------------------------------------------------------
 if grep -qE '^[[:space:]]*pull_request_target[[:space:]]*:' "${workflows[@]}" 2>/dev/null; then
   fail "pull_request_target is used; it gives a fork PR a writable token"
@@ -344,6 +345,28 @@ if runs_command '^(\./)?scripts/check-workflows\.sh([[:space:]]|$)' \
   pass "ci.yml runs scripts/check-workflows.sh"
 else
   fail "ci.yml does not RUN scripts/check-workflows.sh (a comment or an echo that mentions it does not enforce these checks)"
+fi
+
+# The website's Vitest suite is only a gate if the required job runs it. AGENTS.md
+# states that it does, so the claim is asserted rather than trusted: the command
+# has to be a `run:` step of the `checks` job (the required status), not of the
+# nightly-only `platform` matrix, and not hidden behind `continue-on-error`
+# (asserted in section 9).
+if [ -f .github/workflows/ci.yml ]; then
+  checks_job="$(awk '
+    /^  checks:[[:space:]]*$/ { injob = 1 }
+    injob && /^  [A-Za-z0-9_-]+:[[:space:]]*$/ && $0 !~ /^  checks:[[:space:]]*$/ { injob = 0 }
+    injob { print }
+  ' .github/workflows/ci.yml)"
+
+  if [ -z "$checks_job" ]; then
+    fail "ci.yml has no 'checks' job, so the required status runs no tests"
+  elif printf '%s\n' "$checks_job" |
+    runs_command '^(bun|x?bunx) run (test:www|--filter gridline-www test)([[:space:]]|$)'; then
+    pass "ci.yml runs the website test suite in the required 'checks' job"
+  else
+    fail "the ci.yml 'checks' job does not run the website test suite (bun run test:www), so a broken site invariant only fails a human"
+  fi
 fi
 
 # Documentation must not advertise a release path that no longer exists (a

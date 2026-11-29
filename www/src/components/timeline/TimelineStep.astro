@@ -1,0 +1,78 @@
+---
+/**
+ * One card of the feature timeline's grid.
+ *
+ * The panel is the Guided Tour's own component, server-rendered at build time —
+ * not a screenshot and not a second implementation. It is marked `inert` and
+ * `aria-hidden`: the page's interactive replica is the hero's tour, and a static
+ * copy must not put a second set of dead controls in the tab order. The card's
+ * heading and caption are the content; the panel illustrates them, so both come
+ * first in the markup and the caption is the panel's `<figcaption>`.
+ *
+ * The card is a Surface (DESIGN.md → Components): `--surface`, a hairline, radius
+ * `xl`, padding step 6, with the replica inset on the canvas at the same radius.
+ * It holds no motion and no height of its own — the card is as tall as its
+ * content, and the grid row takes the height of the tallest card in it.
+ *
+ * **The panel is told how wide it is, because the card is not the viewport.** A
+ * two-column card is 596px wide at a 1440px viewport, so its panel gets 546px —
+ * half of what the same panel gets in the replica window. A panel that decided
+ * its layout from `md:` therefore drew its desktop split in half the room, which
+ * is what clipped the Objects step's detail pane. The wrapper declares itself a
+ * container (`@container`), so the panels ask the box they were given instead
+ * (`md:@xl:`), and a card that is too narrow to hold the split gets the
+ * panel's narrow layout — the same one the app itself uses at that width.
+ */
+import type { TimelineStep } from "../../data/timeline";
+import { staticPanelOf } from "../timeline/staticPanels";
+import { staticOnSelectStop, staticWorkspace } from "../timeline/staticWorkspace";
+
+export interface Props {
+  step: TimelineStep;
+  index: number;
+  total: number;
+}
+
+const { step, index, total } = Astro.props;
+const Panel = staticPanelOf(step.panel);
+const workspace = staticWorkspace(step.scene);
+---
+
+<li
+  class="timeline-step flex min-w-0 flex-col rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6"
+  data-timeline-step={step.id}
+>
+  <figure class="m-0 flex min-w-0 flex-col">
+    <figcaption class="min-w-0">
+      <p class="font-mono text-xs uppercase tracking-label text-[var(--accent)]">
+        Step {index + 1} of {total} · {step.label}
+      </p>
+      <h3 class="mt-3 font-serif text-xl leading-display md:text-3xl">{step.title}</h3>
+      <p class="mt-3 text-sm leading-relaxed text-[var(--text-muted)]">
+        {step.caption}
+      </p>
+    </figcaption>
+
+    {/* The wrapper is the panel's container: what the panels measure themselves
+        against (`md:@xl:`, and the detail's own rows against the pane's
+        `@xs:`). The prose above explains why.
+
+        `replica-theme` is the light palette's scope (`src/styles/replica.css`):
+        every replica instance carries it — this card and the hero's window, which
+        are the page's only replica instances (the Features section points at the
+        tour rather than staging a third copy) — so all of them paint the app's
+        light values for the literal palette steps (`text-amber-300`, …) whose
+        dark-theme values would land at 1.2–2.5:1 on a light surface. */}
+    <div
+      class="replica-theme mt-6 flex min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--canvas)] p-1 @container"
+      inert
+      aria-hidden="true"
+    >
+      <Panel
+        workspace={workspace}
+        onSelectStop={staticOnSelectStop}
+        replicaId={`timeline-${step.id}`}
+      />
+    </div>
+  </figure>
+</li>

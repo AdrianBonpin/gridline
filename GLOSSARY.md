@@ -56,6 +56,42 @@ _Avoid_: liveness, health, availability
 Whether a given process is running, distinguishing a process that has exited but not yet been reaped from one still executing.
 _Avoid_: liveness, reachability, alive
 
+**Demo Replica**:
+A live rendering of a Gridline screen built from web UI and demo content, shown in place of a captured image. It contains no captured pixels and no real user data.
+_Avoid_: screenshot, mockup, fake app, prototype
+
+**Guided Tour**:
+The ordered sequence of Tour Stops that a visitor can walk through inside a Demo Replica, alongside the freedom to click anything within the current stop.
+_Avoid_: demo, walkthrough, onboarding tour, slideshow
+
+**Tour Stop**:
+One named point in a Guided Tour, made of exactly one Demo Replica panel and one caption.
+_Avoid_: slide, step, screen, tab
+
+**Build Offer**:
+One downloadable combination — a platform with its architecture or package format — of the current release, advertised on the site with a file name.
+_Avoid_: download card, download link, platform card
+
+**Detected Build**:
+The single Build Offer a page emphasises for the current visitor, chosen only from what the browser can establish without guessing. Every other Build Offer remains equally reachable.
+_Avoid_: recommended download, auto-detected platform, default build
+
+**Background Field**:
+The animated particle layer behind page content. It is decoration, carries no information, and runs only while motion is permitted.
+_Avoid_: particles, glow, hero animation, ambient effect
+
+**Declared Scale**:
+The set of type, spacing, radius, colour and motion values that `DESIGN.md` declares and the site's test enforces; a value outside it is a defect rather than a choice.
+_Avoid_: style guide, design tokens, guidelines, theme
+
+**Version Statement**:
+A place where the project publishes its release number. Every Version Statement must agree with the canonical release version, and one that disappears is a mismatch rather than an absence.
+_Avoid_: version constant, version string, release number mention
+
+**Site Build Context**:
+The directory tree a deploy build can read. A file outside it may be readable in development and in CI while being absent from the deployed build.
+_Avoid_: build path, working directory, project root
+
 ## Relationships
 
 - A **Changes Queue** contains many staged changes, each with one **Change Origin**.
@@ -69,6 +105,13 @@ _Avoid_: liveness, reachability, alive
 - A **Catalog Listing** is derived from one release asset and indexes AppImage-format compatibility only; it is not evidence about a distribution.
 - **Pristine App-Data** is a guarantee about an end-to-end run's application-data directory: that directory holds nothing from any previous run.
 - **Port Reachability** and **Process Liveness** answer different questions, share no code, and never substitute for one another.
+- A **Guided Tour** contains many **Tour Stops**, each showing exactly one **Demo Replica** panel.
+- A **Demo Replica** portrays the application over demo content and never a captured image or real user data.
+- Exactly one **Build Offer** is the **Detected Build**; the rest stay reachable under a different emphasis.
+- A **Background Field** carries no information and is absent when motion is not permitted.
+- Every value a page uses comes from the **Declared Scale**.
+- Every **Version Statement** agrees with the canonical release version.
+- A **Site Build Context** decides which files a deploy build can read, so a page may depend on a file that exists in one context and not another.
 
 ## Flagged ambiguities
 
@@ -76,3 +119,5 @@ _Avoid_: liveness, reachability, alive
 - "Row locator" was used for both a complete composite primary key and a backend-only physical locator. Resolved: **Row Identity** is the umbrella term; a physical locator is used only when no primary key exists.
 - "Rename detection" treated matching position and attributes as identity. Resolved: **Column Identity** is stable and a rename requires explicit intent.
 - "liveness probe" was used to mean both whether a port accepts a connection and whether a process is running, which is why issue #119 attributes a zombie defect to loopback tests that spawn no child processes. Resolved: the two concepts are **Port Reachability** and **Process Liveness**; "liveness probe" is no longer used for either.
+- "screenshot" was used for both a captured image and the site's live demonstration of the application. Resolved: a capture is a screenshot and appears only where a component cannot (the README gallery, the social preview); the site's surface is a **Demo Replica**.
+- "demo" was used for both the application's seeded database and the website's interactive showcase. Resolved: the app's file is the **Demo Database**; the website's surface is the **Demo Replica** reached through a **Guided Tour**.
