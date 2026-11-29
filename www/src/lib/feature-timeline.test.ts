@@ -17,9 +17,12 @@ import {
  *
  * Six properties this file owns, none of which a visual pass proves:
  *
- * 1. **One argument, stated once.** The no-paywall claim is the section's single
- *    statement, and the query → edit → stage story is its evidence — not one
- *    card among six.
+ * 1. **One argument, stated once — and the story behind it told once.** The
+ *    no-paywall claim is the section's single statement, and the query → edit →
+ *    stage story is its evidence. The story is *demonstrated* by the Guided Tour
+ *    in the hero and *illustrated* per capability by the timeline, so the
+ *    section points at it: no beat list, no panel of its own. Three tellings of
+ *    one story was the defect; what is asserted here is that there is one.
  * 2. **Detail, not a card grid.** The remaining capabilities are native
  *    disclosures under the anchor, so they can be read one at a time.
  * 3. **Every timeline step is served.** The panels and captions are in the HTML
@@ -142,16 +145,56 @@ describe.skipIf(!built && !required)("the feature section states the argument on
     expect(features).toContain("Everything the paid apps lock behind a subscription.");
   });
 
-  it("presents the query → edit → stage story as the evidence, not as one card among equals", () => {
+  it("names the query → edit → stage story once, as the argument's evidence, instead of re-telling it", () => {
     const features = section(builtIndexHtml, "features");
-    const beats = [...features.matchAll(/data-anchor-beat="([123])"/g)].map((match) => match[1]);
-    expect(beats, "the anchor story is not broken into its three beats").toEqual(["1", "2", "3"]);
-    expect(features, "the anchor does not show the query editor").toContain(
-      'aria-label="Query editor panel"',
-    );
-    expect(features, "the anchor does not show the changes queue that proves the claim").toContain(
-      'aria-label="Changes panel"',
-    );
+    expect(features, "the feature section is missing from the served page").not.toBe("");
+
+    // The story is the evidence, so the section still says what the argument
+    // rests on — and says where it is shown rather than showing it again.
+    expect(
+      features,
+      "the feature section no longer names the demonstration its argument rests on, so the claim " +
+        "is stated without evidence",
+    ).toMatch(/Guided Tour above/);
+    expect(
+      features,
+      "the feature section does not name the story the demonstration tells (a statement run, a " +
+        "cell edited, the edit waiting in the changes queue)",
+    ).toMatch(/changes queue/);
+
+    // The three-beat re-telling is the tour's job. This is the property that
+    // regresses if someone re-adds "Run a statement / Edit a cell / Watch it
+    // wait" as a numbered list beside a second set of panels.
+    expect(
+      features,
+      "the feature section re-tells the demonstration as numbered beats",
+    ).not.toMatch(/data-anchor-beat/);
+    expect(
+      builtIndexHtml,
+      "a beat list of the demonstration is served anywhere on the page — the story is told once, " +
+        "by the tour, and pointed at from here",
+    ).not.toMatch(/data-anchor-beat/);
+
+    // …and it stages no copy of the app: a panel here would be the third telling.
+    // (`staticCopies` counts the `inert` *attribute*, not the word: a comment
+    // that explains the copies must not read as one.)
+    const staticCopies = (markup: string) =>
+      (stripComments(markup).match(/<[a-z][^>]*\binert\b[^>]*>/gi) ?? []).length;
+    expect(
+      features,
+      "the feature section serves a tour panel, which is a second copy of the demonstration",
+    ).not.toMatch(/aria-label="[^"]* panel"/);
+    expect(
+      staticCopies(features),
+      "the feature section serves an inert copy of the app",
+    ).toBe(0);
+
+    // The page's copies are the timeline's, one per step: nothing is staged
+    // twice, and the *interactive* telling stays the hero's alone.
+    expect(
+      staticCopies(section(builtIndexHtml, "timeline")),
+      "the timeline does not serve one copy per step, so the page's only static telling is missing",
+    ).toBe(TIMELINE_STEPS.length);
   });
 
   it("turns the other capabilities into expanded detail, not an identical card grid", () => {
@@ -347,15 +390,21 @@ describe.skipIf(!built && !required)("the retired screenshots are gone", () => {
   });
 });
 
-describe.skipIf(!built && !required)("the timeline reuses the tour's panel modules", () => {
-  it("renders the tour's components instead of a second copy of their markup", () => {
+describe.skipIf(!built && !required)("the page reuses the tour's panel modules, and only where it needs one", () => {
+  it("renders the tour's components in the timeline, and no second copy of their markup", () => {
     const featureSource = readFileSync(
       join(WWW_ROOT, "src/components/sections/FeatureSection.astro"),
       "utf8",
     );
-    expect(featureSource, "the anchor does not resolve its panels through the shared registry").toMatch(
-      /staticPanelOf/,
-    );
+    // The Features section used to render two static panels beside a beat list.
+    // It now carries neither: the demonstration is the hero's, the illustration
+    // is the timeline's, and a third telling is what this section stopped doing.
+    // A panel import creeping back is the regression — it brings the copy and
+    // the beat list that went with it.
+    expect(
+      featureSource,
+      "the Features section imports the panels again, so it is staging the demonstration a third time",
+    ).not.toMatch(/staticPanelOf|staticWorkspace|hero\/panels/);
 
     const timelineSources = [
       readFileSync(join(WWW_ROOT, "src/components/sections/TimelineSection.astro"), "utf8"),

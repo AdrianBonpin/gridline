@@ -9,8 +9,13 @@
  * So this is the **server-side** registry: the same panel components, imported
  * statically so Astro can render their HTML at build time. It adds no browser
  * JavaScript — these modules are reached only by the build's server bundle — and
- * it introduces no second copy of any panel's markup: `TimelineStep.astro` and
- * `FeatureSection.astro` render these components exactly as the tour does.
+ * it introduces no second copy of any panel's markup: `TimelineStep.astro`
+ * renders these components exactly as the tour does.
+ *
+ * The Features section is deliberately not a caller: it states the argument and
+ * points at the Guided Tour for the demonstration, so the page serves the demo
+ * twice — once live in the hero, once per capability in the timeline — and no
+ * third time.
  *
  * The schema visualizer is the one panel intentionally missing. Its diagram is
  * behind `React.lazy` and would render a loading placeholder in a static step,
