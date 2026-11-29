@@ -77,12 +77,28 @@ const SHOWN_ROWS = 6;
  * demo's own text do not fit a 390 px window, and truncating a table is the
  * honest way to fit one — the alternative was scrolling a table sideways inside a
  * picture.
+ *
+ * **The narrow spans are measured, not chosen by eye.** A header cell is drawn as
+ * `px-3` (24 px) plus, for the primary key, a 4 px dot and its `mr-1` margin, plus
+ * the label at 12 px mono — 47 px of content for `id`, and 54 px if a collapsible
+ * space is allowed to sit beside it. Two columns of twelve are 36 px of a 220 px
+ * grid (a 320 px viewport, the narrowest width the page is measured at) and 47 px
+ * of a 292 px one (390 px), so `id` gets three columns below `md` and `role` — which
+ * only ever carries `admin`/`editor`/`viewer` and, below `lg`, no type at all —
+ * gives one back. The sum is still twelve, so the grid stays a grid: the header
+ * reads `id` rather than `• …`.
+ *
+ * From `md` the picture is the right-hand eight columns of a two-column layout,
+ * so it is *narrower* at 768 px (a 423 px grid, 70 px per two-column cell) than the
+ * full-width phone picture is at 620 px. That is why the abbreviated types appear
+ * at `lg` and not at `md`: four type-decorated header cells need ~80–100 px of
+ * content each, which 423 px of grid cannot give four columns.
  */
 const COLUMN_SPANS: Record<string, string> = {
-  id: "col-span-2 md:col-span-2",
+  id: "col-span-3 md:col-span-2",
   name: "col-span-5 md:col-span-4",
   email: "col-span-4 hidden md:block md:col-span-4",
-  role: "col-span-5 md:col-span-2",
+  role: "col-span-4 md:col-span-2",
 };
 
 const columnNames = ["id", "name", "email", "role"] as const;
@@ -191,13 +207,13 @@ const layers = ["dark", "light"] as const;
                     {/* The column headers, drawn the way the app's grid draws them. */}
                     <div class="app-mock__row grid grid-cols-12 border-b font-mono text-xs">
                       {columns.map((column) => (
-                        <div class={`app-mock__cell ${column.span} ${column.hairline ? "border-r" : ""} truncate px-3 py-2`}>
-                          {column.isPrimaryKey && (
-                            <span class="app-mock__accent mr-1 inline-block size-1 rounded-full align-middle" />
-                          )}
-                          <span class="app-mock__text">{column.name}</span>
-                          <span class="app-mock__muted ml-1 hidden md:inline">{column.type}</span>
-                        </div>
+                        // **Served edge to edge on purpose.** A newline between two inline
+                        // elements collapses to one space (7.2 px at this size), and the `id`
+                        // cell can spare none: the gap between the dot, the label and the type
+                        // is the `mr-1` / `ml-1` margin and nothing else — the same 4 px the Demo
+                        // Replica's own grid header gets from `gap-1`, where a flex container
+                        // makes its newlines inert.
+                        <div class={`app-mock__cell ${column.span} ${column.hairline ? "border-r" : ""} truncate px-3 py-2`}>{column.isPrimaryKey && <span class="app-mock__accent mr-1 inline-block size-1 rounded-full align-middle" />}<span class="app-mock__text">{column.name}</span><span class="app-mock__muted ml-1 hidden lg:inline">{column.type}</span></div>
                       ))}
                     </div>
 
