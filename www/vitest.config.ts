@@ -16,7 +16,13 @@ export default defineConfig({
   // so `.tsx` test files must not compile down to `React.createElement`.
   oxc: { jsx: { runtime: "automatic" } },
   test: {
-    include: ["src/**/*.test.{ts,tsx}"],
+    // `e2e/` is collected too, and it is the only part of it that is: the harness
+    // there (`throttled-perf.mjs`, `perf-observer.js`) is run by hand during review
+    // and is not a CI dependency — the spec forbids one. What the suite runs from
+    // that directory is `README.test.ts`, which holds the re-run instructions to
+    // their own content, exactly as `desktop/e2e/*.test.ts` holds that harness's
+    // wiring to account.
+    include: ["src/**/*.test.{ts,tsx}", "e2e/**/*.test.ts"],
     environment: "node",
   },
 });
