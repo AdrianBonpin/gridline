@@ -52,21 +52,34 @@ function ancestorsInsideWindow(element: Element): Element[] {
   return chain;
 }
 
-describe("the replica window is a ratio, not a pixel height", () => {
-  it("is 16:9, with the compact window's height as its only floor", () => {
+describe("the replica window's shape is a ratio floor, not a height", () => {
+  it("is at least 16:9, with the phone floor as its other minimum", () => {
     render(<TourIsland />);
     const box = windowEl();
     const classTokens = tokens(box);
 
-    expect(classTokens, "the replica window is not 16:9").toContain("aspect-[16/9]");
-    // The one deviation, stated: on a phone 16:9 of 342px is 192px, which shows no
-    // data at all, so the compact window keeps the height it already had as a
-    // *floor*. The ratio governs everywhere the width gives 384px of height by
+    // **The ratio is a floor.** `min-height: 9/16 of the window's own width`,
+    // measured against the container `TourIsland` wraps the window in. A window
+    // pinned to the ratio clips whatever a panel holds past it — at a 768px
+    // viewport the ratio is 405px and the Home screen needs 539px — so the height
+    // is content-driven and the ratio holds it up: every stop at a 1440px viewport
+    // is still exactly 648 × 1152, the picture it always was.
+    expect(classTokens, "the replica window has no 16:9 floor").toContain(
+      "min-h-[calc(100cqw*9/16)]",
+    );
+    expect(classTokens, "the window kept a fixed 16:9 height instead of a floor").not.toContain(
+      "aspect-[16/9]",
+    );
+
+    // The phone's own floor, stated: 16:9 of 342px is 192px, which shows no data at
+    // all. The ratio governs everywhere the width gives at least 544px of height by
     // itself, and a floor cannot jump at a breakpoint the way a second ratio would
     // (a portrait ratio at 767px wide would be ~900px tall).
-    expect(classTokens, "the compact window has no usable height floor").toContain("min-h-96");
+    expect(classTokens, "the compact window has no usable height floor").toContain(
+      "max-md:min-h-[34rem]",
+    );
 
-    // A ratio box that also carries a height would not be a ratio box.
+    // A box that also carried a height would not be a floor.
     const fixedHeights = classTokens.filter((token) => /^(?:[a-z-]+:)?h-\d/.test(token));
     expect(fixedHeights, `the replica window still sets a pixel height: ${fixedHeights}`).toEqual([]);
   });

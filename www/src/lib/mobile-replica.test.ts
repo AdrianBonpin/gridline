@@ -19,11 +19,12 @@ import {
  * the tour's panels can render). This file is the half that has to read what the
  * build emitted:
  *
- * 1. **The window has a phone-height floor.** 16:9 of a 342px window is 192px,
- *    which cannot hold a panel's toolbar and a row of data. Below `md` the window
- *    carries a floor (`max-md:min-h-[34rem]`) so a panel's own chrome fits and its
- *    content scrolls inside a region instead of being cut by the frame — and
- *    above `md` the ratio still drives the shape.
+ * 1. **The window's shape is a ratio floor.** 16:9 of a 342px window is 192px,
+ *    which cannot hold a panel's toolbar and a row of data, so below `md` the
+ *    window carries a phone floor (`max-md:min-h-[34rem]`); above it the 16:9
+ *    ratio of the window's own width (`min-h-[calc(100cqw*9/16)]`) is the floor
+ *    and the height is content-driven, so the frame never cuts a panel's content
+ *    (a card, a row) that the ratio box was too short to hold.
  * 2. **The two grid modes stay a pair.** A phone's live replica keeps the app's
  *    horizontal scroller and fades the edge it scrolls past; the served copies are
  *    `inert`, take no pointer input, and therefore cannot scroll — they show the
@@ -58,7 +59,7 @@ describe.skipIf(!built && !required)(`the replica at a phone width (${BUILD_HINT
     const html = readBuiltPage();
     const tag = /<div[^>]*data-replica-window[^>]*>/.exec(html)?.[0] ?? "";
     expect(tag, "the served page has no Demo Replica window").not.toBe("");
-    expect(tag, "the window lost its 16:9 shape").toContain("aspect-[16/9]");
+    expect(tag, "the window lost its 16:9 floor").toContain("min-h-[calc(100cqw*9/16)]");
     expect(tag, "the window has no phone height floor").toContain("max-md:min-h-[");
   });
 

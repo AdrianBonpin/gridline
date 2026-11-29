@@ -150,9 +150,11 @@ const capabilities = [
           {/* `@container`: the evidence below is a panel served into this box,
               so the box is what the panel measures itself against (see
               `timeline/TimelineStep.astro` for why). At 1440px this track is
-              697px, comfortably past the 576px (`@xl`) a pane split asks for. */}
+              697px, comfortably past the 576px (`@xl`) a pane split asks for.
+              `replica-theme` is the light palette's scope; see
+              `src/styles/replica.css`. */}
           <div
-            class="flex flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--canvas)] @container"
+            class="replica-theme flex flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--canvas)] @container"
             inert
             aria-hidden="true"
           >
@@ -163,7 +165,7 @@ const capabilities = [
             />
           </div>
           <div
-            class="mt-5 flex flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--canvas)] @container"
+            class="replica-theme mt-5 flex flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--canvas)] @container"
             inert
             aria-hidden="true"
           >

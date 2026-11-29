@@ -282,6 +282,48 @@ function declarations(rule: Rule): Array<[string, string]> {
     });
 }
 
+/**
+ * The markers that stop a copy losing content **vertically**, and the rules that
+ * back them.
+ *
+ * The half above is the horizontal defect; this is the same defect with a
+ * different edge, and it survived three rounds. The app bounds its list panes so a
+ * window shows a strip of rows and scrolls the rest, and in an `inert` copy those
+ * regions cannot be scrolled at all. Measured in Chrome 148 on the served page
+ * before this change: the Explorer step's tree was a **74px window over 168px** of
+ * content (three of six tables, the fourth row cut flush against the tab strip),
+ * the Query step's history list **94px of 290px**, the Features copy's the same,
+ * and the SQL editor **64px over 79px** of text, so the statement's last line was
+ * bisected by the results bar. At 320 a form row's file name also ran 6px past its
+ * pane, and the Objects step's `get_user_orders(uid int4, text)` was ellipsised to
+ * `get_user_orders(uid i…` in a 248px card header.
+ *
+ * A card is content-height, so in a copy every one of those regions grows to what
+ * it holds instead — whole rows, whole lines, never a bisected one. Four markers,
+ * inert outside a copy:
+ *
+ * - `.replica-grows` — a list pane the app caps (`max-h-32`, `max-h-44`,
+ *   `max-h-64`); in a copy the cap goes and the pane takes its content's height.
+ * - `.replica-editor` — the code editor's frame; in a copy it takes its content's
+ *   height and its `<textarea>` sizes itself to its text (`field-sizing`).
+ * - `.replica-breaks` — a one-line label the app truncates; in a copy it wraps.
+ * - `.replica-form-row` / `.replica-form-label` — the Tools step's two-column form
+ *   row, which re-flows to one column in a copy narrower than 240px (a `@container`
+ *   query, never a viewport one: a copy is not the viewport).
+ *
+ * After the change: **0px of vertically or horizontally clipped content in all
+ * eight copies at 320, 390, 768 and 1440**, in both themes (`truncate`d grid cells
+ * and tab titles excepted — those carry an ellipsis, which is an affordance; a
+ * clipped region carries nothing). The Explorer copy's tree now shows all six
+ * tables and the Query copy's history list all five entries, and the editor's
+ * textarea is 79px over 79px.
+ */
+const VERTICAL_MARKERS = ["replica-grows", "replica-editor", "replica-breaks", "replica-form-row"] as const;
+
+/** The `[inert]`-scoped rules that mention one vertical marker. */
+const verticalRules = (marker: string): Rule[] =>
+  copyRules.filter((rule) => new RegExp(`\\.${marker}\\b`).test(rule.selector));
+
 /** The rules that mention a marker class, split out by whether they are `[inert]`-scoped. */
 const markerRules = rules.filter((rule) =>
   /\.replica-(?:scroller|wraps|wraps-row)\b/.test(rule.selector),
@@ -291,6 +333,14 @@ const liveMarkerRules = markerRules.filter((rule) => !rule.selector.includes("[i
 
 /** The rules that shape a copy. */
 const copyRules = rules.filter((rule) => rule.selector.includes("[inert]"));
+
+/** Every `class` attribute inside an inert copy, as the served markup writes it. */
+const classTagsInCopies: string[] = inertCopies(served).flatMap((copy) =>
+  [...copy.matchAll(/<[a-zA-Z][^>]*\sclass="([^"]*)"/g)].map((match) => match[1]),
+);
+
+/** Whether a copy rule is gated on the viewport rather than on its own width. */
+const verticalGated = (rule: Rule) => rule.atRules.some((at) => /^@media\b/.test(at));
 
 /** Whether a rule that shapes a copy is inside a viewport media query. */
 const viewportGated = (rule: Rule) => rule.atRules.some((at) => /^@media\b/.test(at));
@@ -611,4 +661,83 @@ describe.skipIf(!built && !required)(`the served copies cannot be scrolled (${BU
       expect(classes).toContain("whitespace-nowrap");
     }
   });
+
+describe.skipIf(!built && !required)(`a copy loses nothing vertically either (${BUILD_HINT})`, () => {
+  it("marks the bounded panes a copy grows, and lifts their caps", () => {
+    // The Explorer step's tree pane, the Query step's queries pane and the Changes
+    // panel's card list: the three the app caps to a strip of rows.
+    const marked = classTagsInCopies.filter((classes) =>
+      classes.split(/\s+/).includes("replica-grows"),
+    );
+    // The two Query panels are the step's and the Features section's, so the same
+    // pane appears twice; a pass that found none would prove nothing.
+    expect(marked.length, "no copy grows a bounded list pane").toBeGreaterThanOrEqual(4);
+
+    const rules = verticalRules("replica-grows");
+    expect(rules.length, "the replica-grows marker has no rule").toBeGreaterThan(0);
+    expect(declares(rules, "max-height", /^none$/), "a copy's list pane is still capped").toBe(true);
+  });
+
+  it("sizes a copy's editor to its text, whole lines", () => {
+    const editor = classTagsInCopies.filter((classes) =>
+      classes.split(/\s+/).includes("replica-editor"),
+    );
+    expect(editor.length, "no copy marks its code editor").toBeGreaterThanOrEqual(2);
+
+    const rules = verticalRules("replica-editor");
+    expect(declares(rules, "height", /^auto$/), "a copy's editor keeps a fixed height").toBe(true);
+    // The `<textarea>` inside it is what actually had 15px of text past its box.
+    const textarea = rules.find((rule) => /textarea/.test(rule.selector));
+    expect(textarea, "a copy's editor textarea has no rule").toBeTruthy();
+    expect(
+      textarea && declarations(textarea).some(([name, value]) => name === "field-sizing" && value === "content"),
+      "a copy's editor textarea still clips a wrapped statement",
+    ).toBe(true);
+  });
+
+  it("wraps the one-line label a copy would truncate", () => {
+    const breaks = classTagsInCopies.filter((classes) =>
+      classes.split(/\s+/).includes("replica-breaks"),
+    );
+    // One: the Objects panel's detail header, and the Objects panel is served by
+    // the Objects step alone (the Features section does not carry it).
+    expect(breaks.length, "no copy wraps a truncated label").toBeGreaterThanOrEqual(1);
+    const rules = verticalRules("replica-breaks");
+    expect(declares(rules, "white-space", /^normal$/), "a copy's label still cannot wrap").toBe(true);
+  });
+
+  it("re-flows a form row in the narrowest copies, and asks the container", () => {
+    const rows = classTagsInCopies.filter((classes) =>
+      classes.split(/\s+/).includes("replica-form-row"),
+    );
+    expect(rows.length, "no copy marks a form row").toBeGreaterThanOrEqual(4);
+
+    const rules = verticalRules("replica-form-row");
+    expect(rules.length, "the replica-form-row marker has no rule").toBeGreaterThan(0);
+    expect(declares(rules, "flex-wrap", /^wrap/), "a copy's form row never re-flows").toBe(true);
+
+    // A copy is not the viewport: the re-flow asks the copy's own width.
+    for (const rule of rules) {
+      expect(verticalGated(rule), `${rule.selector} is gated on the viewport`).toBe(false);
+      expect(
+        rule.atRules.some((at) => at.startsWith("@container")),
+        `${rule.selector} is not a container query`,
+      ).toBe(true);
+    }
+  });
+
+  it("keeps every one of those rules inside a copy", () => {
+    for (const marker of VERTICAL_MARKERS) {
+      const scoped = verticalRules(marker);
+      expect(scoped.length, `the ${marker} marker has no rule at all`).toBeGreaterThan(0);
+      for (const rule of scoped) {
+        expect(rule.selector, `a ${marker} rule is not inert-scoped: ${rule.selector}`).toContain(
+          "[inert]",
+        );
+        expect(verticalGated(rule), `${rule.selector} is gated on the viewport`).toBe(false);
+      }
+    }
+  });
+});
+
 });

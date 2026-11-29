@@ -23,9 +23,9 @@ import type { StopId } from "../tour/types";
  *    carry `style="width:200px; min-width:200px"` — unreachable by any stylesheet,
  *    unshrinkable by any parent. They carry classes now, with a narrow step
  *    (`max-md:w-32`) beside the desktop one (`md:w-[12.5rem]`).
- * 2. **The window has a phone-height floor**, because 16:9 of 342px is 192px and
- *    holds nothing: `aspect-[16/9]` for the desktop window, `max-md:min-h-[34rem]`
- *    below `md`.
+ * 2. **The window's shape is a ratio *floor*.** 16:9 of the window's own width
+ *    (`min-h-[calc(100cqw*9/16)]`) with a content-driven height, and a phone floor
+ *    (`max-md:min-h-[34rem]`) because 16:9 of 342px is 192px and holds nothing.
  * 3. **The rail turns on its side** rather than taking a sixth of the width the
  *    panel has, and keeps every destination the tour offers.
  * The two grid modes (the live replica's fading scroller, and the served copies'
@@ -56,7 +56,7 @@ describe("the replica's shape at a phone width", () => {
   it("keeps the ratio for a desktop window and a floor for a phone", () => {
     render(<TourIsland />);
     const shape = tokens(windowEl());
-    expect(shape, "the window lost its 16:9 shape").toContain("aspect-[16/9]");
+    expect(shape, "the window lost its 16:9 floor").toContain("min-h-[calc(100cqw*9/16)]");
     // A floor, not a ratio, below `md`: the same taller ratio would make a 767px
     // window ~900px tall and jump at the breakpoint.
     expect(shape.some((token) => token.startsWith("max-md:min-h-[")), "no phone height floor").toBe(true);

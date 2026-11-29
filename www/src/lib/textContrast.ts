@@ -157,6 +157,18 @@ export const TEXT_TIERS: readonly TextTier[] = [
  * this fix sets, the token measures 4.99 / 4.93 / 4.59:1 on the app's dark
  * surfaces and 5.07 / 5.13 / 5.00:1 on its light ones — above AA there too, by
  * measurement, not by rule.
+ *
+ * **What the exemption still means, and what it does not.** The replica's palette
+ * is the app's and is judged by the app, but it is not *ungated*: its literal
+ * `text-amber-300` / `text-blue-400` / … steps, which do not move with the app's
+ * token switch, are re-valued for the light theme and measured against the app's
+ * own light surfaces by `src/lib/replica-theme.test.ts` (every step clears AA,
+ * 4.5:1, on the canvas, a surface and a raised surface, and the three translucent
+ * text steps are checked against their dark-theme contrast). So this exemption is
+ * about which *authority* the values answer to — `desktop/src/index.css`, not this
+ * document — not about whether anyone measures them. The reason the wording
+ * changed: the replica used to paint the dark-theme palette on light surfaces, and
+ * that was a defect, not a palette choice.
  */
 export const TEXT_SURFACES: readonly TextSurface[] = [
   { role: "the canvas", chain: ["--canvas"] },

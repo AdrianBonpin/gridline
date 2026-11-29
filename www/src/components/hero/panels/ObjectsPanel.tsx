@@ -422,7 +422,7 @@ function ObjectDetail({ type, item }: { type: ObjectType; item: DemoObjectItem }
             280px at a 768px viewport) grew the header 11px past it — a horizontal
             overflow in a region that only a pointer can scroll. At its own size
             the two forms draw the same glyphs; narrower, this one ellipsises. */}
-        <div className="text-lg font-semibold text-text font-mono min-w-0 w-full truncate max-md:whitespace-normal max-md:overflow-visible">
+        <div className="replica-breaks text-lg font-semibold text-text font-mono min-w-0 w-full truncate max-md:whitespace-normal max-md:overflow-visible">
           {item.name}
           {item.signature}
         </div>

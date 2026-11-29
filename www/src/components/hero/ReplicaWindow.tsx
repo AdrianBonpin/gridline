@@ -8,32 +8,34 @@ import type { StopId, Workspace } from "../tour/types";
  * The Demo Replica's window: a title bar, the application's navigation rail, and
  * the panel the current stop shows.
  *
- * **The shape is a ratio.** The window is a 16:9 screen — the shape of the
- * desktop window the replica is a picture of — driven by the width the section
- * already gives it (`max-w-6xl`), not by a pixel height that belonged to no
- * window. The ratio is the box's own CSS, so the space is reserved from the served
- * markup and nothing shifts when the island hydrates.
+ * **The shape is a ratio — as a floor, not as a fixed height.** The window is a
+ * 16:9 screen, the shape of the desktop window the replica is a picture of,
+ * driven by the width the section already gives it (`max-w-6xl`) rather than by a
+ * pixel height that belonged to no window: `min-height: calc(100cqw * 9 / 16)`,
+ * measured against the container `TourIsland` wraps this in (exactly the window's
+ * width). The ratio is the box's own CSS, so the space is reserved from the
+ * served markup and nothing shifts when the island hydrates.
  *
- * **One stated deviation, on a narrow viewport.** 16:9 of a 342px-wide phone is
- * 192px — less than the 384px the replica already shipped as its compact height,
- * and too short to show a panel's own toolbar and a row of data at once. A taller
- * *ratio* below `md` cannot fix that either: the same rule would make the window
- * ~900px tall at 767px wide, and the jump at the breakpoint would be worse than
- * the problem. So the ratio keeps a **floor** instead: on a phone the window is
- * that tall, and the ratio takes over again as soon as the width gives that height
- * by itself.
+ * It is a **minimum** because a window pinned to it clips whatever the panel holds
+ * past 9/16 of the width, and a panel is not obliged to fit that. Measured on the
+ * served page: at a 768px viewport the ratio is 405px while the Home screen needs
+ * 539px, so the picture cut through the *Client* folder card; at 390px it was
+ * 544px against 845px, cutting through the first card with three more never shown
+ * and nothing suggesting there were any. The height is content-driven instead, and
+ * the ratio holds it up: every stop at a 1440px viewport is still exactly 648px
+ * (the ratio wins — the Home screen is 539px there), while the stops that need
+ * more room take it. Nothing is bisected by the frame, and no stop shrinks below
+ * the picture's shape.
  *
- * The floor is 34rem (544px), raised from the 24rem the compact window used to
- * be, and the number is measured rather than chosen. Below `md` the rail lies
- * across the top (`ReplicaRail.tsx`) and the panel is a column: a title bar
- * (32px), the rail strip (44px), then whatever the panel needs. The Explorer is
- * the tallest of them — a tree pane, the tab bar, the query toolbar, a 96px
- * editor and the result area — and at 24rem the result area was cut off by the
- * window's own `overflow-hidden`, which is the clipping this floor exists to
- * remove. 480px is the height at which every panel's chrome fits with its
- * scrolling region intact; below that, content scrolls *inside* a region instead
- * of being clipped by the frame. It is a floor, not a fixed height — nothing
- * about the shape is pinned above it.
+ * **The phone floor.** 16:9 of a 342px-wide phone is 192px — too short to show a
+ * panel's own toolbar and a row of data at once. A taller *ratio* below `md`
+ * cannot fix that either: the same rule would make the window ~900px tall at
+ * 767px wide, and the jump at the breakpoint would be worse than the problem. So
+ * below `md` there is a **34rem (544px)** floor instead, the height at which every
+ * panel's chrome fits with its own scrolling region intact; above it the content
+ * decides. The window is never shorter than 544px on a phone, and never cuts a
+ * card: at 390px the Home screen takes the 879px it needs and shows all four
+ * folder cards whole.
  *
  * **The rail is the app's, and only where the app has one.** In `App.tsx` the Home
  * screen is the whole window — no shell, no rail — while every DB-viewer view is
@@ -67,7 +69,7 @@ export default function ReplicaWindow({ stopId, workspace, onSelectStop }: Repli
       // out: `tour/ReplicaWindow.test.tsx` holds the ratio, the scroll chain and
       // the "chrome is outside" rule on this element.
       data-replica-window=""
-      className="flex w-full aspect-[16/9] min-h-96 max-md:min-h-[34rem] flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--canvas)] text-left"
+      className="replica-theme flex w-full min-h-[calc(100cqw*9/16)] max-md:min-h-[34rem] flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--canvas)] text-left"
     >
       <div className="flex h-8 shrink-0 items-center gap-1.5 border-b border-[var(--border)] px-3">
         <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[var(--border)]" />

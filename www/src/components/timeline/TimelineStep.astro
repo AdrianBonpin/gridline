@@ -55,9 +55,15 @@ const workspace = staticWorkspace(step.scene);
 
     {/* The wrapper is the panel's container: what the panels measure themselves
         against (`md:@xl:`, and the detail's own rows against the pane's
-        `@xs:`). The prose above explains why. */}
+        `@xs:`). The prose above explains why.
+
+        `replica-theme` is the light palette's scope (`src/styles/replica.css`):
+        every replica instance carries it — this card, the Features section's two
+        evidence panels and the hero's window — so all of them paint the app's
+        light values for the literal palette steps (`text-amber-300`, …) whose
+        dark-theme values would land at 1.2–2.5:1 on a light surface. */}
     <div
-      class="mt-6 flex min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--canvas)] p-1 @container"
+      class="replica-theme mt-6 flex min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--canvas)] p-1 @container"
       inert
       aria-hidden="true"
     >
