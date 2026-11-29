@@ -373,7 +373,157 @@ export function hiddenByMarkup(html: string): HiddenMarkup[] {
  */
 const REVIEWED_HIDDEN_MARKUP: ReadonlyArray<{ found: string; reason: string }> = [] as const;
 
+// --- `<noscript>`: the one hiding rule only a scriptless visitor is served ---
+
+/**
+ * The site serves one `<noscript>` block, and it hides something on purpose.
+ *
+ * That needs saying plainly, because it looks like the rule this whole file
+ * exists to enforce. It is the opposite of it. The rule is about **content**:
+ * nothing a reader needs may be hidden in anticipation of a script, because the
+ * visitor whose script is blocked, fails, or never finishes is exactly the visitor
+ * who then reads nothing. A **control** that provably cannot work without a script
+ * is the mirror image: served to a scriptless visitor it is not a control but a
+ * claim about the page that is false. Removing it is what keeps the page honest —
+ * the Guided Tour's own tests fail a panel for rendering an inert control, and
+ * this is the same judgement applied to the one part of the page a script can
+ * never reach.
+ *
+ * So a `<noscript>` rule is reviewed, not banned, and the review is exhaustive in
+ * both directions: a rule outside this list fails, and an entry that stops being
+ * served fails. Two things are never allowed in any entry:
+ *
+ * - hiding content — that is the `opacity: 0` gate this file was written for; and
+ * - *showing* anything — `<noscript><style>…display:block…</style></noscript>` is
+ *   the shape Layout.astro used to carry to undo a hiding rule. A rule that only
+ *   ever applies without a script cannot be a workaround for one that hid content
+ *   from everyone else.
+ */
+const REVIEWED_NOSCRIPT_RULES = [
+  {
+    selector: "#theme-toggle",
+    declarations: ["display:none"],
+    reason:
+      "the theme toggle is the navigation's one control whose whole behaviour is JavaScript " +
+      "(`landing.js` flips the `light` class and stores the choice; the `<head>` inline script " +
+      "only decides the initial theme). With scripting unavailable it is a button that cannot do " +
+      "what its label says, and a visible dead control is a false claim about the page — the " +
+      "inert control this project's own tour tests fail a panel for. Nothing else in the " +
+      "navigation is affected: the four destinations are anchors with real `href`s and the phone " +
+      "menu is a native `<details>`, so both work with no script at all. What is hidden is a " +
+      "control, never content (`chrome/SiteNav.astro` states the distinction at the rule itself)",
+  },
+] as const;
+
+/**
+ * The `<noscript>` blocks on a page: the CSS each one carries, and whatever else it
+ * carries. Non-style content would be a second page only a scriptless visitor is
+ * served, which would have to be judged as content — there is none.
+ */
+function noscriptBlocks(html: string): Array<{ css: string; other: string }> {
+  return [...stripComments(html).matchAll(/<noscript\b[^>]*>([\s\S]*?)<\/noscript>/gi)].map(
+    (match) => ({
+      css: [...match[1].matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)]
+        .map((style) => style[1])
+        .join("\n"),
+      other: match[1].replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "").trim(),
+    }),
+  );
+}
+
+/** A rule body, as normalised `property:value` declarations. */
+function declarationsOf(body: string): string[] {
+  return body
+    .split(";")
+    .map((declaration) => declaration.trim())
+    .filter(Boolean)
+    .map((declaration) => {
+      const colon = declaration.indexOf(":");
+      return `${declaration.slice(0, colon).trim().toLowerCase()}:${declaration
+        .slice(colon + 1)
+        .replace(/!important/i, "")
+        .trim()
+        .toLowerCase()}`;
+    });
+}
+
+/** A rule as `selector{declarations}`, the shape that is compared and printed. */
+const renderRule = (selector: string, declarations: readonly string[]) =>
+  `${selector.replace(/\\/g, "").replace(/\s+/g, " ").trim()}{${declarations.join(";")}}`;
+
 // --- assertions ------------------------------------------------------------
+
+describe("a `<noscript>` rule hides a control that cannot work, never content", () => {
+  const pages = servedPages();
+  const blocks = pages.flatMap((page) =>
+    noscriptBlocks(page.html).map((block) => ({ page: page.page, ...block })),
+  );
+  const served = blocks.flatMap((block) =>
+    readCss(block.css).map((rule) => ({
+      page: block.page,
+      selector: rule.selector,
+      declarations: declarationsOf(rule.body),
+    })),
+  );
+
+  it("finds the block the navigation serves, so a clean run is not an empty read", () => {
+    expect(built && pages.length > 0).toBe(true);
+    expect(
+      served.map((rule) => renderRule(rule.selector, rule.declarations)),
+      "no `<noscript>` rule was found on any served page",
+    ).not.toEqual([]);
+  });
+
+  it("is a style rule and nothing else", () => {
+    for (const block of blocks) {
+      expect(
+        block.other,
+        `the <noscript> block in ${block.page} carries markup, not just a style rule: only a ` +
+          "scriptless visitor would be served it, so it would be a second page to keep true",
+      ).toBe("");
+    }
+  });
+
+  it("hides exactly the reviewed control, on every page, and reveals nothing", () => {
+    // The navigation is on every served page, so the rule is too: as a set, it is
+    // one reviewed rule, and each page that renders the nav has to serve it — a
+    // page where the toggle stayed visible would be the defect this closes.
+    const perPage = served.map((rule) => ({
+      page: rule.page,
+      rendered: renderRule(rule.selector, rule.declarations),
+    }));
+    const found = [...new Set(perPage.map((rule) => rule.rendered))].sort();
+    expect(
+      [...new Set(perPage.map((rule) => rule.page))].sort(),
+      "a served page renders the navigation without the reviewed `<noscript>` rule",
+    ).toEqual(pages.map((page) => page.page).sort());
+    const reviewed = REVIEWED_NOSCRIPT_RULES.map((entry) =>
+      renderRule(entry.selector, entry.declarations),
+    ).sort();
+
+    // Both directions: an unreviewed rule fails, and so does a reviewed rule that
+    // is no longer served (a stale exemption is how a review rots).
+    expect(
+      found,
+      "a `<noscript>` rule is served that has not been reviewed. Only a control that provably " +
+        "cannot work without a script may be hidden this way, and never content: see " +
+        "REVIEWED_NOSCRIPT_RULES.",
+    ).toEqual(reviewed);
+
+    // And the shape of every served rule is a hiding state, not a reveal.
+    for (const rule of served) {
+      for (const declaration of rule.declarations) {
+        const [property, value] = declaration.split(":");
+        if (!HIDING_STATE.test(property)) continue;
+        expect(
+          HIDDEN_STATE.test(value),
+          `${rule.selector} in ${rule.page} declares \`${declaration}\`: a <noscript> rule may ` +
+            "hide a control that cannot work, never restore content a stylesheet hid",
+        ).toBe(true);
+      }
+    }
+  });
+});
 
 describe("the markup check finds hiding, and only hiding", () => {
   // A check that finds nothing on the page is only worth having if it can find
@@ -443,8 +593,9 @@ describe.skipIf(!built && !required)("built page is readable with scripts blocke
 
   it("serves no markup that exists only to undo a hiding rule", () => {
     // The `<noscript><style>` override and the `html.anime-ready` gate were two
-    // halves of the same workaround; neither has anything to undo now.
-    expect(builtIndexHtml).not.toMatch(/<noscript[\s>]/i);
+    // halves of the same workaround; neither has anything to undo now. The one
+    // `<noscript>` the page does serve hides a control that cannot work without a
+    // script rather than restoring hidden content, and is reviewed as such above.
     expect(builtIndexHtml).not.toContain("anime-ready");
     expect(builtIndexHtml).not.toMatch(/vendor\/anime/i);
   });

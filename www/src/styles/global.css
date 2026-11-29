@@ -278,6 +278,56 @@ html.light {
 }
 
 /*
+ * A copy that cannot be scrolled must not hold content that could only be
+ * reached by scrolling it.
+ *
+ * The feature timeline and the Features section serve the tour's own panels
+ * `inert` (`timeline/TimelineStep.astro`, `sections/FeatureSection.astro`): a
+ * picture of the application, not a second set of live controls. `inert` takes
+ * pointer input, so an `overflow-x: auto` region inside a copy is a scroller
+ * nobody can scroll — whatever sits past its right edge is cut, and no gesture,
+ * key or scrollbar gets it back. Measured in Chrome 148 at a 390px viewport: the
+ * Objects step's SQL source block held 205px past its frame and the Tools step's
+ * connection URL 134px.
+ *
+ * **The live replica is untouched.** Every rule below is `[inert]`-scoped, and the
+ * hero's replica window is not inert: there the same region is the application's
+ * scroller and a visitor brings its content into view with a drag, a shift-wheel or
+ * the keyboard.
+ *
+ * Two markers, declared by the panels that need them, and inert outside a copy:
+ *
+ * - `.replica-scroller` — "this is the application's horizontal scroller". In a
+ *   copy it stops being one, so what would have scrolled has to fit instead.
+ * - `.replica-wraps` — "this text may break to fit". A copy breaks a line, or a
+ *   token too long for a line, rather than hiding its end. `overflow-wrap:
+ *   anywhere` breaks a word only when it cannot fit a line at all, so the flag
+ *   tokens the Tools step keeps unbreakable (see `ToolsPanel`'s comment on
+ *   `break-words`) still stay whole: the wrap lands between flags, and only a
+ *   word longer than the line — the connection URL — is broken inside itself.
+ *
+ * This is a clip, not a hidden state: `overflow-x: hidden` removes a scroller a
+ * copy cannot use, and every rule below that could shorten a line makes it wrap
+ * instead. `src/lib/inert-copies.test.ts` holds the served artifact to it.
+ */
+[inert] .replica-scroller {
+  overflow-x: hidden;
+}
+
+[inert] .replica-wraps {
+  width: auto;
+  min-width: 0;
+}
+
+/* The descendant half is what reaches the source block's per-line spans, which
+   are `whitespace-pre` (`w-max` inside a `pre`) in the application's markup. */
+[inert] .replica-wraps,
+[inert] .replica-wraps :where(span) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/*
  * The rule that makes animation safe, stated once and applying to every
  * animated element: **the base state is the visible state.** Nothing in this
  * stylesheet hides content in anticipation of a script, so a visitor whose
