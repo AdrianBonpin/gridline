@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { startBackgroundField } from "./backgroundFieldRuntime";
 import {
   gzipFile as gzipBytes,
+  readChunk,
   shippedScripts,
 } from "./servedScripts";
 import {
@@ -25,7 +26,11 @@ import {
  *    stylesheet so it cannot reflow the page (CLS ≈ 0). The site's other pages
  *    are served without it: they are held to token and typography compliance
  *    only, so a decorative canvas there would be a redesign the spec excludes.
- * 2. **It fits the budget.** The field's own chunk and the page's first-party
+ * 2. **It is a particle field, and the shipped bytes say so.** The built chunk
+ *    carries no stroke call and no path between two particles — the field is
+ *    dots drifting, never a node graph — which is the rule the served artifact
+ *    is the strongest place to keep.
+ * 3. **It fits the budget.** The field's own chunk and the page's first-party
  *    JavaScript before any interaction are measured as gzip bytes against the
  *    spec's ≤ 90 KB budget.
  *
@@ -288,5 +293,29 @@ describe.skipIf(!built && !required)("the field's cost is measured, not assumed"
     // Nothing in the field adds a second request: the field's script is one
     // chunk that was already counted above.
     expect(fieldChunk(scripts)).toMatch(/^\/_astro\/[^/]+\.js$/);
+  });
+});
+
+describe.skipIf(!built && !required)("the shipped field is dots, never a graph", () => {
+  it("carries no stroke call and no path between two particles", () => {
+    // The field's rule, judged on the bytes a visitor downloads rather than on
+    // the source: a connecting line needs a stroke (or a second path between two
+    // positions). `backgroundField.test.ts` keeps the parameter and export
+    // surface clean and `backgroundFieldRuntime.test.ts` proves the canvas is
+    // never stroked; this is the artifact-level backstop, so a link added through
+    // some other route still fails a pull request.
+    const chunk = fieldChunk(shippedScripts(DIST, builtIndexHtml));
+    const source = readChunk(DIST, chunk);
+    expect(source, `the field's chunk ${chunk} never fills the canvas`).toContain("fill");
+    expect(
+      source,
+      `the field's chunk ${chunk} strokes the canvas — the Background Field is a particle field of ` +
+        "drifting dots, with no connecting lines",
+    ).not.toMatch(/\bstroke(?:Style|\s*\()/);
+    expect(
+      source,
+      `the field's chunk ${chunk} draws a line between two positions, which is the node-graph the ` +
+        "field must not be",
+    ).not.toMatch(/\blineTo\b/);
   });
 });

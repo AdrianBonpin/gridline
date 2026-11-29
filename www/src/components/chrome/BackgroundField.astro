@@ -10,6 +10,13 @@
  * redesign the spec puts out of scope. It stays independent of the hero, which
  * ticket 09 rewrites into the Guided Tour — nothing here reads a section.
  *
+ * It is a **particle field: drifting dots and nothing else.** No connecting
+ * lines, no edges, no node graph — a field of points joined by lines reads as a
+ * network diagram behind the copy, which is exactly what this is not. The
+ * particle count, the ink and the pointer influence are declared in
+ * `lib/backgroundField.ts`; `lib/backgroundFieldRuntime.ts` paints one dot path
+ * and never strokes the canvas.
+ *
  * Three properties are structural rather than stylistic:
  *
  * 1. **It is decoration.** The container is `aria-hidden`, the canvas carries no

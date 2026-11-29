@@ -347,21 +347,29 @@ glass cards is unreadable and dates instantly.
 A shadow is a token, never a literal: `box-shadow: var(--shadow-lift)`. It is derived from the accent
 with `color-mix`, so a change to the accent changes the glow.
 
-Behind everything sits the **Background Field**: a decorative canvas of drifting nodes with occasional
-connecting lines. It carries no information and is not elevation, so it has no token — but it has
-rules, because decoration that competes with text is a contrast defect with a pleasant name.
+Behind everything sits the **Background Field**: a decorative canvas of drifting particles. It carries
+no information and is not elevation, so it has no token — but it has rules, because decoration that
+competes with text is a contrast defect with a pleasant name.
 
+- **It is dots, and nothing else.** A particle field, not a node graph: no connecting lines, no edges,
+  no points joined by anything. Lines between dots read as a network diagram behind the copy, which is
+  a different (and busier) thing than a quiet field of drifting marks. The field seeds 56 particles and
+  draws all of them in one fill; they drift one declared spacing step per `cinematic`.
 - It is mounted at `z-index: -1` in the root stacking context, so it lives *under* the content plane
   and can never be painted over a glyph.
 - It draws `--text-muted` — never a colour literal, never `--primary` or `--accent` — at a peak alpha
   of at most `0.3`. In the dark theme that token is already translucent, so the brightest patch behind
   body copy is under a fifth of opaque white over the page background, and body copy still clears
   10:1, where AA asks for 4.5:1. A shadow may glow; a word's background may not.
-- **Light is a lighter, sparser field, not the same field.** A dark mark on `#fafafa` costs more
-  contrast than a light mark on `#0a0a0a`, so the light theme seeds 40 nodes instead of 48, links them
-  over a shorter distance and draws dots and lines at a lower peak alpha — about 13:1 under body copy
-  at worst. The other option on the table was no field at all in light mode, and it was rejected: half
-  the visitors would get a dead surface to avoid a contrast risk that the lower alpha already removes.
+- **Light is the same field drawn quieter, not a different field.** The composition — particle count,
+  geometry, pointer influence — is one decision for both themes. A dark mark on `#fafafa` costs more
+  contrast than a light mark on `#0a0a0a`, so the light theme's ink is weaker (`0.2` instead of `0.3`)
+  and that is the only value that differs: about 13:1 under body copy at worst. The other option on the
+  table was no field at all in light mode, and it was rejected: half the visitors would get a dead
+  surface to avoid a contrast risk that the lower alpha already removes.
+- **The pointer is what makes the surface alive.** Particles ease away from the cursor within a
+  declared radius and settle back on their own — a lean, never a chase, and never a reason to raise the
+  alpha.
 - It is the only thing on the site that loops, and it invents no durations: `cinematic` is how long one
   drift step takes and `base` is how fast pointer influence decays. It stops when it is off screen or
   the tab is hidden, and under `prefers-reduced-motion` it is one static frame with no loop at all.
@@ -470,8 +478,9 @@ of interface anti-patterns this overhaul follows, applied to this site.
 - Do keep the page readable with scripts blocked: the base state is the visible state, and animation is
   applied to content that is already on screen.
 - Do use the mono face for labels and values, and the serif only for display headings.
-- Do keep decoration under the content plane. The Background Field is behind the page, drawn in
-  `--text-muted` at a low peak alpha, and stops when nobody is looking at it.
+- Do keep decoration under the content plane. The Background Field is behind the page, a particle
+  field of drifting dots drawn in `--text-muted` at a low peak alpha, and stops when nobody is looking
+  at it.
 - Do declare a new value here when the site genuinely needs it. This file is the cost of drift
   prevention, and it is cheap.
 
@@ -487,6 +496,9 @@ of interface anti-patterns this overhaul follows, applied to this site.
   the page read as a mockup. Glass is for a bar with content scrolling behind it.
 - **No ambient effect that competes with the words.** The Background Field may move; it may not
   brighten the surface under a paragraph, and no other element may borrow its motion.
+- **No lines through the Background Field.** No node graph, no edges, no dots joined by a hairline: the
+  field is particles. A joined field reads as a network diagram, which is a second subject behind copy
+  that has one.
 - **No badge-above-headline plus oversized headline.** A small pill, a label, and a 6xl–8xl headline
   stacked on top of each other is a template, not a design. The eyebrow earns its place only when it
   carries the section's name, and only once per section.

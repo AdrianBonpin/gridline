@@ -2,7 +2,6 @@ import {
   BACKGROUND_FIELD,
   capDevicePixelRatio,
   fieldTheme,
-  linkPairs,
   seedNodes,
   shouldAnimate,
   stepNodes,
@@ -28,6 +27,9 @@ import {
  * - **Sizing.** The bitmap is `viewport × devicePixelRatio`, capped at 2, and
  *   the drawing transform scales CSS pixels so the rest of the module never
  *   thinks in device pixels.
+ * - **What it paints.** Particles only: one `fill()` of the seeded dots. There is
+ *   no stroke, no path between two particles and no edge anywhere in this
+ *   module — the field must never read as a graph behind the copy.
  * - **The pause contract.** `shouldAnimate` decides whether a frame may be
  *   scheduled. Off screen (`IntersectionObserver` on the field's own container),
  *   tab hidden (`visibilitychange`) and reduced motion (`matchMedia`) all stop
@@ -141,24 +143,9 @@ function start(doc: Document): boolean {
 
     context.clearRect(0, 0, bounds.w, bounds.h);
 
-    const links = linkPairs(nodes, theme);
-    if (links.length > 0) {
-      context.strokeStyle = paint;
-      // The site's one hairline (DESIGN.md → Shapes): connecting lines are a
-      // stroke width, not a drawn thickness.
-      context.lineWidth = 1;
-      for (const link of links) {
-        // One stroke per line: at these alphas a shared path would need a single
-        // alpha for every line, and the distance falloff is what makes the field
-        // read as depth rather than a mesh.
-        context.globalAlpha = link.alpha;
-        context.beginPath();
-        context.moveTo(nodes[link.from].x, nodes[link.from].y);
-        context.lineTo(nodes[link.to].x, nodes[link.to].y);
-        context.stroke();
-      }
-    }
-
+    // One path, one fill: every particle at the theme's one alpha. No stroke call
+    // appears in this module, which is the field's rule rather than an economy —
+    // dots joined by lines read as a graph, and this is a particle field.
     context.fillStyle = paint;
     context.globalAlpha = params.dotAlpha;
     context.beginPath();
@@ -191,7 +178,7 @@ function start(doc: Document): boolean {
     frame = 0;
     const delta = lastTime === 0 ? 0 : time - lastTime;
     lastTime = time;
-    stepNodes(nodes, delta, bounds, pointer, theme);
+    stepNodes(nodes, delta, bounds, pointer);
     draw();
     schedule();
   };
@@ -238,16 +225,14 @@ function start(doc: Document): boolean {
   }
 
   // A theme toggle repaints the field in the new theme's token, paused or not:
-  // the two themes declare their own alphas, so this is a parameter change, not
-  // a recolour of the same drawing.
+  // the themes differ only in the ink they draw the same composition with, so
+  // this is a repaint, never a re-seed.
   try {
     const themeWatcher = new view.MutationObserver(() => {
       const next = fieldTheme(doc.documentElement.classList.contains("light"));
       if (next === theme) return;
       theme = next;
       paint = readPaint();
-      const count = themeParams(theme).nodeCount;
-      if (nodes.length !== count) nodes = seedNodes(bounds, count, Math.random);
       draw();
     });
     themeWatcher.observe(doc.documentElement, { attributeFilter: ["class"] });

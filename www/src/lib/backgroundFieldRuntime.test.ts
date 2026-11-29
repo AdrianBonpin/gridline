@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { startBackgroundField } from "./backgroundFieldRuntime";
-import { themeParams } from "./backgroundField";
+import { BACKGROUND_FIELD, themeParams } from "./backgroundField";
 
 /**
  * The runtime's pause *wiring* — not a browser proof.
@@ -20,6 +20,11 @@ import { themeParams } from "./backgroundField";
  * frame and never schedules a second. It is not proof that a real browser fires
  * these events the way the stubs do — ticket 16's reviewed browser flow observes
  * that, and it is where the real behaviour is claimed.
+ *
+ * It also owns the *drawing* proof that the field is a particle field: the stub
+ * context counts `fill()` and `stroke()`, so "dots, never a connecting line" is
+ * asserted on every frame the runtime paints — start, loop, theme change, resize
+ * and pointer input — instead of being a claim in a comment.
  */
 
 interface Harness {
@@ -27,36 +32,63 @@ interface Harness {
   /** Animation frames the runtime has requested, and those it cancelled. */
   frames: { requested: number; cancelled: number; pending: Array<(time: number) => void> };
   /** Canvas operations the runtime performed. */
-  canvas: { fills: number; strokes: number; clears: number };
+  canvas: {
+    fills: number;
+    strokes: number;
+    clears: number;
+    arcs: number;
+    /** The stroke-related context members the runtime assigned, if any. */
+    strokeProperties: string[];
+  };
   /** Fire the stub IntersectionObserver for the field's container. */
   intersect(isIntersecting: boolean): void;
   /** Change the stub `prefers-reduced-motion` answer and fire its listener. */
   setReducedMotion(matches: boolean): void;
   /** Hide or show the tab and fire `visibilitychange`. */
   setHidden(hidden: boolean): void;
+  /** Toggle the page's theme class and fire the stub MutationObserver. */
+  setLightTheme(light: boolean): void;
+  /** Fire the stub ResizeObserver for the field's container. */
+  resize(): void;
+  /** Move the pointer over the page. */
+  pointerMove(x: number, y: number): void;
   /** Run the frame the runtime asked for, if any. */
   runFrame(): void;
 }
 
 function buildHarness(options: { reducedMotion?: boolean; token?: string } = {}): Harness {
-  const listeners = new Map<string, Array<() => void>>();
+  const listeners = new Map<string, Array<(event?: unknown) => void>>();
   const pending: Array<(time: number) => void> = [];
   const frames = { requested: 0, cancelled: 0, pending };
-  const canvasOps = { fills: 0, strokes: 0, clears: 0 };
+  const canvasOps = {
+    fills: 0,
+    strokes: 0,
+    clears: 0,
+    arcs: 0,
+    strokeProperties: [] as string[],
+  };
 
   const context = {
     globalAlpha: 1,
     fillStyle: "",
-    strokeStyle: "",
-    lineWidth: 1,
+    set lineWidth(_: number) {
+      canvasOps.strokeProperties.push("lineWidth");
+    },
+    set strokeStyle(_: string) {
+      canvasOps.strokeProperties.push("strokeStyle");
+    },
     setTransform() {},
     clearRect() {
       canvasOps.clears += 1;
     },
     beginPath() {},
     moveTo() {},
-    lineTo() {},
-    arc() {},
+    lineTo() {
+      canvasOps.strokeProperties.push("lineTo");
+    },
+    arc() {
+      canvasOps.arcs += 1;
+    },
     stroke() {
       canvasOps.strokes += 1;
     },
@@ -85,6 +117,8 @@ function buildHarness(options: { reducedMotion?: boolean; token?: string } = {})
   };
 
   let intersectionCallback: ((entries: Array<{ isIntersecting: boolean }>) => void) | null = null;
+  let resizeCallback: (() => void) | null = null;
+  const mutationCallbacks: Array<() => void> = [];
 
   class StubIntersectionObserver {
     constructor(callback: (entries: Array<{ isIntersecting: boolean }>) => void) {
@@ -96,15 +130,23 @@ function buildHarness(options: { reducedMotion?: boolean; token?: string } = {})
   }
 
   class StubResizeObserver {
+    constructor(callback: () => void) {
+      resizeCallback = callback;
+    }
     observe() {}
     unobserve() {}
     disconnect() {}
   }
 
   class StubMutationObserver {
+    constructor(callback: () => void) {
+      mutationCallbacks.push(callback);
+    }
     observe() {}
     disconnect() {}
   }
+
+  let lightTheme = false;
 
   const view = {
     devicePixelRatio: 3,
@@ -122,8 +164,8 @@ function buildHarness(options: { reducedMotion?: boolean; token?: string } = {})
     IntersectionObserver: StubIntersectionObserver,
     ResizeObserver: StubResizeObserver,
     MutationObserver: StubMutationObserver,
-    addEventListener(_: string, handler: () => void) {
-      listeners.set("window", [...(listeners.get("window") ?? []), handler]);
+    addEventListener(type: string, handler: (event?: unknown) => void) {
+      listeners.set(type, [...(listeners.get(type) ?? []), handler]);
     },
   };
 
@@ -131,7 +173,7 @@ function buildHarness(options: { reducedMotion?: boolean; token?: string } = {})
     hidden: false,
     defaultView: view,
     documentElement: {
-      classList: { contains: (name: string) => name === "light" && options.token === "LIGHT" },
+      classList: { contains: (name: string) => name === "light" && lightTheme },
     },
     querySelector: () => canvas,
     addEventListener(type: string, handler: () => void) {
@@ -153,6 +195,16 @@ function buildHarness(options: { reducedMotion?: boolean; token?: string } = {})
     setHidden(hidden: boolean) {
       doc.hidden = hidden;
       for (const listener of listeners.get("visibilitychange") ?? []) listener();
+    },
+    setLightTheme(light: boolean) {
+      lightTheme = light;
+      for (const callback of mutationCallbacks) callback();
+    },
+    resize() {
+      resizeCallback?.();
+    },
+    pointerMove(x: number, y: number) {
+      for (const listener of listeners.get("pointermove") ?? []) listener({ clientX: x, clientY: y });
     },
     runFrame() {
       const callback = pending.shift();
@@ -253,10 +305,47 @@ describe("the field's bitmap", () => {
     expect(harness.canvas.fills).toBe(0);
     expect(harness.frames.requested).toBe(0);
   });
+});
 
-  it("seeds the theme's own node count", () => {
-    // A smoke check on the parameter path: the light theme is the sparser one
-    // (backgroundField.test.ts owns the range), and the count reaches the field.
-    expect(themeParams("light").nodeCount).toBeLessThan(themeParams("dark").nodeCount);
+describe("the field paints dots and never a line", () => {
+  it("draws exactly the declared particles in one fill, and strokes nothing", () => {
+    const harness = buildHarness();
+    startBackgroundField(harness.doc);
+
+    // One path, one fill: the field's whole frame is the dot pass.
+    expect(harness.canvas.fills).toBe(1);
+    expect(harness.canvas.arcs).toBe(themeParams("dark").nodeCount);
+    // The rule this file exists to keep: no stroke of any kind reaches the canvas.
+    expect(harness.canvas.strokes, "the field stroked the canvas").toBe(0);
+    expect(harness.canvas.strokeProperties, "the field set up a stroke").toEqual([]);
+  });
+
+  it("still strokes nothing across frames, a theme change, a resize and pointer input", () => {
+    const harness = buildHarness();
+    startBackgroundField(harness.doc);
+
+    for (let frame = 0; frame < 5; frame += 1) harness.runFrame();
+    harness.pointerMove(320, 240);
+    for (let frame = 0; frame < 5; frame += 1) harness.runFrame();
+    harness.setLightTheme(true);
+    harness.resize();
+    for (let frame = 0; frame < 5; frame += 1) harness.runFrame();
+
+    // Ten loop frames, a repaint in the other theme and a re-measure, and the
+    // field drew dots every time — the light theme changes the ink, not the shape
+    // of the drawing.
+    expect(harness.canvas.fills).toBeGreaterThan(5);
+    expect(harness.canvas.strokes, "the field stroked the canvas").toBe(0);
+    expect(harness.canvas.strokeProperties, "the field set up a stroke").toEqual([]);
+    // A theme change repaints the same composition rather than moving it.
+    expect(harness.canvas.arcs).toBe(themeParams("light").nodeCount * harness.canvas.fills);
+  });
+
+  it("seeds the declared particle count into the bitmap", () => {
+    // A smoke check on the parameter path: the count the module declares is the
+    // count the runtime draws (backgroundField.test.ts owns the 40–60 range).
+    const harness = buildHarness();
+    startBackgroundField(harness.doc);
+    expect(harness.canvas.arcs).toBe(BACKGROUND_FIELD.nodeCount);
   });
 });
