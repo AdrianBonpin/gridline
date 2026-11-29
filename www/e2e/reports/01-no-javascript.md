@@ -1,0 +1,115 @@
+# Flow 1 — the page renders all content with JavaScript disabled
+
+**Story:** 2 ("the page to render fully even if a script fails"), 16 ("every build
+offer visible with equal weight"), 31 ("text and layout immediately").
+
+**Verdict: PASS**, and it is a real browser observation — JavaScript was actually
+off, not simulated by reading the HTML.
+
+## How JavaScript was actually disabled
+
+`agent_browser` exposes no JavaScript switch. Chromium itself has one, and
+`agent_browser` passes launch arguments through, so the run used the browser's own
+engine switch:
+
+```bash
+agent_browser --args --blink-settings=scriptEnabled=false open http://127.0.0.1:4399/
+```
+
+That disables Blink's script execution for the whole browser, which is what a
+"block JavaScript" setting does. The evidence that it took effect is a **positive
+control**: three attributes that only a script can write.
+
+| Probe | Meaning | Observed |
+| :--- | :--- | :--- |
+| `[data-build-offer-section]` `data-build-offer-state` | written only by `www/public/landing.js` | `null` — never written |
+| `astro-island[ssr]` | Astro removes `ssr` when the island hydrates | present → React never hydrated |
+| `<html class>` from the theme block | set by the inline theme script | absent |
+
+Checks driven from the page under this mode (all must be true):
+
+```js
+scriptStateSet === null
+islandSsr === true
+document.querySelectorAll('[data-build-offer][data-emphasised]').length === 0
+```
+
+## Engine and viewport
+
+| | |
+| :--- | :--- |
+| Engine | Chrome 148.0.7778.167 (`agent_browser`'s Chromium), headless |
+| Viewport | **1440 x 900**, DPR 1 (`set viewport 1440 900` + `reload`) |
+| Page | `http://127.0.0.1:4399/` — a preview of the built `www/dist` |
+
+## Steps
+
+1. Launch with `--args --blink-settings=scriptEnabled=false`, open `/`.
+2. `set viewport 1440 900`, then `reload` (so layout is measured at the final size).
+3. Probe the three script-only attributes above.
+4. For each of `nav`, `hero`, `download`, `features`, `timeline`, `oss`, `faq`:
+   `present`, layout height, and `innerText` length.
+5. Count the build offers, and check each has `href`, a laid-out box and no
+   `data-emphasised`.
+6. Count the 7 tour stop buttons, the 9 `role="region"` panels, the FAQ items and
+   the 6 timeline steps.
+7. Sweep every descendant of those sections for `display:none`, `visibility:hidden`
+   or `opacity:0`, and identify each hit.
+8. Screenshot `#download` and `#hero`.
+
+## Result
+
+| Section | Present | Height (px) | Text (chars) |
+| :--- | :---: | ---: | ---: |
+| `#nav` | yes | 69 | 43 |
+| `#hero` (incl. the Demo Replica) | yes | 1458 | 860 |
+| `#download` (the Build Offer) | yes | 1796 | 2488 |
+| `#features` | yes | 1870 | 2543 |
+| `#timeline` | yes | 4858 | 4271 |
+| `#oss` | yes | 506 | 285 |
+| `#faq` | yes | 1372 | 922 |
+
+Whole-page text: **11,662 characters**; document height 12,342 px.
+
+**Build Offers — all six, equal weight** (no `data-emphasised` on any of them):
+
+| Offer | Visible | Height | `href` |
+| :--- | :---: | ---: | :--- |
+| `offer-macos-aarch64` | yes | 190 | `…/download/v0.9.2/Gridline_0.9.2_aarch64.dmg` |
+| `offer-macos-x64` | yes | 190 | `…/download/v0.9.2/Gridline_0.9.2_x64.dmg` |
+| `offer-windows-x64` | yes | 210 | `…/download/v0.9.2/Gridline_0.9.2_x64-setup.exe` |
+| `offer-linux-deb` | yes | 190 | `…/download/v0.9.2/Gridline_0.9.2_amd64.deb` |
+| `offer-linux-rpm` | yes | 190 | `…/download/v0.9.2/Gridline-0.9.2-1.x86_64.rpm` |
+| `offer-linux-appimage` | yes | 190 | `…/download/v0.9.2/Gridline_0.9.2_amd64.AppImage` |
+
+The macOS and Linux "Which chip? / Which package?" switches are plain in-page
+links in this mode (they are rendered, not hidden and not disabled).
+
+**Panels in the served markup — 9 `role="region"` regions, all with text:**
+
+`Home panel` (375 chars, hero) · `Query editor panel` (672, feature showcase) ·
+`Changes panel` (161, feature showcase) · `Home panel` (375) ·
+`Explorer panel` (851) · `Query editor panel` (672) · `Changes panel` (161) ·
+`Objects panel` (494) · `Tools panel` (311) — the last six are the pinned
+timeline's six static steps.
+
+7 tour stop buttons, 11 FAQ items, 6 timeline steps: all present in the served
+HTML, so a visitor with no script gets the demonstration and every answer.
+
+## The only hidden elements, and why they are not a violation
+
+Nine descendants of the content sections compute to `display:none`:
+
+- 1 `<style>` and 2 Astro runtime `<script>` elements — never rendered content.
+- 6 `<span class="md:hidden">` short labels inside the Demo Replica's rail. They
+  are the *narrow-viewport* labels; at ≥768 px those buttons show the icon plus an
+  `aria-label` instead. Responsive, not script-dependent, and labelled either way.
+
+Nothing is hidden *in anticipation of* a script. The old failure mode (content at
+`opacity: 0` until an animation library loads) is gone: the sweep found no
+`opacity: 0` and no `visibility: hidden` on any content.
+
+## Screenshots
+
+- [`../screenshots/01-no-javascript-build-offers-1440.jpg`](../screenshots/01-no-javascript-build-offers-1440.jpg)
+  — six offers, no emphasis, every filename and link present.

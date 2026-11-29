@@ -5,6 +5,21 @@
 @import "@fontsource/space-mono/700.css";
 
 /*
+ * `e2e/` is documentation and measurement harness, never site source, so it is
+ * not a Tailwind source either.
+ *
+ * Tailwind v4 finds candidates by scanning the project, which means a word in a
+ * *report* can ship a rule: the browser-flow report says a 50 px shift is
+ * "invisible when the font lands before first paint", and that one word emitted
+ * `.invisible{visibility:hidden}` into the stylesheet — which
+ * `src/lib/no-js-visibility.test.ts` then (correctly) failed on, because a
+ * visibility rule in the base state is exactly what that test guards. Excluding
+ * the directory keeps the guard meaningful: prose about the site cannot change
+ * the site's CSS.
+ */
+@source not "../../e2e";
+
+/*
  * Site extensions to Tailwind's own scales (DESIGN.md → Typography, Layout).
  * A scale value Tailwind does not ship is declared here, never written inline:
  * `max-w-measure`, `leading-display` and `tracking-label` exist because
