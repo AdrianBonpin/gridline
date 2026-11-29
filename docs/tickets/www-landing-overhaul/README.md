@@ -32,3 +32,4 @@ declared design scale.
 | 16 Browser flows and budget evidence | 03, 05, 06, 07, 08, 09, 14, 15 | The opted-in browser flows and the measured performance numbers |
 
 Initial frontier: **01, 02**.
+**Spec state:** done
