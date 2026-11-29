@@ -173,7 +173,7 @@ export default function TourIsland() {
                     aria-hidden="true"
                     className={`block h-2 w-2 rounded-full transition-colors ${
                       current
-                        ? "bg-[var(--accent)]"
+                        ? "bg-[var(--accent-decoration)]"
                         : "bg-[var(--border)] group-hover:bg-[var(--text-subtle)]"
                     }`}
                   />

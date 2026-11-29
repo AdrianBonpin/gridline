@@ -27,7 +27,10 @@ import {
  * The doctored-input cases at the bottom are the point of the whole file: the
  * value this site actually shipped (`--text-subtle` at 35%, 3.15:1 in dark and
  * 2.43:1 in light) is fed back through the same code and has to fail, naming the
- * value and the ratio, so a green run cannot be the check measuring nothing.
+ * value and the ratio, so a green run cannot be the check measuring nothing. The
+ * light theme's accent (`#d97706`, 3.05:1 on the canvas and 2.67:1 on the
+ * promoted download card) is fed back the same way — it is the defect that made
+ * this checker cover accent-coloured text at all.
  */
 
 const GLOBAL_CSS = readFileSync(join(WWW_ROOT, "src/styles/global.css"), "utf8");
@@ -82,9 +85,62 @@ describe("the site's text, measured from the tokens the stylesheet declares", ()
     }
   });
 
-  it("measures every text weight on every surface, in both themes", () => {
+  it("measures every colour the site paints text with, on every surface, in both themes", () => {
     expect(report.readings.length).toBe(TEXT_TIERS.length * TEXT_SURFACES.length * 2);
     expect(TEXT_TIERS.map((tier) => tier.property)).toContain("--text-subtle");
+    // The accent is text on this site — the eyebrows, the download card's machine
+    // label and the build switches — so it is measured like the grey weights.
+    expect(TEXT_TIERS.map((tier) => tier.property)).toContain("--accent");
+    expect(TEXT_SURFACES.map((surface) => surface.role).join("\n")).toContain("promoted build card");
+  });
+
+  it("measures accent-coloured text on every surface, in both themes", () => {
+    const accent = report.readings.filter((reading) => reading.tier === "--accent");
+    expect(accent).toHaveLength(TEXT_SURFACES.length * 2);
+    for (const reading of accent) {
+      expect(
+        reading.ratio,
+        `${reading.theme}: accent text on ${reading.surface} measures ${reading.ratio.toFixed(2)}:1`,
+      ).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+    }
+    // Light is the theme that failed, and the promoted card is the surface that
+    // failed hardest: if those two readings are not here, the fix is unproven.
+    const lightOnCard = accent.find((reading) => reading.theme === "light" && /promoted build card/.test(reading.surface));
+    expect(lightOnCard, "the light theme's accent is not measured on the promoted download card").toBeDefined();
+    expect(lightOnCard!.ratio).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
+
+  it("keeps the accent out of the weight hierarchy, which is about rank", () => {
+    // A colour beside three weights is not a fourth weight: the gap rule must not
+    // demand the accent sit 0.25 below tertiary copy (in light it is *stronger*,
+    // and meant to be). Doctoring the accent to exactly `--text-muted`'s value
+    // proves the skip: a ranked colour there would be reported as flattened.
+    const sameAsMuted = parseStylesheetTokens(withToken(GLOBAL_CSS, "dark", "--accent", "rgba(255, 255, 255, 0.55)"));
+    const flat = checkTextContrast(sameAsMuted);
+    expect(flat.problems.join("\n")).not.toMatch(/--accent .* is not 0\.25 below/);
+    expect(report.problems.join("\n")).not.toMatch(/--accent .* is not 0\.25 below/);
+  });
+
+  it("does not measure the accent as decoration, which is not text", () => {
+    // `--accent-decoration` paints the tour's progress dot and the replica rail's
+    // focus ring. Feeding the value that fails as *text* back into the decoration
+    // must change nothing here: WCAG's 3:1 non-text rule is a different question,
+    // and a checker that gated a ring would push the fix into restyling the brand.
+    const doctored = parseStylesheetTokens(withToken(GLOBAL_CSS, "light", "--accent-decoration", "#f59e0b"));
+    expect(doctored.light["--accent-decoration"]).toBe("#f59e0b");
+    expect(checkTextContrast(doctored).problems).toEqual([]);
+    expect(TEXT_TIERS.map((tier) => tier.property)).not.toContain("--accent-decoration");
+  });
+
+  it("reads the light theme's accent and decoration as two different values, and says why", () => {
+    // If the split collapsed back into one token, the fix would either restyle the
+    // brand or stop clearing AA. The proof that it is a real split, without
+    // restating the palette here: the decoration's value is *not* readable as text.
+    expect(lightValue("--accent")).not.toBe(lightValue("--accent-decoration"));
+    const collapsed = parseStylesheetTokens(
+      withToken(GLOBAL_CSS, "light", "--accent", lightValue("--accent-decoration")),
+    );
+    expect(checkTextContrast(collapsed).problems.join("\n")).toMatch(/light: --accent \(accent-coloured text\)/);
   });
 
   it("measures the composited surface, not the raw alpha", () => {
@@ -118,6 +174,22 @@ describe("the site's text, measured from the tokens the stylesheet declares", ()
 });
 
 describe("a dimmed token fails the check", () => {
+  it("reports the light accent this site shipped, naming the value and the ratio", () => {
+    const doctored = parseStylesheetTokens(withToken(GLOBAL_CSS, "light", "--accent", "#d97706"));
+    const problems = checkTextContrast(doctored).problems.join("\n");
+
+    expect(problems).toMatch(
+      /light: --accent \(accent-coloured text\) is #d97706 on the canvas — rgb\(217, 119, 6\) on rgb\(250, 250, 250\) measures 3\.05:1, below the 4\.5:1/,
+    );
+    expect(problems).toMatch(
+      /light: --accent \(accent-coloured text\) is #d97706 on an elevated surface \(the promoted build card\) — rgb\(217, 119, 6\) on rgb\(235, 235, 235\) measures 2\.67:1, below the 4\.5:1/,
+    );
+    // And only the light theme: the dark value was always readable.
+    expect(new Set(checkTextContrast(doctored).problems.map((problem) => problem.split(":")[0]))).toEqual(
+      new Set(["light"]),
+    );
+  });
+
   it("reports the 35% this site used to ship, naming the value and the ratio", () => {
     const doctored = parseStylesheetTokens(
       withToken(withToken(GLOBAL_CSS, "dark", "--text-subtle", "rgba(255, 255, 255, 0.35)"), "light", "--text-subtle", "rgba(0, 0, 0, 0.35)"),
