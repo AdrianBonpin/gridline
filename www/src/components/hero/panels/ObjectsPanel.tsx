@@ -393,10 +393,14 @@ function ObjectDetail({ type, item }: { type: ObjectType; item: DemoObjectItem }
     >
       {/* Header */}
       <div className="px-4 py-2 flex flex-col items-start gap-1 border-b border-border sm:flex-row sm:items-center sm:justify-between sm:gap-0">
-        <h2 className="text-lg font-semibold text-text font-mono min-w-0 truncate">
+        {/* A `div`, not an `<h2>`: the app's object header is the app's markup,
+            and a heading here would join the *page's* outline — a replica of
+            `get_user_orders(uid int4)` is not a section of the landing page. The
+            classes are the app's, so it looks the same. */}
+        <div className="text-lg font-semibold text-text font-mono min-w-0 truncate">
           {item.name}
           {item.signature}
-        </h2>
+        </div>
         <p className="text-xs text-text-muted capitalize shrink-0">
           {SINGULAR[type]}
           {item.schema ? ` · ${item.schema}` : ""}

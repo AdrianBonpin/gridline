@@ -226,6 +226,29 @@ describe.skipIf(!built && !required)("every in-page link resolves to a heading t
   });
 });
 
+describe.skipIf(!built && !required)("a long inline code span wraps instead of widening the page", () => {
+  it("puts the wrap rule on the page's own column", () => {
+    // `brew tap AdrianBonpin/gridline https://…` is one unbreakable token, and at
+    // 390px it made the document 395px wide (a 5px sideways scroll) until the
+    // column carried `overflow-wrap: anywhere` — an inherited property, so one
+    // class covers the file's paragraphs, lists and code spans. A DOM cannot lay
+    // text out, so the layout half is confirmed in a browser
+    // (`documentElement.scrollWidth === clientWidth === 390`); what is asserted
+    // here is that the rule is served and reaches the content.
+    const column = /<main[\s\S]*?<div class="([^"]*)"/.exec(stripComments(builtHtml))?.[1] ?? "";
+
+    expect(column, "the page's content column carries no wrap rule").toContain("wrap-anywhere");
+
+    const css = readdirSync(join(DIST, "_astro"))
+      .filter((name) => name.endsWith(".css"))
+      .map((name) => readFileSync(join(DIST, "_astro", name), "utf8"))
+      .join("\n");
+    expect(css, "the served stylesheet has no `.wrap-anywhere` rule").toMatch(
+      /\.wrap-anywhere\s*\{\s*overflow-wrap:\s*anywhere\s*;?\s*\}/,
+    );
+  });
+});
+
 describe.skipIf(!built && !required)("the page serves the file's content, not a summary of it", () => {
   const served = stripComments(builtHtml).replace(/\s+/g, " ");
 

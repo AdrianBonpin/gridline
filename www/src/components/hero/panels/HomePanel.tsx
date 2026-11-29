@@ -56,6 +56,16 @@ import type { PanelProps } from "../../tour/types";
  * the app keeps in its tags menu, and opening a connection (it labels the
  * replica's window and shows the demo schema).
  *
+ * **The replica carries no headings.** The app draws these labels with `<h2>`
+ * and `<h3>`, and this component is the app's markup — but a heading inside the
+ * replica is a heading in the *page's* outline: a screen reader's heading list
+ * and a crawler's outline would see the app's internal "Saved Connections" and
+ * "Recent" as structure of the landing page, directly under its one `<h1>`. So
+ * both labels are `<div>`s carrying the identical classes and text — visually the
+ * same, semantically absent. The same rule holds in the static timeline copies,
+ * which render this component at build time. The hero replica is interactive, so
+ * it is not hidden from assistive technology; the headings are simply demoted.
+ *
  * Four departures, each stated:
  *
  * 1. **No card menu (⋮).** Its items — favourite, test connection, copy URL,
@@ -275,7 +285,8 @@ export default function HomePanel({ workspace, onSelectStop }: PanelProps) {
           {/* ActionRow */}
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <div className="flex flex-wrap items-center justify-between w-full gap-2">
-              <h2 className="font-heading text-lg text-text">Saved Connections</h2>
+              {/* A `div`, not an `<h2>`: see "the replica carries no headings" above. */}
+              <div className="font-heading text-lg text-text">Saved Connections</div>
               <Button className="shrink-0 whitespace-nowrap" onClick={() => notHere("New Connection")}>
                 <Plus size={14} /> New Connection
               </Button>
@@ -408,9 +419,11 @@ export default function HomePanel({ workspace, onSelectStop }: PanelProps) {
           {/* RecentConnectionsStrip — the app shows it at the root only. */}
           {folder === null && !searching && (
             <div className="mb-4">
-              <h3 className="text-xs font-medium text-text-muted uppercase tracking-wide mb-2">
+              {/* A `div` for the same reason: this is the app's strip label, not
+                  a section of the page. */}
+              <div className="text-xs font-medium text-text-muted uppercase tracking-wide mb-2">
                 Recent
-              </h3>
+              </div>
               <div className="flex items-center gap-2 overflow-x-auto pb-1">
                 {demoRecent.map((id) => {
                   const connection = demoConnections.find((candidate) => candidate.id === id);

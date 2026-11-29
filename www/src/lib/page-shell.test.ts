@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { JSDOM } from "jsdom";
 import {
   BUILT_INDEX,
   BUILD_HINT,
@@ -30,6 +31,14 @@ import {
  * 4. **One voice, and it is tea.** The footer signs off with `Steeped in tea.`
  *    and every support link carries 🍵; no coffee wording or glyph survives
  *    anywhere in the built pages or the site's own sources.
+ * 5. **The Demo Replica is a picture, not a section of the page.** The panels it
+ *    renders are the app's own components, and the app labels its screens with
+ *    headings — `Saved Connections`, `Recent`, an object's
+ *    `get_user_orders(uid int4)`. Served as headings, those join *this page's*
+ *    outline: a screen reader's heading list and a crawler's outline both saw the
+ *    app's internals sitting under the landing page's `<h1>`. So no heading may
+ *    live inside a replica — the labels are `<div>`s with the same classes and
+ *    text, and the hero replica stays interactive (it is never `aria-hidden`).
  *
  * It also asserts the structure that keeps the *next* ticket cheap: every
  * section is rendered from its own module under `src/components/sections/`, and
@@ -162,6 +171,73 @@ describe.skipIf(!built && !required)("the served pages have one hierarchical hea
       }
     });
   }
+});
+
+/**
+ * The page's own outline, with every replica — the hero's interactive Demo
+ * Replica and the static copies the timeline and the feature section serve — read
+ * through a real DOM rather than a regex: "no heading inside the replica subtree"
+ * is a question about the tree, and a `<div>` that merely contains `<h2>` text is
+ * not a heading.
+ */
+function replicaTrees(html: string): { kind: string; element: Element }[] {
+  const { document } = new JSDOM(html).window;
+  return [...document.querySelectorAll("[data-replica-window], [inert]")].map((element) => ({
+    kind: element.hasAttribute("data-replica-window") ? "hero replica" : "static replica",
+    element,
+  }));
+}
+
+function headingsInside(element: Element): string[] {
+  return [...element.querySelectorAll("h1,h2,h3,h4,h5,h6")].map(
+    (heading) => `<${heading.tagName.toLowerCase()}> ${(heading.textContent ?? "").trim().slice(0, 40)}`,
+  );
+}
+
+describe.skipIf(!built && !required)("the page's own outline stops at the replica's frame", () => {
+  it("serves the replicas this contract is about", () => {
+    const replicas = replicaTrees(builtIndexHtml);
+    expect(
+      replicas.filter((replica) => replica.kind === "hero replica").length,
+      "the home page serves no hero replica, so the heading check proves nothing",
+    ).toBeGreaterThan(0);
+    expect(
+      replicas.filter((replica) => replica.kind === "static replica").length,
+      "the home page serves no static replica",
+    ).toBeGreaterThan(0);
+  });
+
+  it("puts no heading of the app's inside any replica", () => {
+    for (const { kind, element } of replicaTrees(builtIndexHtml)) {
+      const leaked = headingsInside(element);
+      expect(
+        leaked,
+        `the ${kind} leaks ${leaked.length} heading(s) into the page's outline: ${leaked.join(", ")} — ` +
+          "the app labels its own screens, so a replica renders those labels as text (`<div>` with the " +
+          "same classes), never as `<h1>`–`<h6>`",
+      ).toEqual([]);
+    }
+  });
+
+  it("keeps the demoted labels, so nothing was deleted to pass the check", () => {
+    const hero = replicaTrees(builtIndexHtml).find((replica) => replica.kind === "hero replica");
+    const text = (hero?.element.textContent ?? "").replace(/\s+/g, " ");
+
+    expect(text, "the hero replica lost its Home panel's labels").toContain("Saved Connections");
+    expect(text, "the hero replica lost its recent-connections label").toContain("Recent");
+  });
+
+  it("leaves the hero replica usable, rather than hiding it from assistive technology", () => {
+    // Demoting the tags is the fix; `aria-hidden` on an interactive replica would
+    // be the cheat (a keyboard user can reach its controls), and `inert` would
+    // stop the tour working at all.
+    const { document } = new JSDOM(builtIndexHtml).window;
+    const hero = document.querySelector("[data-replica-window]");
+
+    expect(hero, "the home page serves no hero replica").not.toBeNull();
+    expect(hero?.getAttribute("aria-hidden"), "the hero replica is hidden from assistive technology").toBeNull();
+    expect(hero?.hasAttribute("inert"), "the hero replica is inert, so its controls cannot be used").toBe(false);
+  });
 });
 
 describe.skipIf(!built && !required)("the home page is one scroll of sections in the approved order", () => {
