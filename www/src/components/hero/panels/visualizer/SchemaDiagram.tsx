@@ -64,6 +64,22 @@ const LEGEND_ITEMS = [
 /** The highlight the app paints on a clicked relationship. */
 const HIGHLIGHT = "#f59e0b";
 
+/**
+ * The MiniMap's mask, derived from the replica's own theme token rather than
+ * hard-coded.
+ *
+ * The app hard-codes `rgba(18, 18, 24, 0.85)` in
+ * `desktop/src/components/db-viewer/SchemaVisualizerPage.tsx`, and the replica
+ * inherited it verbatim — which is why the light theme drew a dark navy veil over
+ * a white minimap panel, i.e. a black block in the middle of the hero. The mask
+ * is the app's *canvas* colour at the alpha the mask has always used, so it
+ * follows the theme instead of the palette: `#0A0A0B` on the dark canvas (the
+ * hard-coded navy was `#121218` — six levels, under an 85% veil, so the dark
+ * theme keeps the appearance the app has) and `#FAFAFA` on the light one. It adds
+ * no token the application does not declare.
+ */
+const MINIMAP_MASK = "color-mix(in srgb, var(--color-canvas) 85%, transparent)";
+
 /** A React Flow node for one table, placed by the layout. */
 function toNodes(layoutNodes: ReturnType<typeof buildSchemaDiagram>["nodes"]): Node<SchemaCardData>[] {
   return layoutNodes.map((node) => ({
@@ -207,7 +223,7 @@ export default function SchemaDiagram() {
             position="bottom-right"
             nodeStrokeWidth={2}
             nodeClassName="!fill-accent/20 !stroke-accent"
-            maskColor="rgba(18,18,24,0.85)"
+            maskColor={MINIMAP_MASK}
             maskStrokeColor="var(--color-border)"
             maskStrokeWidth={1}
             className="hidden md:block !bg-surface !border !border-border !rounded-none !shadow-lg"

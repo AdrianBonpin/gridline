@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import VisualizerPanel from "../VisualizerPanel";
 import SchemaDiagram from "./SchemaDiagram";
@@ -7,7 +9,18 @@ import { demoTables } from "../../demoData";
 import { buildSchemaDiagram } from "./layout";
 import { demoRelationships } from "./schema";
 import { installLayoutEngine } from "./jsdomLayout";
+import { parseStylesheetTokens } from "../../../../lib/designScale";
+import { parseColour, relativeLuminance } from "../../../../lib/textContrast";
 import type { Workspace } from "../../../tour/types";
+
+/**
+ * The replica's token layer, read from `www/` — the working directory every way
+ * of running this suite uses (`bun run test` in `www/`, and the root's
+ * `test:www`, which runs the same script through `--filter`). `builtSite.ts` is
+ * not usable here: it resolves `www/` from `import.meta.url`, which is not a file
+ * URL under the jsdom environment.
+ */
+const REPLICA_CSS = readFileSync(join(process.cwd(), "src/styles/replica.css"), "utf8");
 
 /**
  * The panel, rendered the way a visitor sees it.
@@ -143,6 +156,43 @@ describe("the diagram is drawn from the demo schema", () => {
       `Schema diagram: ${demoTables.length} tables and ${demoRelationships(demoTables).length} relationships`,
     );
     expect(canvas).toBeTruthy();
+  });
+});
+
+describe("the minimap follows the theme, as a replica of the app's", () => {
+  /**
+   * React Flow paints the mask as `fill` from the inline
+   * `--xy-minimap-mask-background-color-props` custom property, so the property is
+   * what the check can read (jsdom does not resolve `color-mix` to a pixel).
+   */
+  const maskValue = (container: HTMLElement): string => {
+    const minimap = container.querySelector<HTMLElement>(".react-flow__minimap");
+    expect(minimap, "the diagram renders no minimap").not.toBeNull();
+    return minimap!.style.getPropertyValue("--xy-minimap-mask-background-color-props").trim();
+  };
+
+  it("derives the mask from the replica's canvas token instead of a hard-coded dark veil", () => {
+    const view = render(<SchemaDiagram />);
+    const mask = maskValue(view.container);
+
+    expect(mask, "the mask is not derived from a theme token").toContain("var(--color-canvas)");
+    // A literal here is what produced a black block over a white panel: the app
+    // hard-codes `rgba(18,18,24,0.85)` and the replica inherited it.
+    expect(mask, "the mask is hard-coded rather than themed").not.toMatch(/rgba?\(|#[0-9a-f]{3,8}/i);
+  });
+
+  it("reads a token that is dark in the dark theme and light in the light one", () => {
+    // The mask is that token at 85%, so its luminance is the theme's: a light
+    // theme whose canvas token was dark could not draw a light veil, whatever the
+    // alpha. Read from the replica's stylesheet, not restated.
+    const tokens = parseStylesheetTokens(REPLICA_CSS);
+    const dark = parseColour(tokens.theme["--color-canvas"] ?? "");
+    const light = parseColour(tokens.light["--color-canvas"] ?? "");
+    expect(dark, "replica.css declares no dark --color-canvas").not.toBeNull();
+    expect(light, "replica.css declares no light --color-canvas").not.toBeNull();
+    expect(relativeLuminance(dark!)).toBeLessThan(0.1);
+    expect(relativeLuminance(light!)).toBeGreaterThan(0.5);
+    expect(maskValue(render(<SchemaDiagram />).container)).toContain("var(--color-canvas)");
   });
 });
 

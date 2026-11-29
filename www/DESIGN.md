@@ -111,8 +111,9 @@ names — switching theme may change a value, never introduce one.
 | `--primary` | `#3b82f6` | `#2563eb` | Links, focus, the emphasised action |
 | `--primary-hover` | `#60a5fa` | `#1d4ed8` | Its hover state |
 | `--on-primary` | `#ffffff` | `#ffffff` | Text on a filled primary surface |
-| `--accent` | `#f59e0b` | `#d97706` | Section eyebrows, key words, pending state |
-| `--accent-hover` | `#fbbf24` | `#b45309` | Its hover state |
+| `--accent` | `#f59e0b` | `#92400e` | The accent **as text**: section eyebrows, the download card's machine label, its build switches, key words, the replica rail's active item, link hover |
+| `--accent-decoration` | `#f59e0b` | `#d97706` | The accent **as a shape**: the tour's progress dot, the replica rail's focus ring — never text, never held to the text floor |
+| `--accent-hover` | `#fbbf24` | `#b45309` | The decoration's hover step |
 | `--popover-bg` | `#18181b` | `#ffffff` | Opaque popover surface |
 | `--popover-border` | white 12% | black 10% | Its hairline |
 
@@ -122,11 +123,17 @@ Two colour words are permitted without a token because CSS gives them meaning ra
 Translucent effects (selection, glow) are derived from a token with `color-mix`, so the accent stays
 one value: `::selection` is `color-mix(in srgb, var(--primary) 30%, transparent)`.
 
+The accent is declared twice on purpose — `--accent` for text, `--accent-decoration` for shapes — and
+the two values differ only in the light theme, where the text value had to move for AA. See *Text is
+held to WCAG AA* below for the measurements and the reasoning.
+
 ### Text is held to WCAG AA, and measured
 
 Every text weight must clear **4.5:1** (AA, normal text) on every surface this site paints text on —
-`--canvas`, `--surface`, `--surface-elevated` on the canvas, and `--popover-bg` — in **both** themes.
-`src/lib/textContrast.test.ts` computes those ratios from the tokens as `global.css` declares them (it
+`--canvas`, `--surface`, `--surface-elevated` on the canvas (the promoted download card's own
+surface), and `--popover-bg` — in **both** themes. That includes the accent, which is text: the
+section eyebrows, the download card's machine label and its build switches. `src/lib/textContrast.test.ts`
+computes those ratios from the tokens as `global.css` declares them (it
 reads the stylesheet and the declaration below; it carries no copy of either) and fails under the
 floor, naming the theme, the token, its value, the surface, the rendered colour and the ratio.
 
@@ -158,6 +165,30 @@ What that produced, and why the values are what they are:
   light quiet surface 9 levels is at the edge of what a reader sees as two weights. A redesign that
   wants a quieter tertiary weight in light has to lower the floor's surface or move both weights
   together; it cannot quietly dim the token back, because the check measures it.
+- **The accent is text too, and it was the worst failure on the page.** `--accent` paints the 12px
+  section eyebrows, the promoted download card's 12px `FOR THIS MACHINE · MACOS · AARCH64` label, the
+  14px `Apple Silicon / Intel / .deb / .rpm / AppImage` switches — the controls a visitor picks a
+  download with — the replica rail's active destination and the links' hover colour. The light
+  theme's `#d97706` (amber-600) measured **3.05:1** on the canvas, **2.86:1** on a quiet surface,
+  **2.67:1** on the promoted card and 3.19:1 on a popover: under AA everywhere, and missed by a check
+  that only measured the grey weights. Only the 96px `gui` in the hero passed, on the
+  large-text allowance. `#b45309` (amber-700) is still short on that card (4.21:1), so the light
+  theme's **text** accent is `#92400e` (amber-800): 6.79 / 6.36 / 5.95 / 7.09:1. The dark theme's
+  `#f59e0b` needed no change (9.22 / 8.59 / 8.01 / 8.25:1).
+- **Reaching AA for text does not restyle the brand, so the accent is two tokens.** `--accent` is the
+  accent **as text** — the value above, the one the eyebrows and switches are painted with — and
+  `--accent-decoration` is the accent **as a shape**: the tour's progress dot, the replica rail's
+  focus ring. The decoration is unchanged in both themes (`#f59e0b` dark, `#d97706` light) and is
+  deliberately **not** measured here: a fill, a border and a ring are not letters, and WCAG's 3:1
+  non-text rule is a different question with a different answer. The split exists so that raising the
+  text to AA can never quietly repaint the brand — a single token could not do both, because the
+  value a 12px label needs (5.95:1) is a different colour from the one the dot wants.
+  `--accent-hover` stays the decoration's hover step.
+- **The accent is measured but not ranked.** The hierarchy rule is about three weights of one grey;
+  the accent is a hue beside them, not a fourth weight. Holding it `0.25` *below* `--text-subtle`
+  would demand the accent be quieter than tertiary copy, which is the opposite of its job (in light it
+  is 5.95:1 against tertiary's 4.89:1, and it should be), so `TextTier.ranked` marks it out of the gap
+  check while the AA rule still covers it on every surface.
 - **The replica paints on the application's palette, and that surface family is not gated.**
   `src/styles/replica.css` is one of the declared exemptions, so a replica panel sits on the app's
   own `--color-canvas` / `--color-surface` / `--color-surface-raised` rather than on `--canvas`,
@@ -187,6 +218,7 @@ What that produced, and why the values are what they are:
       "--primary-hover": "#60a5fa",
       "--on-primary": "#ffffff",
       "--accent": "#f59e0b",
+      "--accent-decoration": "#f59e0b",
       "--accent-hover": "#fbbf24",
       "--popover-bg": "#18181b",
       "--popover-border": "rgba(255, 255, 255, 0.12)"
@@ -204,7 +236,8 @@ What that produced, and why the values are what they are:
       "--primary": "#2563eb",
       "--primary-hover": "#1d4ed8",
       "--on-primary": "#ffffff",
-      "--accent": "#d97706",
+      "--accent": "#92400e",
+      "--accent-decoration": "#d97706",
       "--accent-hover": "#b45309",
       "--popover-bg": "#ffffff",
       "--popover-border": "rgba(0, 0, 0, 0.10)"

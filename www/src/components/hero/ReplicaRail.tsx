@@ -78,8 +78,13 @@ const RAIL_BOTTOM: readonly RailItem[] = APP_RAIL_BOTTOM.filter(onRail);
 /** Every destination the rail offers, in the order it draws them. */
 export const RAIL_ITEMS: readonly RailItem[] = [...RAIL_TOP, ...RAIL_BOTTOM];
 
+/**
+ * The rail's active destination is painted in the accent as **text**, so it reads
+ * `--accent` (the value that clears WCAG AA) while its focus ring, which is a
+ * shape rather than a letter, reads `--accent-decoration`.
+ */
 const ITEM_BASE =
-  "w-8 h-8 flex items-center justify-center rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/50";
+  "w-8 h-8 flex items-center justify-center rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--accent-decoration)]/50";
 const ITEM_ACTIVE = "text-[var(--accent)]";
 const ITEM_INACTIVE =
   "text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-raised)]";

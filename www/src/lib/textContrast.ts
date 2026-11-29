@@ -16,7 +16,15 @@
  *    a translucent black at the same alpha as a translucent white does not carry
  *    the same luminance, so a value chosen by eye in dark mode landed under the
  *    AA line in light (`--text-subtle` at 35% measured 2.43:1 on the light
- *    canvas and 3.14:1 on the dark one, against 4.5:1 required).
+ *    canvas and 3.14:1 on the dark one, against 4.5:1 required). The accent is
+ *    held to this rule too, because the site paints *text* with it — the section
+ *    eyebrows, the promoted download card's machine label, the build switches,
+ *    the replica rail's active destination — and it measured 3.05:1 on the light
+ *    canvas and 2.67:1 on that card. It is not exempt for being a colour: a
+ *    12px label a visitor was never able to read is a defect however handsome the
+ *    hue. Only the *decoration* accent (`--accent-decoration`) is out of scope,
+ *    because a fill, a border and a ring are shapes rather than letters, and
+ *    WCAG's 3:1 non-text rule is a different question with a different answer.
  * 2. **A hierarchy that still reads.** `--text` > `--text-muted` > `--text-subtle`,
  *    separated by `MINIMUM_TIER_GAP` of contrast on every surface. Raising a token
  *    to reach AA is exactly the change that can flatten three weights into two, or
@@ -24,7 +32,9 @@
  *    "subtle" that measures the same as "muted" is a token that no longer means
  *    anything. The light theme has the least room for this — an AA floor on text
  *    presses hard against its secondary weight — which is why the gap is measured
- *    rather than assumed.
+ *    rather than assumed. The accent is measured but **not ranked**: it is a hue
+ *    beside the weights, not a fourth weight, so the gap rule skips it (see
+ *    `TextTier.ranked`).
  *
  * Colours are composited the way a browser composites them: a translucent token is
  * painted over the surface beneath it, so the ratio is computed for the pixels a
@@ -74,6 +84,19 @@ export interface TextTier {
   property: string;
   /** What the weight is for, as a failure message reads it. */
   role: string;
+  /**
+   * Whether the colour takes part in the strength hierarchy, so the gap rule
+   * applies between it and the colour above it. Defaults to true.
+   *
+   * The accent is the one colour that sets this false, and the reason is that it
+   * is a **hue, not a weight**: it is not a quieter third of `--text`, it is a
+   * second axis. Holding it to `MINIMUM_TIER_GAP` below `--text-subtle` would
+   * demand it be *weaker* than tertiary copy, which is the opposite of what an
+   * accent is for — in light it measures 5.95:1 against tertiary's 4.89:1, and it
+   * is meant to. It is still measured on every surface for AA; it is just not
+   * ranked.
+   */
+  ranked?: boolean;
 }
 
 /** One surface, declared as the layers that paint it (outermost first). */
@@ -85,18 +108,30 @@ export interface TextSurface {
 }
 
 /**
- * Every text weight the site paints text with, strongest first.
+ * Every colour the site paints text with: the grey weights, strongest first,
+ * then the accent.
  *
  * `--border` is deliberately absent: a hairline is not text, and WCAG's 3:1
- * non-text rule is a different question with a different answer. `--text-subtle`
- * is here because the site really does paint text with it — the tour's figcaption,
- * the themes note and the replica's panel-loading placeholder — which is what made
+ * non-text rule is a different question with a different answer. `--accent-decoration`
+ * is absent for the same reason — it is the accent as a fill, a border and a
+ * ring, and measuring it here would be gating a shape. `--text-subtle` is here
+ * because the site really does paint text with it — the tour's figcaption, the
+ * themes note and the replica's panel-loading placeholder — which is what made
  * its old 35% a defect rather than a stylistic choice.
+ *
+ * `--accent` is here because it is text everywhere the site uses it: the 12px
+ * section eyebrows, the promoted download card's 12px "For this machine" label,
+ * the 14px build switches that are *how a visitor picks the right download*, the
+ * replica rail's active destination and the links' hover colour. It shipped at
+ * 3.05:1 in light — measured on the canvas, and 2.67:1 on the promoted card's —
+ * which is why the light theme's accent is a text value and the accent as
+ * decoration moved to `--accent-decoration`.
  */
 export const TEXT_TIERS: readonly TextTier[] = [
   { property: "--text", role: "body copy" },
   { property: "--text-muted", role: "secondary copy" },
   { property: "--text-subtle", role: "tertiary copy" },
+  { property: "--accent", role: "accent-coloured text", ranked: false },
 ];
 
 /**
@@ -126,7 +161,11 @@ export const TEXT_TIERS: readonly TextTier[] = [
 export const TEXT_SURFACES: readonly TextSurface[] = [
   { role: "the canvas", chain: ["--canvas"] },
   { role: "a quiet surface", chain: ["--surface", "--canvas"] },
-  { role: "an elevated surface", chain: ["--surface-elevated", "--canvas"] },
+  // The promoted download card (`[data-emphasised]` in BuildOfferSection.astro)
+  // paints exactly this: one `--surface-elevated` layer over the canvas, with no
+  // quiet surface beneath it. It is named rather than declared twice, so the card
+  // is measurably covered without pretending it is a second pixel.
+  { role: "an elevated surface (the promoted build card)", chain: ["--surface-elevated", "--canvas"] },
   { role: "a popover", chain: ["--popover-bg"] },
 ];
 
@@ -234,6 +273,9 @@ export interface ContrastReading {
   ratio: number;
 }
 
+/** A reading plus whether its colour is ranked, which only the walk uses. */
+type RankedReading = ContrastReading & Pick<TextTier, "ranked">;
+
 /** Everything measured, and everything wrong with it. */
 export interface ContrastReport {
   readings: ContrastReading[];
@@ -286,7 +328,7 @@ export function checkTextContrast(
         continue;
       }
       const background = resolved.colour;
-      const onThisSurface: ContrastReading[] = [];
+      const onThisSurface: RankedReading[] = [];
 
       for (const tier of TEXT_TIERS) {
         const value = declared[tier.property];
@@ -311,7 +353,7 @@ export function checkTextContrast(
           ratio,
         };
         readings.push(reading);
-        onThisSurface.push(reading);
+        onThisSurface.push({ ...reading, ranked: tier.ranked });
 
         if (ratio < minimum) {
           problems.push(
@@ -324,6 +366,9 @@ export function checkTextContrast(
       for (let index = 1; index < onThisSurface.length; index += 1) {
         const stronger = onThisSurface[index - 1];
         const weaker = onThisSurface[index];
+        // Only ranked colours form the hierarchy: the accent is a hue, and a gap
+        // rule against it would be a claim about rank that a colour has none of.
+        if (stronger.ranked === false || weaker.ranked === false) continue;
         const gap = stronger.ratio - weaker.ratio;
         if (gap < minimumGap) {
           problems.push(

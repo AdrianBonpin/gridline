@@ -113,7 +113,21 @@
   --primary: #3b82f6;
   --primary-hover: #60a5fa;
   --on-primary: #ffffff;
+  /* The accent as **text**, which is what the site actually paints with it: the
+     12px section eyebrows, the promoted download card's "For this machine"
+     label, the `Apple Silicon / Intel / .deb / .rpm / AppImage` switches and the
+     replica rail's active item. It clears WCAG AA (4.5:1) on every surface the
+     site paints text on, and src/lib/textContrast.test.ts measures it like the
+     grey weights — 9.22:1 on the canvas, 8.59:1 on a quiet surface, 8.01:1 on an
+     elevated one and 8.25:1 on a popover. See --accent-decoration for the same
+     accent used as a fill, which is not text and is not held to that floor. */
   --accent: #f59e0b;
+  /* The accent as **decoration** — a fill, a border, a ring. Never text: at the
+     values this file declares, a decoration is a shape a visitor sees, not
+     something they read, so WCAG's 3:1 non-text rule is a different question
+     with a different answer. Kept separate from --accent so raising the text to
+     AA can never restyle the brand. */
+  --accent-decoration: #f59e0b;
 
   /* App-style tokens (mirror the desktop DB viewer) */
   --canvas: #0a0a0a;
@@ -130,6 +144,7 @@
      surfaces that check does not gate; this value reads 4.99–4.59:1 on the app's
      dark surfaces and 5.13–5.00:1 on its light ones (DESIGN.md → Colour). */
   --text-subtle: rgba(255, 255, 255, 0.48);
+  /* The decoration's hover step, not the text's. */
   --accent-hover: #fbbf24;
 
   /* Popover/dropdown surfaces (solid, readable — mirror the desktop app) */
@@ -156,7 +171,18 @@ html.light {
   --primary: #2563eb;
   --primary-hover: #1d4ed8;
   --on-primary: #ffffff;
-  --accent: #d97706;
+  /* The light theme is the theme the accent failed in, and only the *text* was
+     wrong. #d97706 (amber-600) measured 3.05:1 on this canvas and 2.67:1 on the
+     promoted download card's surface — the card that carries the 12px "For this
+     machine" label and the build switches a visitor reads to pick a download.
+     amber-700 (#b45309) is still short on that card (4.21:1), so the text value
+     is amber-800: 6.79:1 on the canvas, 6.36:1 on a quiet surface, 5.95:1 on an
+     elevated one and 7.09:1 on a popover. The hue is the brand's; only the
+     lightness a reader's eye needs changed. */
+  --accent: #92400e;
+  /* Unchanged amber-600: the tour's progress dot, the replica rail's focus ring
+     and anything else that paints the accent as a shape rather than a letter. */
+  --accent-decoration: #d97706;
 
   /* App-style tokens (mirror the desktop DB viewer) */
   --canvas: #fafafa;
@@ -166,6 +192,7 @@ html.light {
      3.15:1 in dark. At 57% it reads 5.07:1 on the canvas, 4.98:1 on a quiet
      surface, 4.89:1 on an elevated one and 5.13:1 on a popover. */
   --text-subtle: rgba(0, 0, 0, 0.57);
+  /* The decoration's hover step (amber-700), not the text's. */
   --accent-hover: #b45309;
 
   /* Popover/dropdown surfaces (solid, readable — mirror the desktop app) */
