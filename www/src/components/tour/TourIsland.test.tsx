@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import TourIsland from "./TourIsland";
 import { waitForPanelToLoad } from "./panelLoad";
 import { REPLICA_NAV, TOUR_STOPS, nextStopOf, previousStopOf, stopById } from "./stops";
+import { RAIL_ITEMS } from "../hero/ReplicaRail";
 import { demoQueries } from "../hero/demoData";
 import type { TourStop } from "./types";
 
@@ -44,6 +45,16 @@ const pressAndSettle = async (element: HTMLElement) => {
 };
 
 const panelOf = (stop: TourStop) => screen.getByRole("region", { name: `${stop.label} panel` });
+
+/**
+ * The rail's label for a stop: the application's, which for the query stop is
+ * "Queries" where the tour's own picker says "Query editor".
+ */
+const railLabelOf = (id: TourStop["id"]) => {
+  const item = RAIL_ITEMS.find((candidate) => candidate.id === id);
+  if (!item) throw new Error(`the replica's rail offers no "${id}" destination`);
+  return item.label;
+};
 
 const stopAt = (index: number): TourStop => {
   const stop = TOUR_STOPS[index];
@@ -126,17 +137,23 @@ describe("the guided tour is data, and every stop in it is walkable", () => {
     expect(panelOf(stopAt(0))).toBeTruthy();
   });
 
-  it("is not a slideshow: the replica's own navigation switches the view", async () => {
-    render(<TourIsland />);
-    const rail = screen.getByRole("navigation", { name: "Demo replica navigation" });
+  /**
+   * The rail is the app's, so it is drawn on every DB-viewer stop and on none of
+   * Home's (in `App.tsx`, Home is the whole window). The walk therefore starts from
+   * a stop that has a rail, and Home is reached from the rail like any other
+   * destination — which is what returns the visitor to a rail-less Home.
+   */
+  for (const id of REPLICA_NAV) {
+    it(`is not a slideshow: the rail's "${stopById(id).label}" switches the view`, async () => {
+      render(<TourIsland />);
+      await goToStop(stopAt(1));
 
-    expect(REPLICA_NAV.length, "the rail offers no destination").toBeGreaterThan(1);
-    for (const id of REPLICA_NAV) {
-      const stop = stopById(id);
-      await pressAndSettle(within(rail).getByRole("button", { name: stop.label }));
-      expect(panelOf(stop)).toBeTruthy();
-    }
-  });
+      const rail = screen.getByRole("navigation", { name: "Demo replica navigation" });
+      expect(REPLICA_NAV.length, "the rail offers no destination").toBeGreaterThan(1);
+      await pressAndSettle(within(rail).getByRole("button", { name: railLabelOf(id) }));
+      expect(panelOf(stopById(id))).toBeTruthy();
+    });
+  }
 });
 
 describe("clicking inside the current stop works", () => {

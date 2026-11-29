@@ -1,41 +1,42 @@
-import {
-  Boxes,
-  Database,
-  DatabaseBackup,
-  Home,
-  Share2,
-  Terminal,
-  type LucideIcon,
-} from "lucide-react";
 import { PANELS } from "./panels";
 import PanelSlot from "./panels/PanelSlot";
-import { REPLICA_NAV, stopById } from "../tour/stops";
+import ReplicaRail from "./ReplicaRail";
+import { stopById } from "../tour/stops";
 import type { StopId, Workspace } from "../tour/types";
 
 /**
- * The Demo Replica's window: title bar, navigation rail, and the panel the
- * current stop shows.
+ * The Demo Replica's window: a title bar, the application's navigation rail, and
+ * the panel the current stop shows.
  *
- * The rail is the replica's own navigation, not the tour's — clicking Explorer
- * or Objects is a visitor exploring, and it is wired to the same stop state so
- * the caption under the window never describes a panel that is not on screen.
+ * **The shape is a ratio.** The window is a 16:9 screen — the shape of the
+ * desktop window the replica is a picture of — driven by the width the section
+ * already gives it (`max-w-6xl`), not by a pixel height that belonged to no
+ * window. The ratio is the box's own CSS, so the space is reserved from the served
+ * markup and nothing shifts when the island hydrates.
  *
- * Layout is one element for every viewport: the rail is a labelled strip above
- * the panel on a narrow screen and an icon column beside it from `md` up, and
- * the panel stacks the same way. There is no second, mobile-only copy of the
- * replica, which is what the old hero shipped (an island that never hydrated
- * under `md`, plus a screenshot).
+ * **One stated deviation, on a narrow viewport.** 16:9 of a 342px-wide phone is
+ * 192px — less than the 384px the replica already shipped as its compact height,
+ * and too short to show a panel's own toolbar and a row of data at once. A taller
+ * *ratio* below `md` cannot fix that either: the same rule would make the window
+ * ~900px tall at 767px wide, and the jump at the breakpoint would be worse than
+ * the problem. So the ratio keeps a 24rem **floor** (`min-h-96`, the height the
+ * compact window had) instead: on a phone the window is that tall, and the ratio
+ * takes over again as soon as the width gives 384px of height by itself (~683px
+ * wide). It is a floor, not a fixed height — nothing about the shape is pinned
+ * above it.
+ *
+ * **The rail is the app's, and only where the app has one.** In `App.tsx` the Home
+ * screen is the whole window — no shell, no rail — while every DB-viewer view is
+ * drawn beside `DbViewerSidebar`. So the rail is rendered for every stop except
+ * the Home panel, and on Home the panel takes the window's full width
+ * (`ReplicaRail.tsx` is the rail itself; this is where the decision lives).
+ *
+ * The rail is also the replica's own navigation, not the tour's: clicking Explorer
+ * or Home is a visitor exploring, wired to the same stop state so the caption
+ * under the window never describes a panel that is not on screen. The tour's own
+ * chrome — stop picker, caption, next step — stays outside the box, so a ratio can
+ * never clip it.
  */
-
-const RAIL_ICONS: Record<StopId, LucideIcon> = {
-  home: Home,
-  explorer: Database,
-  query: Terminal,
-  changes: DatabaseBackup,
-  visualizer: Share2,
-  objects: Boxes,
-  tools: DatabaseBackup,
-};
 
 interface ReplicaWindowProps {
   stopId: StopId;
@@ -45,10 +46,20 @@ interface ReplicaWindowProps {
 
 export default function ReplicaWindow({ stopId, workspace, onSelectStop }: ReplicaWindowProps) {
   const stop = stopById(stopId);
+  // The Home panel is a whole screen in the application, so it gets the window to
+  // itself. Derived from the panel rather than the stop id, so a second stop
+  // showing Home would get the same treatment.
+  const showsRail = stop.panel !== "home";
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--canvas)] text-left">
-      <div className="flex h-8 items-center gap-1.5 border-b border-[var(--border)] px-3">
+    <div
+      // The hook the tours' own tests find the box by, since jsdom lays nothing
+      // out: `tour/ReplicaWindow.test.tsx` holds the ratio, the scroll chain and
+      // the "chrome is outside" rule on this element.
+      data-replica-window=""
+      className="flex w-full aspect-[16/9] min-h-96 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--canvas)] text-left"
+    >
+      <div className="flex h-8 shrink-0 items-center gap-1.5 border-b border-[var(--border)] px-3">
         <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[var(--border)]" />
         <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[var(--border)]" />
         <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[var(--border)]" />
@@ -57,35 +68,8 @@ export default function ReplicaWindow({ stopId, workspace, onSelectStop }: Repli
         </span>
       </div>
 
-      <div className="flex h-96 flex-col md:h-120 md:flex-row">
-        <nav
-          aria-label="Demo replica navigation"
-          className="flex shrink-0 flex-wrap items-center gap-1 border-b border-[var(--border)] p-1.5 md:w-12 md:flex-col md:flex-nowrap md:items-stretch md:border-b-0 md:border-r"
-        >
-          {REPLICA_NAV.map((id) => {
-            const item = stopById(id);
-            const Icon = RAIL_ICONS[id];
-            const active = id === stopId;
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-label={item.label}
-                aria-current={active ? "page" : undefined}
-                title={item.label}
-                onClick={() => onSelectStop(id)}
-                className={`flex shrink-0 items-center gap-1.5 rounded px-2 py-1 text-[10px] md:justify-center ${
-                  active
-                    ? "bg-[var(--surface-raised)] text-[var(--accent)]"
-                    : "text-[var(--text-muted)] hover:bg-[var(--surface)] hover:text-[var(--text)]"
-                }`}
-              >
-                <Icon size={12} />
-                <span className="md:hidden">{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
+      <div className="flex min-h-0 flex-1">
+        {showsRail && <ReplicaRail stopId={stopId} onSelectStop={onSelectStop} />}
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {/* Keyed by panel: switching stops starts a fresh pending/failure state,

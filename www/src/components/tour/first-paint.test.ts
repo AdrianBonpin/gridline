@@ -273,18 +273,34 @@ describe.skipIf(!built && !required)("the guided tour is in the served markup", 
       "the island's wrapper is display:none at some breakpoint",
     ).toEqual([]);
 
-    // And the compact layout is the same instance: the rail's destination labels
-    // are shown on a narrow viewport and dropped when the rail becomes the
-    // application's icon column.
-    expect(hero, "the replica's compact rail is not in the served markup").toContain("md:hidden");
+    // The replica window's shape is CSS on the served markup, so its space is
+    // reserved before any script runs: a ratio box cannot shift the page it is
+    // in when the island hydrates. A pixel height would reserve a different
+    // amount than the hydrated window takes.
+    expect(hero, "the replica window reserves no shape in the served markup").toContain(
+      "aspect-[16/9]",
+    );
   });
 
   it("names the tour for assistive technology without a script", () => {
     const hero = heroMarkup();
     expect(hero).toContain('aria-label="Guided tour"');
-    expect(hero, "the replica's own navigation is not labelled").toContain(
+  });
+
+  /**
+   * The served hero is the Home stop, and in the application Home is a whole
+   * screen: `App.tsx` renders `HomeScreen` with no shell, and the rail belongs to
+   * the DB viewer. So the first paint carries no rail — the replica draws it when
+   * a visitor leaves Home (`hero/ReplicaRail.tsx`), which is a hydrated state and
+   * deliberately not in the served markup. The rail's own labelling and contents
+   * are held by `tour/ReplicaRail.test.tsx`.
+   */
+  it("serves the Home stop without the DB viewer's rail", () => {
+    const hero = heroMarkup();
+    expect(hero, "the served Home screen draws a navigation rail").not.toContain(
       'aria-label="Demo replica navigation"',
     );
+    expect(hero, "the served hero does not show the Home panel").toContain("Home panel");
   });
 });
 

@@ -243,17 +243,6 @@ const REVIEWED_HIDDEN_STATE = [
       "the other is the alternative the button offers",
   },
   {
-    scope: "media",
-    selector: ".md:hidden",
-    property: "display",
-    value: "none",
-    reason:
-      "the compact half of the demo replica's navigation rail: each destination carries its " +
-      "label while the rail is a horizontal strip, and the label is dropped once the rail " +
-      "becomes the icon column it is in the application. The replica itself is served to every " +
-      "viewport; nothing is hidden in place of showing it",
-  },
-  {
     scope: "base",
     selector: ".faq-summary::-webkit-details-marker",
     property: "display",
