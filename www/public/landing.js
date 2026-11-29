@@ -208,8 +208,8 @@
   const hero = document.querySelector(".hero-animate");
   if (hero) hero.classList.add("is-revealed");
 
-  const heroScreenshot = document.querySelector(".hero-screenshot");
-  if (heroScreenshot) heroScreenshot.classList.add("is-revealed");
+  const heroTour = document.querySelector(".hero-tour");
+  if (heroTour) heroTour.classList.add("is-revealed");
 
   const sections = document.querySelectorAll(".section-animate");
   if ("IntersectionObserver" in window) {

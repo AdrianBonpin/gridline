@@ -155,7 +155,7 @@ html.light {
 /* Timings are Declared Scale steps (DESIGN.md → Motion): `reveal` for one
    entrance, `stagger` between the hero's lines, `scene` for its larger subject. */
 .hero-animate.is-revealed > *,
-.hero-screenshot.is-revealed,
+.hero-tour.is-revealed,
 .section-animate.is-revealed > * {
   animation: reveal-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -172,7 +172,7 @@ html.light {
   animation-delay: 0.3s;
 }
 
-.hero-screenshot.is-revealed {
+.hero-tour.is-revealed {
   animation-duration: 0.7s;
   animation-delay: 0.3s;
 }
@@ -180,7 +180,7 @@ html.light {
 /* No entrance at all for a visitor who asked for less motion. */
 @media (prefers-reduced-motion: reduce) {
   .hero-animate.is-revealed > *,
-  .hero-screenshot.is-revealed,
+  .hero-tour.is-revealed,
   .section-animate.is-revealed > * {
     animation: none;
   }
