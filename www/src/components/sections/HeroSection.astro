@@ -52,6 +52,36 @@ const { version } = Astro.props;
     </div>
 
     <div class="hero-tour mt-14 md:mt-20 mx-auto max-w-6xl">
+      {/*
+        The tour's own chrome is script-driven, so a scriptless visitor is not
+        offered it.
+
+        This is the same judgement the navigation records at its own `<noscript>`
+        rule (`chrome/SiteNav.astro`), applied to the eight controls the tour
+        serves: one button per stop (seven) plus the pause control. All eight run
+        `tour/TourIsland.tsx` and nothing else — with no script a dot cannot change
+        the stop, and the pause button cannot stop a tour that does not walk, so
+        each one is a control that provably cannot do what its label says.
+        Removing them is what keeps the page honest.
+
+        The *content* is untouched and stays fully visible: the stop's description
+        (`<p aria-live>` in the island) and the Demo Replica it describes, with
+        every panel in it. Content is never hidden in anticipation of a script; a
+        control that cannot work without one is not content.
+
+        `[data-tour-controls]` is the group `TourIsland` marks around exactly those
+        two things (the dot list and the pause button), so the rule hides the
+        controls as one object instead of enumerating its buttons. Reviewed by
+        `src/lib/no-js-visibility.test.ts`, which also fails if the marked group
+        stops being the thing these controls live in.
+      */}
+      <noscript>
+        <style is:inline>
+          [data-tour-controls] {
+            display: none;
+          }
+        </style>
+      </noscript>
       <TourIsland client:visible />
     </div>
 

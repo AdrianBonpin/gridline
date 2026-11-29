@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
+import { TOUR_STOPS } from "../components/tour/stops";
 import { faqItems } from "../data/faq";
 import {
   BUILT_INDEX,
@@ -390,7 +391,9 @@ const REVIEWED_HIDDEN_MARKUP: ReadonlyArray<{ found: string; reason: string }> =
 // --- `<noscript>`: the one hiding rule only a scriptless visitor is served ---
 
 /**
- * The site serves one `<noscript>` block, and it hides something on purpose.
+ * The site serves two `<noscript>` blocks, and both hide something on purpose:
+ * the navigation's theme toggle, and the Guided Tour's eight script-driven
+ * controls.
  *
  * That needs saying plainly, because it looks like the rule this whole file
  * exists to enforce. It is the opposite of it. The rule is about **content**:
@@ -427,7 +430,45 @@ const REVIEWED_NOSCRIPT_RULES = [
       "menu is a native `<details>`, so both work with no script at all. What is hidden is a " +
       "control, never content (`chrome/SiteNav.astro` states the distinction at the rule itself)",
   },
+  {
+    selector: "[data-tour-controls]",
+    declarations: ["display:none"],
+    reason:
+      "the Guided Tour's own chrome (`tour/TourIsland.tsx`, removed by the `<noscript>` rule in " +
+      "`sections/HeroSection.astro`): seven stop dots and one pause control, every one of which is a " +
+      "button that only runs the island's JavaScript. With no script a dot cannot change the stop and " +
+      "the pause control cannot stop a tour that never walks, so a scriptless visitor is served eight " +
+      "controls that provably cannot do what their labels say — the inert control this project's tour " +
+      "tests fail a panel for, and the same judgement as the theme toggle above. What is hidden is the " +
+      "group the island marks around exactly those controls (`[data-tour-controls]`, one object rather " +
+      "than eight selectors); the stop's description and the Demo Replica with every panel in it are " +
+      "content and stay fully visible. The review below also fails if the marked group stops " +
+      "containing those controls, so the rule cannot silently hide nothing",
+  },
 ] as const;
+
+/**
+ * The element that carries `attribute`, from its opening tag to the close of its
+ * own tag.
+ *
+ * The same tag counting `mobile-nav.test.ts` does for an `id`: a regex cannot
+ * find the end of a `<div>` that nests other `<div>`s, and the tour's controls
+ * live in one.
+ */
+function elementWithAttribute(html: string, attribute: string): string | null {
+  const open = new RegExp(`<(\\w+)\\b[^>]*\\b${attribute}\\b[^>]*>`).exec(html);
+  if (!open) return null;
+  const tag = open[1];
+  const start = open.index;
+  const token = new RegExp(`<${tag}\\b[^>]*>|</${tag}>`, "g");
+  token.lastIndex = start;
+  let depth = 0;
+  for (let match = token.exec(html); match; match = token.exec(html)) {
+    depth += match[0].startsWith("</") ? -1 : 1;
+    if (depth === 0) return html.slice(start, match.index + match[0].length);
+  }
+  return null;
+}
 
 /**
  * The `<noscript>` blocks on a page: the CSS each one carries, and whatever else it
@@ -536,6 +577,51 @@ describe("a `<noscript>` rule hides a control that cannot work, never content", 
         ).toBe(true);
       }
     }
+  });
+
+  it("the tour's rule reaches the eight controls it removes, and nothing else", () => {
+    // A rule is only a review of a *control* if it actually hides one. A selector
+    // that matched nothing would pass the set comparison above while leaving eight
+    // dead buttons on the page, so the group is read out of the served markup and
+    // judged: the two script-driven things are inside it, and the content is not.
+    const tourPages = pages.filter((page) => page.html.includes("data-tour-controls"));
+    expect(tourPages.map((page) => page.page), "no served page renders the Guided Tour").toEqual([
+      "index.html",
+    ]);
+
+    const controls = elementWithAttribute(tourPages[0].html, "data-tour-controls");
+    expect(controls, "[data-tour-controls] is not served, so the rule hides nothing").not.toBeNull();
+    expect(controls!, "the guided-tour dot list is not inside the hidden group").toContain(
+      'aria-label="Guided tour"',
+    );
+    expect(controls!, "the pause control is not inside the hidden group").toContain(
+      "data-tour-advance",
+    );
+    // One button per stop plus the pause control: the eight the review counted.
+    expect(TOUR_STOPS.length).toBe(7);
+    expect(
+      controls!.match(/<button\b/g) ?? [],
+      "the hidden group does not hold exactly the tour's own controls",
+    ).toHaveLength(TOUR_STOPS.length + 1);
+
+    // Content stays: the stop's description is a sibling of the group, not inside
+    // it, and no replica panel is swept up with the buttons.
+    expect(controls!, "the hidden group carries the stop's description").not.toContain(
+      'aria-live="polite"',
+    );
+    expect(controls!, "the hidden group carries a panel's content").not.toContain('role="region"');
+
+    // And the rule is only where the controls are: the nav's rule is on every
+    // page, this one is on the page that serves the tour.
+    const offTour = pages.filter(
+      (page) =>
+        page.page !== "index.html" &&
+        noscriptBlocks(page.html).some((block) => block.css.includes("[data-tour-controls]")),
+    );
+    expect(
+      offTour.map((page) => page.page),
+      "a page that renders no Guided Tour serves a rule for its controls",
+    ).toEqual([]);
   });
 });
 

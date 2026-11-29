@@ -202,15 +202,12 @@
     if (!keepLabel) downloadBtn.textContent = DOWNLOAD_LABELS[visitorPlatform];
   });
 
-  // Nav scroll background
+  // Nav scroll state: the surface is the stylesheet's (global.css) so the bar is
+  // legible with no script; this only adds the tint shown once the page moves.
   const nav = document.getElementById("nav");
   function onScroll() {
     if (!nav) return;
-    if (window.scrollY > 40) {
-      nav.classList.add("bg-[var(--surface)]", "backdrop-blur-md", "border-b", "border-[var(--border)]");
-    } else {
-      nav.classList.remove("bg-[var(--surface)]", "backdrop-blur-md", "border-b", "border-[var(--border)]");
-    }
+    nav.classList.toggle("is-scrolled", window.scrollY > 40);
   }
   window.addEventListener("scroll", onScroll, { passive: true });
   onScroll();

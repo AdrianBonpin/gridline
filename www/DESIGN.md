@@ -634,6 +634,17 @@ colour and its own spacing steps — and nothing that is not declared.
   the body step 6. The chevron turns with the `base` duration.
 - **Navigation link** (`.nav-link`): `--text-muted`, `--text` on hover, and a 1px accent underline that
   grows with `base`. No pill, no background.
+- **Navigation bar** (`#nav`): `--surface` composited over the opaque `--bg`, so the fixed bar reads as a
+  quiet surface instead of a hole in the page. **The base state paints**, in the stylesheet: the bar sits
+  over the copy the moment a visitor scrolls, and it used to have no background at all until a script
+  added one, so a visitor whose script never ran read the page through the wordmark. Once the page has
+  moved, `landing.js` only *adds* `is-scrolled` — the tint steps up to `--surface-elevated` and the
+  hairline appears. It is not a translucent blur: glass is legible only while its blur renders, and an
+  engine without `backdrop-filter` would get the see-through bar the base state exists to prevent.
+- **Body link** (`BODY_LINK_CLASS`, shared by `/roadmap` and `/changelog`): `--primary`, `--primary-hover`
+  on hover, and an underline. The underline is load-bearing rather than decorative — a link inside
+  `--text-muted` prose is otherwise the same grey as the sentence around it, and WCAG 1.4.1 does not let
+  colour alone carry the meaning.
 - **Labels**: mono, `xs`, `tracking-label`, `--accent` when it names a section and `--text-muted` when
   it names a value. A label is not a badge: no border, no background, no radius.
 

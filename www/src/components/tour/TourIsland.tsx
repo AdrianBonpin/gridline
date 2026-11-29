@@ -155,7 +155,18 @@ export default function TourIsland() {
           {stop.caption}
         </p>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-4">
+        {/*
+          The two controls below are the tour's own chrome, and **both need a
+          script**: the dots pick a stop and the pause button stops/restarts the
+          dwell, and with no script neither has anything to do (the served stop is
+          the one the page shows, and nothing advances). `data-tour-controls` marks
+          the group so a `<noscript>` rule in `sections/HeroSection.astro` can
+          remove it, exactly as the navigation removes its theme toggle: a control
+          that provably cannot work is a false claim about the page, while the
+          stop's description (the `<p aria-live>` above) and the replica itself are
+          content and stay fully visible.
+        */}
+        <div data-tour-controls="" className="flex shrink-0 flex-wrap items-center gap-4">
           {/* One target per stop, 40×40 (`p-4` around an 8px dot): the dot stays
               the 8px mark the design draws, while the thing a thumb aims at is
               `p-4` of padding around it — 24×24 was the AA floor and no more.

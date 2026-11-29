@@ -40,6 +40,23 @@ export function escapeHtml(text: string): string {
 /** The subset, in one pass: code span, link, bold, italic. */
 const INLINE = /(`[^`]+`)|(\[[^\]]+\]\([^)]+\))|(\*\*[^*]+\*\*)|(\*[^*]+\*)/g;
 
+/**
+ * How a link **inside rendered prose** looks, in one place.
+ *
+ * Both Markdown-sourced pages paint links the same way, so both name this
+ * constant rather than each writing the classes out: the accent colour says
+ * "link", and the underline is the affordance that does not depend on seeing
+ * colour — on `/roadmap` the links sit inside `--text-muted` copy, where a colour
+ * alone was measured at `rgb(95, 95, 95)` with `text-decoration: none`, i.e. 41 of
+ * the page's 44 links were indistinguishable from the sentence around them.
+ *
+ * It is the page's appearance, not the renderer's decision (hence an option on
+ * `renderInlineMarkdown` and not a rule inside it), but it is one appearance and
+ * it lives here so `/roadmap` and `/changelog` cannot drift apart.
+ */
+export const BODY_LINK_CLASS =
+  "text-[var(--primary)] hover:text-[var(--primary-hover)] underline";
+
 export interface InlineMarkdownOptions {
   /**
    * Where a link points on the page being rendered. The default is the href the
@@ -53,7 +70,7 @@ export interface InlineMarkdownOptions {
    * Class(es) for a rendered `<a>`, or omitted for none. The page owns how a
    * link looks — the roadmap and the changelog want the same accent colour but
    * declare it in their own markup, and `roadmap.ts` must keep emitting the HTML
-   * its tests already assert.
+   * its tests already assert. `BODY_LINK_CLASS` above is that one appearance.
    */
   linkClass?: string;
 }

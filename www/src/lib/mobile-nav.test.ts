@@ -172,7 +172,11 @@ describe.skipIf(!built && !required)(`the phone's navigation (${BUILD_HINT})`, (
         //     and the disclosure's script only *closes* it after a click);
         //   · `data-download` upgrades the Download label and href from
         //     `landing.js`, and without it the anchor is still `/#download`.
-        const served = withoutComments(html);
+        // The blocks this test is about are the *navigation's*: the page serves a
+        // second one inside the hero (the Guided Tour's script-driven controls,
+        // reviewed by `no-js-visibility.test.ts`), and that one is not the
+        // navigation's business. Read the nav's own markup, not the page's.
+        const served = withoutComments(nav);
         const blocks = [...served.matchAll(/<noscript\b[^>]*>([\s\S]*?)<\/noscript>/gi)].map(
           (match) => match[1],
         );

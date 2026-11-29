@@ -209,6 +209,28 @@ describe.skipIf(!built && !required)("the feature section states the argument on
   });
 });
 
+describe.skipIf(!built && !required)("the demonstration's copy reads as a sentence", () => {
+  const served = decodeEntities(stripComments(builtIndexHtml)).replace(/\s+/g, " ");
+
+  it("never serves the edit sentence without its relative clause", () => {
+    // The sentence this flow once had to correct lived in the Features section's
+    // "Edit a cell" beat: "Double-click a cell the application would let you
+    // write." — missing its "that", so "the application" read as the direct
+    // object of "Double-click a cell" and the clause had no subject for "would
+    // let". The beat list is gone (the section stopped re-telling the story, see
+    // the first describe in this file), so the wording is no longer served at
+    // all; what remains worth asserting is that the broken construction cannot
+    // come back with it — the page must never carry it, in any section, while
+    // the corrected sentence is what an edit would have to restore.
+    expect(
+      served,
+      'the page serves "Double-click a cell the application would let you write" — a sentence ' +
+        'missing its relative clause\'s "that"; the edit beat reads "…a cell THAT the application ' +
+        'would let you write"',
+    ).not.toMatch(/Double-click a cell the application\b/);
+  });
+});
+
 describe.skipIf(!built && !required)("every timeline step is in the served HTML, in order", () => {
   it("serves one step per data entry, in the data's order", () => {
     const timeline = decodeEntities(stripComments(section(builtIndexHtml, "timeline")));
