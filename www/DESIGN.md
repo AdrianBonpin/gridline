@@ -42,12 +42,15 @@ Site source under `www/`: every page, layout, component, data module and stylesh
 the first-party script in `www/public`. Third-party vendored bundles in `www/public/vendor/` are not
 site design and are not read.
 
-Two paths are exempt, and stay exempt only by being declared here — an exemption whose glob matches no
+Three paths are exempt, and stay exempt only by being declared here — an exemption whose glob matches no
 file fails the suite, so it cannot quietly grow. They are deliberately narrow: the Demo Replica's own
 chrome, and the token layer it is written in, belong to the application, while the Guided Tour's chrome
 around it — the stop picker, the caption, the scripted next step — is page furniture and lives in
 `src/components/tour/**`, where this document governs it. The replica's token layer is the second entry
-for the same reason: it carries the application's `@theme` values, not the site's.
+for the same reason: it carries the application's `@theme` values, not the site's. The third is the
+themes-and-accents showcase's palette: ten accent presets and two theme palettes are the application's
+own colours, shown as pictures of the app, so they are declared and painted in one bounded stylesheet
+while the showcase's layout, spacing and states stay here, in the site's tokens.
 
 ```json design-scale
 {
@@ -60,6 +63,10 @@ for the same reason: it carries the application's `@theme` values, not the site'
     {
       "glob": "src/styles/replica.css",
       "reason": "The Demo Replica's token layer: the desktop application's own `@theme` — its palette (--color-canvas, --color-surface, --color-surface-raised, --color-border, --color-border-hover, --color-text, --color-text-muted, --color-accent and its hover/muted shades), its type stack and its two animations — declared under the app's names so `www/src/components/hero/**` can be written in the class names the app writes (`bg-canvas`, `border-border`, `text-text-muted`, `font-heading`) and render the app's values rather than the website's, with nothing substituted. Its authority is desktop/src/index.css, not this document — and the app's values must not be restated as site scale, which is exactly why they live in a stylesheet of their own instead of in the site's @theme block. It declares no site token, and no site source outside the replica's own subtree reads any of its utilities."
+    },
+    {
+      "glob": "src/styles/app-preview.css",
+      "reason": "The themes-and-accents showcase's palette: the desktop application's ten accent presets (in AccentPicker.tsx's order) and its two theme palettes (desktop/src/index.css's @theme and :root.light), declared under names of their own (--accent-1…--accent-10, --app-*…) and painted into three miniature app windows by src/components/sections/ThemeShowcase.astro. Its authority is the application: the request was to show the themes and accents the app actually ships, so judging these values against the website's scale would make the picture wrong. The exemption is the palette only — layout, spacing, radii, motion and the picker's checked/focus states stay in the component and in global.css, written from the site's tokens; the file declares no site token, every selector it writes is scoped to .app-palette or .app-mock, and src/lib/theme-showcase.test.ts fails if it grows a value the application does not declare."
     }
   ]
 }
