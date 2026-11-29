@@ -4,15 +4,22 @@
  *
  * The field is one decorative canvas behind the page (spec → Implementation
  * Decisions → Background Field; ticket 15). It carries no information, so the
- * only things worth pinning in code are its *limits*: how many nodes exist, how
- * far a node drifts and over which declared duration, how a pointer may disturb
- * it, when a loop is allowed to run at all, and what counts as a connecting
- * line. Those live here as pure functions and constants, and
- * `backgroundField.test.ts` pins them; `backgroundFieldRuntime.ts` is the thin
- * layer that turns them into pixels, and `background-field-contract.test.ts`
- * judges the served markup and the shipped bytes.
+ * only things worth pinning in code are its *limits*: how many particles exist,
+ * how far one drifts and over which declared duration, how a pointer may disturb
+ * it, and when a loop is allowed to run at all. Those live here as pure
+ * functions and constants, and `backgroundField.test.ts` pins them;
+ * `backgroundFieldRuntime.ts` is the thin layer that turns them into pixels, and
+ * `background-field-contract.test.ts` judges the served markup and the shipped
+ * bytes.
  *
- * Two rules shape the numbers below:
+ * It is a **particle field: dots and nothing else.** There are no connecting
+ * lines, no edges and no node graph — the field must never read as a network
+ * diagram floating behind the copy. That is a hard rule, not a matter of taste,
+ * and it is enforced three ways: this module exports no line machinery, the
+ * runtime never strokes the canvas, and the contract test greps the shipped
+ * chunk for a stroke call.
+ *
+ * Two further rules shape the numbers below:
  *
  * 1. **It is a background, never a glow.** Peak alpha stays low enough that body
  *    text above the field keeps far more contrast than WCAG AA asks for, in both
@@ -26,32 +33,31 @@
 /** The two themes the site serves, as the field sees them. */
 export type FieldTheme = "dark" | "light";
 
-/** How one theme is drawn. Both themes declare the same names, like the site's tokens. */
+/**
+ * How one theme is drawn. Both themes declare the same name, like the site's
+ * tokens — and, since the field's composition is one, `dotAlpha` is the *only*
+ * thing that differs between them.
+ */
 export interface FieldThemeParams {
-  /** How many nodes the field seeds. The spec's range is ~40–60. */
+  /**
+   * How many particles the field seeds. The spec's range is ~40–60, and both
+   * themes draw the same count.
+   */
   nodeCount: number;
-  /** Peak alpha of a node dot. */
+  /** Peak alpha of one particle. The themes' only difference. */
   dotAlpha: number;
-  /** Peak alpha of a connecting line (before the distance falloff). */
-  lineAlpha: number;
-  /** Two nodes further apart than this are not connected. */
-  linkDistancePx: number;
-  /** How far the pointer's influence reaches. */
-  pointerRadiusPx: number;
-  /** The drift velocity a pointer pushes into a nearby node, in px per second. */
-  pointerStrengthPxPerSecond: number;
 }
 
-/** The viewport the nodes live in, in CSS pixels. */
+/** The viewport the particles live in, in CSS pixels. */
 export interface FieldBounds {
   w: number;
   h: number;
 }
 
 /**
- * One node: a position, the constant drift velocity it was seeded with, and the
- * temporary influence velocity a passing pointer adds. Keeping the influence as
- * a second velocity is what lets it decay without disturbing the drift.
+ * One particle: a position, the constant drift velocity it was seeded with, and
+ * the temporary influence velocity a passing pointer adds. Keeping the influence
+ * as a second velocity is what lets it decay without disturbing the drift.
  */
 export interface FieldNode {
   x: number;
@@ -69,30 +75,33 @@ export interface FieldPointer {
   active: boolean;
 }
 
-/** One connecting line: the two nodes it joins, and the alpha to draw it at. */
-export interface FieldLink {
-  from: number;
-  to: number;
-  alpha: number;
-}
-
 /**
  * The field's whole parameter block. Every number here is a decision the ticket
  * asks for, so they are named rather than buried in the runtime.
  */
 export const BACKGROUND_FIELD = {
   /**
+   * How many particles the field seeds.
+   *
+   * 56 rather than the 48 the field seeded while it also drew connecting lines:
+   * the lines were carrying half the field's visible density, so with them gone
+   * the dots have to hold the surface on their own. 56 is still inside the
+   * spec's ~40–60 rather than pushed to its ceiling, and it is one number for
+   * both themes — the composition is not a contrast lever, the ink is.
+   */
+  nodeCount: 56,
+  /**
    * The device pixel ratio is capped at 2: a 3× phone would otherwise paint a
    * 3× bitmap of decoration for no visible gain, and the field is the last
    * thing on the page that should cost memory.
    */
   dprCap: 2,
-  /** Node radius in CSS pixels. A dot, not a bubble. */
+  /** Particle radius in CSS pixels. A dot, not a bubble. */
   dotRadiusPx: 1.5,
   /**
    * The longest frame the loop will integrate. A backgrounded tab hands back
    * one huge timestamp on resume; capping it keeps the drift continuous instead
-   * of teleporting every node across the screen in one step.
+   * of teleporting every particle across the screen in one step.
    */
   maxFrameMs: 32,
   /**
@@ -101,6 +110,13 @@ export const BACKGROUND_FIELD = {
    * same vocabulary as the rest of the page.
    */
   driftStepPx: 8,
+  /** How a pointer may disturb the field. Shared by both themes: it moves dots, it does not repaint them. */
+  pointer: {
+    /** How far the pointer's influence reaches. */
+    radiusPx: 168,
+    /** The drift velocity a pointer pushes into a nearby particle, in px per second. */
+    strengthPxPerSecond: 48,
+  },
   motion: {
     /** `DESIGN.md` → Motion `cinematic`: how long one drift step takes (8px/s). */
     driftMs: 1000,
@@ -114,35 +130,25 @@ export const BACKGROUND_FIELD = {
      * brightest — body copy still clears 10:1 there, where AA asks for 4.5:1.
      */
     dark: {
-      nodeCount: 48,
       dotAlpha: 0.3,
-      lineAlpha: 0.28,
-      linkDistancePx: 132,
-      pointerRadiusPx: 168,
-      pointerStrengthPxPerSecond: 48,
     },
     /**
-     * Light is the field's settled light-theme treatment (spec → Open
-     * Questions): lighter and sparser rather than "none". A dark mark on #fafafa
-     * costs more contrast than a light mark on #0a0a0a, so light seeds 40 nodes
-     * (still inside the spec's range), links them over a shorter distance and
-     * draws both dots and lines at a lower peak alpha. Worst case under text is
-     * about #dcdcdc, leaving body copy near 13:1.
+     * Light is the same field drawn quieter, not a different field. A dark mark
+     * on #fafafa costs more contrast than a light mark on #0a0a0a, so the light
+     * theme's ink is weaker: worst case under text is about #dcdcdc, leaving body
+     * copy near 13:1. With the connecting lines gone there is no second layer to
+     * thin out, so light now seeds the same 56 particles over the same geometry
+     * and differs in exactly one value.
      */
     light: {
-      nodeCount: 40,
       dotAlpha: 0.2,
-      lineAlpha: 0.16,
-      linkDistancePx: 104,
-      pointerRadiusPx: 152,
-      pointerStrengthPxPerSecond: 36,
     },
   },
 } as const;
 
 /** The theme parameters for a theme, copied so a caller cannot mutate the block. */
 export function themeParams(theme: FieldTheme): FieldThemeParams {
-  return { ...BACKGROUND_FIELD.themes[theme] };
+  return { nodeCount: BACKGROUND_FIELD.nodeCount, dotAlpha: BACKGROUND_FIELD.themes[theme].dotAlpha };
 }
 
 /**
@@ -169,7 +175,7 @@ export function driftSpeedPxPerSecond(): number {
   return BACKGROUND_FIELD.driftStepPx / (BACKGROUND_FIELD.motion.driftMs / 1000);
 }
 
-/** Wrap a coordinate back into `[0, size)`, so a node leaves one edge and enters the other. */
+/** Wrap a coordinate back into `[0, size)`, so a particle leaves one edge and enters the other. */
 function wrap(value: number, size: number): number {
   if (!Number.isFinite(value)) return 0;
   if (size <= 0) return 0;
@@ -178,7 +184,7 @@ function wrap(value: number, size: number): number {
 }
 
 /**
- * Seed `count` nodes across the viewport: a random position and a drift in a
+ * Seed `count` particles across the viewport: a random position and a drift in a
  * random direction at the declared speed. `random` is injected so a test can
  * reproduce a field exactly.
  */
@@ -202,10 +208,10 @@ export function seedNodes(bounds: FieldBounds, count: number, random: () => numb
 /**
  * Advance the field by one frame.
  *
- * Three things happen per node, in this order: the previous influence decays
+ * Three things happen per particle, in this order: the previous influence decays
  * (with the declared `base` time constant), a pointer inside its radius pushes
- * *away* from itself (never onto the node — the field leans away from the
- * cursor, it does not chase it), and the node moves by drift plus whatever
+ * *away* from itself (never onto the particle — the field leans away from the
+ * cursor, it does not chase it), and the particle moves by drift plus whatever
  * influence is left. Influence is capped to a small velocity, so a pointer
  * parked in one place makes a soft local ripple rather than a hole.
  */
@@ -214,9 +220,8 @@ export function stepNodes(
   frameMs: number,
   bounds: FieldBounds,
   pointer: FieldPointer | null,
-  theme: FieldTheme,
 ): void {
-  const params = themeParams(theme);
+  const { radiusPx, strengthPxPerSecond } = BACKGROUND_FIELD.pointer;
   const frame = Number.isFinite(frameMs)
     ? Math.max(0, Math.min(frameMs, BACKGROUND_FIELD.maxFrameMs))
     : 0;
@@ -231,9 +236,9 @@ export function stepNodes(
       const dx = node.x - pointer.x;
       const dy = node.y - pointer.y;
       const distance = Math.hypot(dx, dy);
-      if (distance > 0 && distance < params.pointerRadiusPx) {
-        const proximity = 1 - distance / params.pointerRadiusPx;
-        const push = params.pointerStrengthPxPerSecond * proximity * (1 - decay);
+      if (distance > 0 && distance < radiusPx) {
+        const proximity = 1 - distance / radiusPx;
+        const push = strengthPxPerSecond * proximity * (1 - decay);
         node.ix += (dx / distance) * push;
         node.iy += (dy / distance) * push;
       }
@@ -242,32 +247,6 @@ export function stepNodes(
     node.x = wrap(node.x + (node.vx + node.ix) * seconds, bounds.w);
     node.y = wrap(node.y + (node.vy + node.iy) * seconds, bounds.h);
   }
-}
-
-/**
- * The alpha of a line between two nodes `distancePx` apart: the theme's peak
- * alpha at zero distance, fading to nothing at the link distance. A line is
- * drawn only when this returns a positive number, which is what keeps the
- * connections occasional rather than a mesh.
- */
-export function linkAlpha(distancePx: number, theme: FieldTheme): number {
-  if (!Number.isFinite(distancePx) || distancePx < 0) return 0;
-  const params = themeParams(theme);
-  if (distancePx >= params.linkDistancePx) return 0;
-  return params.lineAlpha * (1 - distancePx / params.linkDistancePx);
-}
-
-/** Every pair of nodes close enough to be joined, with the alpha to draw it at. */
-export function linkPairs(nodes: FieldNode[], theme: FieldTheme): FieldLink[] {
-  const links: FieldLink[] = [];
-  for (let from = 0; from < nodes.length; from += 1) {
-    for (let to = from + 1; to < nodes.length; to += 1) {
-      const distance = Math.hypot(nodes[from].x - nodes[to].x, nodes[from].y - nodes[to].y);
-      const alpha = linkAlpha(distance, theme);
-      if (alpha > 0) links.push({ from, to, alpha });
-    }
-  }
-  return links;
 }
 
 /**
