@@ -64,7 +64,8 @@ const WHOLE_TOUR_BUDGET_BYTES = 200 * 1024;
  * It is an amendment, not a renegotiation by whoever needed room: `@xyflow/react`
  * ships as one pre-bundled module that does not tree-shake, so React Flow alone is
  * ~60 KB gzip and the panel's own shell, cards, edges and generated layout sit on
- * top of it. Measured on `www/dist`: 62,461 B under Node, 63,171 B under Bun. The
+ * top of it. Measured on `www/dist` after the replica's port of the app's chrome:
+ * 63,206 B under Node, 63,917 B under Bun (the shell plus the diagram chunk). The
  * decision and its numbers are recorded in the spec's amendment and in ADR 0007;
  * a change that pushes past 66,560 B is a defect again.
  */
