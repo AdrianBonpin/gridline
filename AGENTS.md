@@ -256,6 +256,20 @@ If a new release ref is ever needed, repeat steps 1–3 for it — an unprotecte
 - **The deploy needs Railpack 0.39.0 or newer — do not let the platform regress it.** The build log's first line prints the version (`│ Railpack x.y.z │`), so that is how to tell what the host actually ran. An older Railpack breaks this deploy two ways, and only the first one is fixed by declaring no `deploy.inputs`: (1) it installs caddy inside `packages:mise` and emits no `packages:caddy` step, so an explicit `deploy.inputs` entry naming that step fails the image build with `lstat /railpack/caddy: no such file or directory` (this is what took production down); (2) it ignores `Staticfile`'s `index_fallback: false` and always appends an `/index.html` fallback to `try_files`, so an unmatched path answers **200 with the home page** (a soft 404) instead of the site's `404.html`. Verified 2026-11: on 0.39.0 a `railpack build` + `docker run` serves `/` 200, `/changelog` 200, an unmatched path the site's 404 page, `/_astro/*` assets 200, all from `www/dist`; on 0.15.4 the same config builds but that unmatched path is the soft 404.
 - **What CI cannot see.** CI never builds through Railpack, so a change here is proven by the deploy log (a `staticfile` plan, those `install …` / `build the website` commands, `www/dist` in the image) and by the deployed origin — not by the `checks` job.
 
+**What must trigger a deploy.** The platform's watch-path list decides when a build runs; with a root build context, `www/**` alone is no longer the whole input. The complete set, and why each one is in it:
+
+| Path | Why it must be watched |
+| :--- | :--- |
+| `www/**` | the site's source |
+| `package.json`, `bun.lock` | the build runs `bun install --frozen-lockfile` at the **repository root**, so a dependency change alters the built site |
+| `.bun-version` | the exact Bun the build installs (`mise install-into bun@$(cat .bun-version)`), which decides the lockfile format it can read |
+| `railpack.json`, `Staticfile` | the deploy plan and its static root — an edit to either changes the build or the served tree |
+| `ROADMAP.md` | **not a deploy input today**: the site's footer links to the file on GitHub and nothing in `www/` reads it. The landing-page overhaul adds a `/roadmap` page rendered from this file **at build time, from the repository root**, and from that point a roadmap edit must redeploy — watching it now is harmless and the dependency arrives with that page |
+
+**What must not be watched.** `desktop/**` is not an input to this deploy, so watching it would redeploy the website on every application commit for no reason; and a path outside the list above must stay unwatched, because the build reads none of it — a path earns a place in the list only by changing what the build produces. `www/bun.lock` stays off it too: the deploy installs the **root** `bun.lock`, not that file.
+
+**Why this is written down.** With a `www/**`-only watch path, #179 — which changed only the root deploy plan (`railpack.json` and this file) — produced **no deployment at all**, so a deploy fix looks like it had no effect until someone redeploys by hand. The watch path is the one part of this deploy that lives **outside the repository**, which is why the required set is stated here: no test in CI can assert it.
+
 **Website (`www/`) deps — keep the standalone lockfile in sync:** `www/` is a bun workspace member, so `bun add` updates the **root** `bun.lock`, which is what the deploy installs. The **standalone `www/bun.lock`** is no longer a deploy input: it exists so `www/` can still be installed and built **on its own** (an isolated `bun install` inside `www/`), and it is the graph Dependabot's `/www` entry updates. After adding/removing a dep in `www/`, regenerate `www/bun.lock` so an isolated build stays reproducible and that Dependabot entry keeps describing a real graph:
 
 ```bash
