@@ -75,6 +75,12 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
   {
+    // The beverage word is brand voice, not a release fact. This entry records
+    // that the release added an optional Ko-fi support channel that never gates a
+    // feature; the drink is tea because ticket 05 makes tea the site's voice and
+    // forbids any other beverage word or glyph in the site's sources and pages —
+    // and `/changelog` is one of those pages. Do not "restore" the original word
+    // here: `page-shell.test.ts` asserts the voice, and that check is deliberate.
     version: "0.7.15",
     date: "2026-09-08",
     highlights: [

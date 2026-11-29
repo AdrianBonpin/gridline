@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, relative } from "node:path";
 import { faqItems } from "../data/faq";
+import {
+  BUILT_INDEX,
+  BUILD_HINT,
+  DIST,
+  REQUIRE_BUILT_SITE,
+  WWW_ROOT,
+  builtPage,
+  readBuiltPage,
+} from "./builtSite";
 
 /**
  * The site's visibility rule: **the base state of every element is the visible
@@ -24,18 +32,20 @@ import { faqItems } from "../data/faq";
  * `GRIDLINE_REQUIRE_BUILT_SITE=1` and then a missing artifact is a failure, the
  * same shape as `desktop/e2e/builtPolicy.test.ts`.
  */
-const required = process.env.GRIDLINE_REQUIRE_BUILT_SITE === "1";
+const required = REQUIRE_BUILT_SITE;
+const built = builtPage();
+const builtIndexHtml = readBuiltPage();
 
-const WWW_ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const DIST = join(WWW_ROOT, "dist");
-const BUILT_INDEX = join(DIST, "index.html");
-const built = existsSync(BUILT_INDEX);
-
-const BUILD_HINT =
-  "the built site is missing — run `bun run build:www` before the tests (this file " +
-  "must judge the served markup and stylesheet, not the source templates)";
-
-const builtIndexHtml = built ? readFileSync(BUILT_INDEX, "utf8") : "";
+/** Every HTML page the build emitted, as a visitor (or a crawler) is served it. */
+function servedPages(): Array<{ page: string; html: string }> {
+  if (!built) return [];
+  return readdirSync(DIST, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".html"))
+    .map((entry) => ({
+      page: relative(DIST, join(entry.parentPath, entry.name)).split("\\").join("/"),
+      html: readFileSync(join(entry.parentPath, entry.name), "utf8"),
+    }));
+}
 
 /** Astro's release version statement, the one source the offer URLs are built from. */
 const PAGE_SOURCE = readFileSync(join(WWW_ROOT, "src", "pages", "index.astro"), "utf8");
@@ -166,10 +176,17 @@ interface HidingDeclaration {
   context: string[];
 }
 
+/**
+ * What "hidden" means, written once: the properties that take an element out of
+ * the first painted frame and the values that do it. The stylesheet half and the
+ * markup half of this file read the same two patterns, so an inline
+ * `style="display:none"` cannot pass a check that a `.x { display: none }` fails.
+ */
+const HIDING_STATE = /^(?:opacity|visibility|display|content-visibility)$/;
+const HIDDEN_STATE = /^(?:0|0?\.0+|none|hidden)$/;
+
 /** Declarations that take an element out of the first painted frame. */
 function hidingDeclarations(rules: CssRule[]): HidingDeclaration[] {
-  const HIDING = /^(?:opacity|visibility|display|content-visibility)$/;
-  const HIDDEN = /^(?:0|0?\.0+|none|hidden)$/;
   const found: HidingDeclaration[] = [];
 
   for (const rule of rules) {
@@ -178,10 +195,10 @@ function hidingDeclarations(rules: CssRule[]): HidingDeclaration[] {
       if (!rawProperty || rest.length === 0) continue;
       const property = rawProperty.trim().toLowerCase();
       const value = rest.join(":").replace(/!important/i, "").trim().toLowerCase();
-      if (!HIDING.test(property)) continue;
+      if (!HIDING_STATE.test(property)) continue;
       // Zero spacing/opacity *transitions* (`transition: opacity 0s`) are not
       // this; only a declared state is.
-      if (!HIDDEN.test(value)) continue;
+      if (!HIDDEN_STATE.test(value)) continue;
       found.push({
         selector: rule.selector.replace(/\\/g, "").replace(/\s+/g, " ").trim(),
         property,
@@ -260,7 +277,102 @@ const IN_MEDIA = (declaration: HidingDeclaration) =>
 const render = (declaration: { selector: string; property: string; value: string }) =>
   `${declaration.selector}{${declaration.property}:${declaration.value}}`;
 
+// --- hiding written into the markup ---------------------------------------
+
+/**
+ * The stylesheet is not the only place content can be hidden: an inline
+ * `style="opacity:0"` on a section, or a `hidden` attribute added so a script can
+ * reveal it, hides served content just as completely and would pass a check that
+ * only read CSS rules. This is the markup half of the same rule, judged on the
+ * same served artifact.
+ */
+interface HiddenMarkup {
+  /** The element as a reader can find it: `section#features`, `div.faq-item`. */
+  element: string;
+  /** What hides it: `style="opacity:0"` or `hidden`. */
+  how: string;
+}
+
+/** Elements that render nothing themselves, so hiding one hides no content. */
+const NON_CONTENT_TAGS = new Set(["script", "style", "template", "link", "meta", "title", "base"]);
+
+/** The element's most stable handle, for a message that can be acted on. */
+function describeElement(tag: string, attributes: string): string {
+  const id = /\bid=["']([^"']+)["']/.exec(attributes)?.[1];
+  if (id) return `${tag}#${id}`;
+  const className = /\bclass=["']([^"']+)["']/.exec(attributes)?.[1]?.split(/\s+/)[0];
+  if (className) return `${tag}.${className}`;
+  return tag;
+}
+
+/** Every element the served markup itself takes out of the first painted frame. */
+export function hiddenByMarkup(html: string): HiddenMarkup[] {
+  const found: HiddenMarkup[] = [];
+  for (const match of stripComments(html).matchAll(/<([a-zA-Z][\w-]*)\b([^>]*)>/g)) {
+    const tag = match[1].toLowerCase();
+    const attributes = match[2];
+    if (NON_CONTENT_TAGS.has(tag)) continue;
+    const element = describeElement(tag, attributes);
+
+    for (const style of attributes.matchAll(/\bstyle\s*=\s*(["'])([\s\S]*?)\1/gi)) {
+      for (const declaration of style[2].split(";")) {
+        const colon = declaration.indexOf(":");
+        if (colon === -1) continue;
+        const property = declaration.slice(0, colon).trim().toLowerCase();
+        const value = declaration
+          .slice(colon + 1)
+          .replace(/!important/i, "")
+          .trim()
+          .toLowerCase();
+        if (!HIDING_STATE.test(property)) continue;
+        if (!HIDDEN_STATE.test(value)) continue;
+        found.push({ element, how: `style="${property}:${value}"` });
+      }
+    }
+
+    for (const hidden of attributes.matchAll(/(?:^|\s)hidden(?:\s*=\s*(["'])([^"']*)\1)?(?=\s|\/?$)/gi)) {
+      found.push({ element, how: hidden[1] ? `hidden="${hidden[2]}"` : "hidden" });
+    }
+  }
+  return found;
+}
+
+/**
+ * The reviewed hidden markup. It is checked in both directions, so it cannot
+ * rot: a new hidden element fails, and an entry that no longer exists fails.
+ * There are no entries today — the theme glyph pair is swapped with a *class*
+ * (`REVIEWED_HIDDEN_STATE` reviews the CSS), not with an attribute — and an
+ * inline style or a `hidden` attribute is only ever legitimate on something that
+ * is not content. A candidate for this list states its reason in the entry.
+ */
+const REVIEWED_HIDDEN_MARKUP: ReadonlyArray<{ found: string; reason: string }> = [] as const;
+
 // --- assertions ------------------------------------------------------------
+
+describe("the markup check finds hiding, and only hiding", () => {
+  // A check that finds nothing on the page is only worth having if it can find
+  // something: the class `hidden` (the theme glyph pair, a responsive swap) is a
+  // *class*, and the attribute parser must not read it as one.
+  it("finds an inline hiding style and a hidden attribute, and not a class of that name", () => {
+    const html = [
+      '<section id="features" style="opacity:0">x</section>',
+      '<div class="hidden md:flex">a responsive half</div>',
+      '<span class="theme-icon-sun hidden">\u2600</span>',
+      "<p hidden>gone</p>",
+      '<span style="display: none !important">gone</span>',
+      '<a hidden="until-found">findable</a>',
+      '<div aria-hidden="true" class="background-field">decoration</div>',
+      '<script>var hidden = 1;</script>',
+    ].join("\n");
+
+    expect(hiddenByMarkup(html)).toEqual([
+      { element: "section#features", how: 'style="opacity:0"' },
+      { element: "p", how: "hidden" },
+      { element: "span", how: 'style="display:none"' },
+      { element: "a", how: 'hidden="until-found"' },
+    ]);
+  });
+});
 
 describe.skipIf(!built && !required)("built page is readable with scripts blocked", () => {
   it("the production build exists", () => {
@@ -358,6 +470,32 @@ describe.skipIf(!built && !required)("built page is readable with scripts blocke
 
     // The gate itself must be gone, not merely renamed.
     expect(cssText).not.toMatch(/anime/i);
+  });
+
+  it("serves no markup that hides content from a visitor without scripts", () => {
+    // The rule is the same one the stylesheet check enforces, applied to the
+    // other half of the page: an inline style or a `hidden` attribute added so a
+    // script can reveal what it hid. A visitor whose script is blocked, failed or
+    // slow sees the served markup, so it is the served markup that has to be
+    // visible.
+    const pages = servedPages();
+    expect(pages.length, "the build emitted no HTML page").toBeGreaterThan(0);
+
+    const found = pages.flatMap((page) =>
+      hiddenByMarkup(page.html).map((entry) => ({ ...entry, page: page.page })),
+    );
+    const described = found
+      .map((entry) => `${entry.page}: ${entry.element} is hidden by ${entry.how}`)
+      .sort();
+
+    const reviewed = REVIEWED_HIDDEN_MARKUP.map((entry) => entry.found).sort();
+    expect(
+      described,
+      "the served markup hides content. The safe default is the visible state: content must be " +
+        "readable in the first painted frame, and a reveal is applied to something already on " +
+        "screen. If the element is genuinely not content, add it to REVIEWED_HIDDEN_MARKUP with " +
+        "a reason that is not 'the script reveals it'.",
+    ).toEqual(reviewed);
   });
 
   it("the served html element carries no class a hiding rule keys on", () => {

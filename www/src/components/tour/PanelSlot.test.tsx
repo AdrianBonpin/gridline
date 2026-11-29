@@ -163,13 +163,16 @@ describe("a chunk that does not arrive", () => {
     }
   });
 
-  it("keeps a failure with the panel that failed when the visitor moves on", async () => {
+  it("shows the panel a new source names when the source changes mid-flight", async () => {
     const spy = quiet();
     try {
       const { load } = deferredLoader();
       const { rerender } = renderSlot({ kind: "deferred", load });
-      // A different panel is a different slot (the replica keys it by panel), so
-      // one panel's failure is never reported for the next one.
+      // While the first source is still pending, a different source arrives and
+      // resolves: the slot follows the source it was given. (This is *not* the
+      // "a failure does not follow the visitor" guarantee — nothing here rejects.
+      // That one is the replica's `key={stop.panel}`, judged at tour level in
+      // `panel-failure.test.tsx`.)
       rerender(<TourShell source={{ kind: "deferred", load: () => Promise.resolve({ default: marker("next") }) }} />);
 
       expect(screen.queryByRole("status")?.getAttribute("data-panel-failed")).toBeNull();

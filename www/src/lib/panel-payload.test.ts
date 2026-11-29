@@ -2,21 +2,24 @@ import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { DEFERRED_PANEL_IDS, EAGER_PANEL_IDS, PANELS } from "../components/hero/panels";
 import { TOUR_STOPS } from "../components/tour/stops";
 import { TIMELINE_STEPS } from "../data/timeline";
 import type { PanelId } from "../components/tour/types";
 import { chunkGraph, emittedChunks, readChunk, shippedScripts } from "./servedScripts";
+import { BUILT_INDEX, BUILD_HINT, DIST, REQUIRE_BUILT_SITE, WWW_ROOT, builtPage } from "./builtSite";
 
 /**
  * The hero's payload, judged on the shipped artifact — under **both** gzip
  * engines.
  *
- * The spec says the page's first-party JavaScript before any interaction is
- * ≤ 90 KB gzip, any single lazily loaded panel is ≤ 60 KB gzip, and a budget
- * overrun is a defect rather than a trade-off to note — with one recorded
- * amendment: the schema-visualizer panel is held to 65 KB, because React Flow's
+ * The spec sets three budgets: the page's first-party JavaScript before any
+ * interaction is ≤ 90 KB gzip, any single lazily loaded panel is ≤ 60 KB gzip,
+ * and the total for a visitor who walks the entire tour is ≤ 200 KB gzip. All
+ * three are asserted here, so a regression cannot hide in the sum — six panels
+ * each inside their own ceiling can still add up to a page nobody would have
+ * chosen. A budget overrun is a defect rather than a trade-off to note — with one
+ * recorded amendment: the schema-visualizer panel is held to 65 KB, because React Flow's
  * rendering bundle is irreducible (it ships pre-bundled and does not tree-shake)
  * and the panel cannot be built without it (the amendment is in the spec, the
  * measurements are in ADR 0007, and the limit is a decision the user took rather
@@ -40,21 +43,20 @@ import { chunkGraph, emittedChunks, readChunk, shippedScripts } from "./servedSc
  * Skips itself on a checkout that has not built; `GRIDLINE_REQUIRE_BUILT_SITE=1`
  * makes a missing build a failure instead.
  */
-const required = process.env.GRIDLINE_REQUIRE_BUILT_SITE === "1";
-
-const WWW_ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const DIST = join(WWW_ROOT, "dist");
-const BUILT_INDEX = join(DIST, "index.html");
-const built = existsSync(BUILT_INDEX);
-
-const BUILD_HINT =
-  "the built site is missing — run `bun run build:www` before the tests (this file judges the " +
-  "shipped JavaScript, not the source)";
+const required = REQUIRE_BUILT_SITE;
+const built = builtPage();
 
 /** The spec's budget: first-party JavaScript on `/` before any interaction. */
 const FIRST_PARTY_BUDGET_BYTES = 90 * 1024;
 /** The spec's budget: any single lazily loaded panel. */
 const LAZY_PANEL_BUDGET_BYTES = 60 * 1024;
+/**
+ * The spec's budget for a visitor who walked the entire tour: every panel the
+ * tour can show, plus the page's own graph, counted once each. It is measured
+ * because the per-panel ceilings do not bound a sum — six panels each inside
+ * their own budget can still add up to a page nobody would have chosen.
+ */
+const WHOLE_TOUR_BUDGET_BYTES = 200 * 1024;
 /**
  * The spec's **amended** ceiling for the schema-visualizer panel, and the only
  * panel exempt from the 60 KB rule.
@@ -306,6 +308,33 @@ describe.skipIf(!built && !required)("the payload is measured under both gzip en
         `(${describeLine(worst, urls)}); this budget keeps ${REQUIRED_HEADROOM_BYTES} B free for the ` +
         "pinned timeline still landing on top of it, so a change that needs more has to say so here",
     ).toBeGreaterThanOrEqual(REQUIRED_HEADROOM_BYTES);
+  });
+
+  it("keeps the whole tour inside its 200 KB budget under both engines", () => {
+    // A visitor who walks every stop downloads the page's initial graph and then
+    // each stop's panel, once each: the set below is the whole tour's cost. The
+    // spec makes this a budget, not an observation — six panels inside their own
+    // ceilings can still sum past it, and no per-panel assertion would notice.
+    const urls = [
+      ...new Set([...initial, ...DEFERRED_PANEL_IDS.flatMap((id) => [...panelGraph(id)])]),
+    ].sort();
+    expect(
+      urls.length,
+      "the tour's whole payload is smaller than the page's own graph, so nothing was measured",
+    ).toBeGreaterThan(initial.size);
+
+    const node = measureUnder("node", urls);
+    const bun = measureUnder("bun", urls);
+    expect([...node.byUrl.keys()].sort()).toEqual([...bun.byUrl.keys()].sort());
+
+    for (const payload of [node, bun]) {
+      expect(
+        payload.total,
+        `the whole Guided Tour costs ${payload.total} B gzip (${(payload.total / 1024).toFixed(2)} KB) ` +
+          `under ${payload.engine}, over the ${WHOLE_TOUR_BUDGET_BYTES} B (200 KB) budget the spec ` +
+          `sets for a visitor who walks every stop: ${describeLine(payload, urls)}`,
+      ).toBeLessThanOrEqual(WHOLE_TOUR_BUDGET_BYTES);
+    }
   });
 
   it("keeps every lazily loaded panel inside its own budget under both engines", () => {

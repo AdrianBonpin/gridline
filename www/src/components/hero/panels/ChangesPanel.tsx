@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Check, ListChecks } from "lucide-react";
 import TabBar from "../parts/TabBar";
+import { changesQueueIdOf } from "../parts/queueId";
 import type { PanelProps } from "../../tour/types";
 
 /**
@@ -29,7 +30,7 @@ export default function ChangesPanel({ workspace, onSelectStop, replicaId }: Pan
   // The tour has one queue on the page, so its id is the one the tab bar names.
   // A served timeline shows another replica alongside it, which would duplicate
   // that id, so each replica that is not the tour's own prefixes its region.
-  const queueId = replicaId ? `${replicaId}-changes-queue` : "changes-queue";
+  const queueId = changesQueueIdOf(replicaId);
 
   useEffect(() => {
     queue.current?.focus();

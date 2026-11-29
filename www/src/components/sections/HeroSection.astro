@@ -12,6 +12,11 @@
  *
  * The promise above it — the headline, the one-line claim, the way in — is the
  * page's voice and belongs to the page shell, not to this ticket.
+ *
+ * The wrapper around the tour is `.hero-tour`, and that is the name the
+ * stylesheet animates and `landing.js` reveals. It was named for the
+ * screenshot it used to hold; the class describes the Guided Tour stage now,
+ * and `tour/first-paint.test.ts` pins it there.
  */
 import TourIsland from "../tour/TourIsland";
 
@@ -43,7 +48,7 @@ const { version } = Astro.props;
       </div>
     </div>
 
-    <div class="hero-screenshot mt-14 md:mt-20 mx-auto max-w-6xl">
+    <div class="hero-tour mt-14 md:mt-20 mx-auto max-w-6xl">
       <TourIsland client:visible />
     </div>
 

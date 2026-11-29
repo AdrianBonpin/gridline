@@ -36,6 +36,13 @@ export interface TourStop {
   /** One sentence, shown under the replica whenever the stop is current. */
   caption: string;
   panel: PanelId;
+  /**
+   * Whether the replica's own navigation rail offers this stop. The rail is
+   * derived from this flag (`stops.ts`), not maintained as a second list, so a
+   * stop that is not a rail destination says so in one place. The changes queue
+   * is `false`: in the application it is reached from the tab bar.
+   */
+  rail: boolean;
 }
 
 /** A cell, addressed by the row's demo primary key rather than by position. */

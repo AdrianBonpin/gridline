@@ -13,6 +13,13 @@ export interface Props {
   ogImage?: string;
   noIndex?: boolean;
   jsonLd?: JsonLd[];
+  /**
+   * Mount the Background Field behind this page. Off by default: the field is
+   * part of the landing page's own surface, and the site's other pages (`/404`,
+   * `/changelog`, `/roadmap`) are held to token and typography compliance only —
+   * a decorative canvas there would be a redesign the spec puts out of scope.
+   */
+  backgroundField?: boolean;
 }
 
 const {
@@ -25,6 +32,7 @@ const {
   ogImage = "/og.png",
   noIndex = false,
   jsonLd = [],
+  backgroundField = false,
 } = Astro.props;
 
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
@@ -124,9 +132,9 @@ const isProd = import.meta.env.PROD;
   <body>
     <script src="/landing.js" defer></script>
 
-    {/* Decoration, mounted once for every page: out of flow, behind the content,
+    {/* Decoration, on the landing page only: out of flow, behind the content,
         absent from the accessibility tree, and inert if its script never runs. */}
-    <BackgroundField />
+    {backgroundField && <BackgroundField />}
 
     <SiteNav />
 

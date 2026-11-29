@@ -2,8 +2,15 @@ import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { chunkGraph, emittedChunks, readChunk, shippedScripts } from "../../../../lib/servedScripts";
+import {
+  BUILT_INDEX,
+  BUILD_HINT,
+  DIST,
+  REQUIRE_BUILT_SITE,
+  WWW_ROOT,
+  builtPage,
+} from "../../../../lib/builtSite";
 
 /**
  * The visualizer's cost, judged on the shipped artifact.
@@ -41,16 +48,8 @@ import { chunkGraph, emittedChunks, readChunk, shippedScripts } from "../../../.
  * Skips itself on a checkout that has not built; `GRIDLINE_REQUIRE_BUILT_SITE=1`
  * makes a missing build a failure instead.
  */
-const required = process.env.GRIDLINE_REQUIRE_BUILT_SITE === "1";
-
-const WWW_ROOT = fileURLToPath(new URL("../../../../..", import.meta.url));
-const DIST = join(WWW_ROOT, "dist");
-const BUILT_INDEX = join(DIST, "index.html");
-const built = existsSync(BUILT_INDEX);
-
-const BUILD_HINT =
-  "the built site is missing — run `bun run build:www` before the tests (this file judges the " +
-  "shipped JavaScript, not the source)";
+const required = REQUIRE_BUILT_SITE;
+const built = builtPage();
 
 /**
  * The spec's amended ceiling for this panel (65 KB), and the only panel exempt

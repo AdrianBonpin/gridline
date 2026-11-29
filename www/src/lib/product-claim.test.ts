@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
 import product from "../data/product.json";
 import { buildOgCard } from "../../scripts/og-card.mjs";
+import {
+  BUILT_INDEX,
+  BUILD_HINT,
+  REQUIRE_BUILT_SITE,
+  WWW_ROOT,
+  builtPage,
+  readBuiltPage,
+} from "./builtSite";
 
 /**
  * One product claim, one theme mechanism.
@@ -29,18 +36,9 @@ import { buildOgCard } from "../../scripts/og-card.mjs";
  * `<html>` once the parse completes. A script that moved to `defer`, to a
  * module, or to `landing.js` fails here.
  */
-const WWW_ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const DIST = join(WWW_ROOT, "dist");
-const BUILT_INDEX = join(DIST, "index.html");
-const built = existsSync(BUILT_INDEX);
-
-const required = process.env.GRIDLINE_REQUIRE_BUILT_SITE === "1";
-
-const BUILD_HINT =
-  "the built site is missing — run `bun run build:www` before the tests (this file " +
-  "judges the served markup, not the source templates)";
-
-const builtIndexHtml = built ? readFileSync(BUILT_INDEX, "utf8") : "";
+const built = builtPage();
+const required = REQUIRE_BUILT_SITE;
+const builtIndexHtml = readBuiltPage();
 const layoutSource = readFileSync(join(WWW_ROOT, "src", "layouts", "Layout.astro"), "utf8");
 const indexSource = readFileSync(join(WWW_ROOT, "src", "pages", "index.astro"), "utf8");
 const ogScript = readFileSync(join(WWW_ROOT, "scripts", "generate-og.mjs"), "utf8");

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   ROADMAP_FILE_URL,
   ROADMAP_GROUP_ORDER,
@@ -12,6 +11,7 @@ import {
   type RoadmapBlock,
   type RoadmapDocument,
 } from "./roadmap";
+import { WWW_ROOT } from "./builtSite";
 
 /**
  * The roadmap parser: **a pure function over `ROADMAP.md`'s text.**
@@ -39,7 +39,7 @@ import {
  * real file's answer.
  */
 
-const WWW_ROOT = fileURLToPath(new URL("../..", import.meta.url));
+
 const REPOSITORY_ROOT = join(WWW_ROOT, "..");
 const ROADMAP_TEXT = readFileSync(join(REPOSITORY_ROOT, "ROADMAP.md"), "utf8");
 

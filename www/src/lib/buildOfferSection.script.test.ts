@@ -1,9 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
 import { RELEASES_URL, buildOfferById, buildOfferUrl } from "./buildOffers";
+import {
+  BUILT_INDEX,
+  BUILT_LANDING_SCRIPT,
+  BUILD_HINT,
+  REQUIRE_BUILT_SITE,
+  WWW_ROOT,
+  builtPage,
+  readBuiltPage,
+} from "./builtSite";
 
 /**
  * The Build Offer's *enhanced* path: the served markup plus `landing.js`, run
@@ -20,22 +28,15 @@ import { RELEASES_URL, buildOfferById, buildOfferUrl } from "./buildOffers";
  * skips itself on a checkout that has not built. `GRIDLINE_REQUIRE_BUILT_SITE=1`
  * makes the missing artifact a failure, as in the other built-HTML contracts.
  */
-const required = process.env.GRIDLINE_REQUIRE_BUILT_SITE === "1";
+const required = REQUIRE_BUILT_SITE;
+const BUILT_SCRIPT = BUILT_LANDING_SCRIPT;
+const built = builtPage(BUILT_INDEX) && builtPage(BUILT_SCRIPT);
 
-const WWW_ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const BUILT_INDEX = join(WWW_ROOT, "dist", "index.html");
-const BUILT_SCRIPT = join(WWW_ROOT, "dist", "landing.js");
-const built = existsSync(BUILT_INDEX) && existsSync(BUILT_SCRIPT);
-
-const builtHtml = built ? readFileSync(BUILT_INDEX, "utf8") : "";
-const landingScript = built ? readFileSync(BUILT_SCRIPT, "utf8") : "";
+const builtHtml = readBuiltPage(BUILT_INDEX);
+const landingScript = readBuiltPage(BUILT_SCRIPT);
 
 const PAGE_SOURCE = readFileSync(join(WWW_ROOT, "src", "pages", "index.astro"), "utf8");
 const VERSION = /const version = "([^"]+)"/.exec(PAGE_SOURCE)?.[1] ?? "";
-
-const BUILD_HINT =
-  "the built site is missing — run `bun run build:www` before the tests (this file " +
-  "runs the served page and script, not the source templates)";
 
 interface Browser {
   /** `navigator.platform`, which is what the script reads first. */

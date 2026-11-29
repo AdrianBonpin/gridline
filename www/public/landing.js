@@ -67,8 +67,14 @@
   // it, and Windows has exactly one build to offer. A phone, a tablet, or an
   // unrecognised browser is `mobile` / `unknown`: nothing is emphasised and the
   // releases page is the destination.
-  const releasesUrl = "https://github.com/AdrianBonpin/gridline/releases";
+  // The release version this page is for: a *release statement*, read by
+  // `desktop/src/lib/version.test.ts` alongside the page's own statement. It is
+  // deliberately not a URL base — every URL below is read from the served
+  // markup, which `lib/buildOffers.ts` decides — so it looks unused here. It is
+  // not: it is the statement the release check holds to the manifests.
   const version = "0.9.2";
+  // The section's own route, for a Mac or Linux visitor: an absolute route, so
+  // the nav's button works from a page with no download section too.
   const choicesUrl = "/#download";
 
   /** What the browser can honestly establish, and no more. */
@@ -86,6 +92,18 @@
   }
 
   const buildOfferSection = document.querySelector("[data-build-offer-section]");
+  // The releases destination and the Windows installer's URL are rendered into
+  // the section by `BuildOfferSection.astro`, from the resolver. Reading them
+  // keeps one place (the resolver) that names a release asset; a page with no
+  // section simply has nothing to read, and its served links are left alone.
+  const releasesUrl = buildOfferSection
+    ? buildOfferSection.getAttribute("data-releases-url")
+    : null;
+  const windowsOffer = buildOfferSection
+    ? buildOfferSection.querySelector('[data-build-offer="windows-x64"]')
+    : null;
+  const windowsUrl = windowsOffer ? windowsOffer.getAttribute("href") : null;
+
   if (buildOfferSection) {
     const offers = Array.from(buildOfferSection.querySelectorAll("[data-build-offer]"));
     const switches = Array.from(buildOfferSection.querySelectorAll("[data-build-choice]"));
@@ -127,27 +145,29 @@
 
   // Nav and hero download buttons. A Windows visitor is the only one who can be
   // sent straight to a file (there is one Windows build); Mac and Linux
-  // visitors are sent to the section above rather than guessed at.
+  // visitors are sent to the section above rather than guessed at. Every
+  // destination is the served one — the Windows installer's own `href`, the
+  // section's route, or the releases page the section carries — and a button is
+  // left as it was served when the page has no section to read from.
   const visitorPlatform = detectedPlatform();
+  const DOWNLOAD_LABELS = {
+    windows: "Download for Windows",
+    macos: "Download for macOS",
+    linux: "Download for Linux",
+    mobile: "Get it on GitHub",
+    unknown: "Download",
+  };
+  const downloadDestination = () => {
+    if (visitorPlatform === "windows") return windowsUrl;
+    if (visitorPlatform === "macos" || visitorPlatform === "linux") return choicesUrl;
+    return releasesUrl;
+  };
+  const destination = downloadDestination();
   document.querySelectorAll("a[data-download]").forEach((downloadBtn) => {
     const keepLabel = downloadBtn.hasAttribute("data-download-label");
 
-    if (visitorPlatform === "windows") {
-      downloadBtn.href = `${releasesUrl}/download/v${version}/Gridline_${version}_x64-setup.exe`;
-      if (!keepLabel) downloadBtn.textContent = "Download for Windows";
-    } else if (visitorPlatform === "macos") {
-      downloadBtn.href = choicesUrl;
-      if (!keepLabel) downloadBtn.textContent = "Download for macOS";
-    } else if (visitorPlatform === "linux") {
-      downloadBtn.href = choicesUrl;
-      if (!keepLabel) downloadBtn.textContent = "Download for Linux";
-    } else if (visitorPlatform === "mobile") {
-      downloadBtn.href = releasesUrl;
-      if (!keepLabel) downloadBtn.textContent = "Get it on GitHub";
-    } else {
-      downloadBtn.href = releasesUrl;
-      if (!keepLabel) downloadBtn.textContent = "Download";
-    }
+    if (destination) downloadBtn.href = destination;
+    if (!keepLabel) downloadBtn.textContent = DOWNLOAD_LABELS[visitorPlatform];
   });
 
   // Nav scroll background
@@ -188,8 +208,8 @@
   const hero = document.querySelector(".hero-animate");
   if (hero) hero.classList.add("is-revealed");
 
-  const heroScreenshot = document.querySelector(".hero-screenshot");
-  if (heroScreenshot) heroScreenshot.classList.add("is-revealed");
+  const heroTour = document.querySelector(".hero-tour");
+  if (heroTour) heroTour.classList.add("is-revealed");
 
   const sections = document.querySelectorAll(".section-animate");
   if ("IntersectionObserver" in window) {
