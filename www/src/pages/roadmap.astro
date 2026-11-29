@@ -59,7 +59,13 @@ const jsonLd = [
   jsonLd={jsonLd}
 >
   <main class="pt-32 pb-20 md:pt-44 md:pb-28">
-    <div class="max-w-measure mx-auto px-6">
+    {/*
+      `wrap-anywhere` sits on the whole column because `overflow-wrap` is
+      inherited: the file's inline code spans (`brew tap AdrianBonpin/gridline
+      https://…`) are single unbreakable tokens, and one of them made the page 5px
+      wider than a 390px phone.
+    */}
+    <div class="max-w-measure mx-auto px-6 wrap-anywhere">
       <h1 class="font-serif text-4xl md:text-6xl leading-display tracking-tight">Roadmap</h1>
 
       <div class="mt-6 space-y-3 text-base leading-relaxed text-[var(--text-muted)]">

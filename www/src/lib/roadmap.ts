@@ -19,7 +19,11 @@
  * - in-page links (`#-shipped-080`), whose fragments are GitHub-style heading
  *   slugs — the same algorithm the repository's own anchors are written with, so
  *   a link that works on GitHub works on the page and vice versa.
+ *
+ * Inline Markdown is not here: `lib/inlineMarkdown.ts` renders it for this page and
+ * for `/changelog`, and `renderRoadmapInline` below is this file's call into it.
  */
+import { escapeHtml, renderInlineMarkdown } from "./inlineMarkdown";
 
 export type RoadmapGroupKind = "in-development" | "next-up" | "in-the-queue" | "planned";
 
@@ -273,14 +277,6 @@ export function parseRoadmap(text: string): RoadmapDocument {
   };
 }
 
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
 /**
  * A link from the file, resolved for the page. An in-page anchor stays an anchor,
  * an absolute link stays absolute, and a repository-relative path (`./AGENTS.md`)
@@ -292,40 +288,18 @@ function resolveHref(href: string): string {
   return `${ROADMAP_REPOSITORY}/blob/prod/${href.replace(/^\.\//, "")}`;
 }
 
-const INLINE = /(`[^`]+`)|(\[[^\]]+\]\([^)]+\))|(\*\*[^*]+\*\*)|(\*[^*]+\*)/g;
-
 /**
- * Inline markdown as HTML. The file is trusted, but it is still escaped: the page
- * renders arbitrary text from a document outside the site, and an accidental
- * `<` should never become an element.
+ * Inline markdown as HTML, with this file's own link resolution.
+ *
+ * The renderer itself is `lib/inlineMarkdown.ts`, shared with `/changelog` (whose
+ * highlights are Markdown too). This function is the roadmap's call into it: the
+ * inline subset and the escaping are the shared module's, and what stays here is
+ * the one thing that is the roadmap's — where a repository-relative link points.
+ * The output is unchanged from when the renderer lived here, which
+ * `roadmap.test.ts` still holds it to.
  */
 export function renderRoadmapInline(text: string): string {
-  let html = "";
-  let consumed = 0;
-
-  for (const match of text.matchAll(INLINE)) {
-    const token = match[0];
-    const at = match.index ?? 0;
-    html += escapeHtml(text.slice(consumed, at));
-
-    if (token.startsWith("`")) {
-      html += `<code>${escapeHtml(token.slice(1, -1))}</code>`;
-    } else if (token.startsWith("[")) {
-      const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(token);
-      const href = resolveHref(link?.[2] ?? "");
-      const external = /^(?:https?:|mailto:)/i.test(href);
-      const attributes = external ? ' target="_blank" rel="noopener"' : "";
-      html += `<a href="${escapeHtml(href)}"${attributes}>${renderRoadmapInline(link?.[1] ?? "")}</a>`;
-    } else if (token.startsWith("**")) {
-      html += `<strong>${renderRoadmapInline(token.slice(2, -2))}</strong>`;
-    } else {
-      html += `<em>${renderRoadmapInline(token.slice(1, -1))}</em>`;
-    }
-
-    consumed = at + token.length;
-  }
-
-  return html + escapeHtml(text.slice(consumed));
+  return renderInlineMarkdown(text, { resolveHref });
 }
 
 /**

@@ -30,6 +30,9 @@ export const BUILT_INDEX = join(DIST, "index.html");
 /** `/roadmap`, which renders the repository's own `ROADMAP.md`. */
 export const BUILT_ROADMAP = join(DIST, "roadmap", "index.html");
 
+/** `/changelog`, which renders `src/data/changelog.ts`'s highlights as Markdown-sourced prose. */
+export const BUILT_CHANGELOG = join(DIST, "changelog", "index.html");
+
 /** The landing page's first-party script, which `public/landing.js` is emitted to. */
 export const BUILT_LANDING_SCRIPT = join(DIST, "landing.js");
 
